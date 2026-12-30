@@ -1,0 +1,132 @@
+name: Bug report
+description: Something went wrong while installing or using RetroLink
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying RetroLink and taking the time to report a fault.
+
+        This is an early version. It has been tested mainly on a virtual machine, so reports from real hardware are especially useful.
+
+        Please remove passwords and other private details from logs before you paste them. If it worked on your machine, or you have a question, please post in [Discussions](https://github.com/freemchr/retrolink/discussions).
+
+  - type: input
+    id: version
+    attributes:
+      label: RetroLink version
+      description: Shown in the web app header, on Settings under System Information, or from `retrolink --version`.
+      placeholder: "0.2"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - get.sh (the wget command in the README)
+        - git clone and install.sh
+        - Updated an existing install with get.sh
+        - Other or not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: hardware
+    attributes:
+      label: What is RetroLink running on?
+      options:
+        - Raspberry Pi
+        - Virtual machine
+        - PC or other Debian computer
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Debian or Raspberry Pi OS version
+      description: Settings shows this under System Information. You can also run `cat /etc/os-release`. RetroLink is meant for Debian 13 (trixie), or a 64-bit Raspberry Pi OS based on it.
+      placeholder: "Debian GNU/Linux 13 (trixie)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: affected
+    attributes:
+      label: Which machine or service is affected?
+      description: Choose every one that applies.
+      multiple: true
+      options:
+        - Web app
+        - Setup Guide or install
+        - MiSTer
+        - DOS / EtherDFS
+        - DOS / ethflop
+        - DOS / NetDrive
+        - Classic Mac / netatalk
+        - PlayStation 2
+        - PlayStation 3
+        - Xbox 360
+        - FujiNet / TNFS
+        - ZX Spectrum
+        - Emulator (Batocera, Recalbox, RetroArch, EmuELEC, EmuDeck, RetroDECK)
+        - Analogue Pocket
+        - SidecarTridge / Atari ST
+        - Apple II / ADTPro
+        - NAS or extra drives
+        - Save sync / Syncthing
+        - Old web browsers
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What did you see? Include any error message.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: A short list is enough. Say which machine, share, or web app page you used.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: |
+        Open the **Logs** page in the web app and use **Export Logs**, or copy the lines that match the problem.
+        Over SSH you can also run `sudo retrolink logs samba` (swap in the service name), or `sudo journalctl -u retrolink -u retrolink-web`.
+        Please remove anything private, such as passwords.
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, the other device's software, or network details can help. You can drag files into this box.
+    validations:
+      required: false
