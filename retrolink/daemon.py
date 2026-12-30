@@ -106,7 +106,14 @@ class Api:
         self.monitor.add_device(address, name, kind)
 
     def do_storage(self, token):
-        return self.monitor.storage()
+        return {**self.monitor.storage(), "connections": self.engine.connections(), "free": self.engine.drives_free()}
+
+    def do_drive_add(self, token, device, name, writable, prepare):
+        return self.start("Preparing the disk" if prepare is True else "Connecting the drive",
+                          lambda engine: engine.drive_add(device, name, writable is True, prepare is True))
+
+    def do_drive_remove(self, token, name):
+        return self.start("Disconnecting the drive", lambda engine: engine.drive_remove(name))
 
     def do_measure(self, token):
         self.monitor.look_again.set()

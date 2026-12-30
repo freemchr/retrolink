@@ -57,6 +57,10 @@ def parser():
     add("nas-scan", "look for new games folders on a NAS", name)
     add("nas-access", "choose whether devices can change files on a NAS", name,
         ("access", {"choices": ("read-only", "writable")}))
+    add("drives", "list drives that can be connected")
+    add("drive-add", "connect a drive that already has files on it", ("device", {"help": "such as sdb1"}),
+        ("name", {"help": "folder name, such as games2"}), ("--read-only", {"action": "store_true"}))
+    add("drive-remove", "disconnect a drive, keeping its files", ("name", {"help": "its folder name"}))
     add("nas-remove", "disconnect a NAS (changes nothing on it)", name)
     add("password", "change a password", ("which", {"choices": ("share", "web")}),
         ("--user", {"help": "also change the user name"}))
@@ -128,6 +132,14 @@ def dispatch(args):
                        args.writable)
     elif args.command == "nas-scan":
         engine.nas_refresh(args.name)
+    elif args.command == "drives":
+        for drive in engine.drives_free():
+            print(f"{drive['device']:<10} {drive['size'] / 1e9:>7.1f} GB  {drive['state']:<8} {drive['fstype']:<6} "
+                  f"{drive['label']} ({drive['model']})")
+    elif args.command == "drive-add":
+        engine.drive_add(args.device, args.name, not args.read_only)
+    elif args.command == "drive-remove":
+        engine.drive_remove(args.name)
     elif args.command == "nas-access":
         engine.nas_change(args.name, args.access == "writable")
     elif args.command == "nas-remove":

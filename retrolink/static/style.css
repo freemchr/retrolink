@@ -256,3 +256,10 @@ table.logs { table-layout: fixed; } .logs th:nth-child(1) { width: 13.5rem; } .l
 .toolbar > div.buttons:last-child { flex: 0 1 auto; margin-left: auto; }
 .sync .row { flex-wrap: nowrap; } .sync .row > :first-child { flex: 1; min-width: 0; } .qr canvas { display: block; width: 11rem; height: 11rem; margin: .8rem auto; border-radius: 6px; background: #fff; padding: .4rem; image-rendering: pixelated; }
 .note { display: flex; gap: .6rem; align-items: flex-start; color: var(--soft); font-size: .92rem; } .note .icon { flex: none; width: 1.1rem; margin-top: .15rem; }
+.block { shape-rendering: crispEdges; } .block.off { fill: #14202b; } .block.sent { fill: var(--teal); opacity: .7; } .block.received { fill: var(--amber); opacity: .7; } .block.peak { opacity: 1; }
+.legend span::before { width: .6rem !important; height: .6rem !important; margin-right: .5rem; }
+.sorted .tabs { margin-bottom: .8rem; flex-wrap: wrap; width: fit-content; max-width: 100%; } .sorted .tabs button { min-height: 2.1rem; font-weight: 400; } .sorted td .quiet { min-height: 0; padding: .15rem .6rem; }
+.links { display: grid; gap: 1rem 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); } .links .item { border: 0; padding: 0; } .links dd { overflow-wrap: anywhere; }
+.machines { align-items: start; } .machine-box { display: grid; border: 1px solid var(--teal); border-radius: 8px; } .machine-box .machine { border: 0; border-radius: 8px 8px 0 0; } .machine-box:has(.bad) { border-color: var(--red); }
+.how { padding: .5rem .8rem .7rem; border-top: 1px solid var(--line); min-width: 0; } .how summary { cursor: pointer; color: var(--teal); } .how[open] summary { margin-bottom: .6rem; } .how > div { display: grid; gap: .5rem; } .how p { margin: 0; } .how .copy { margin: 0; } .how .quiet { min-height: 2rem; padding: .2rem .7rem; }
+.how .copy input { font-size: .85rem; overflow-wrap: anywhere; }

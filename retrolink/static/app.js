@@ -148,6 +148,30 @@ const installed = () => data.services.filter((service) => service.installed);
 
 /* -- overview --------------------------------------------------------------- */
 
+/* Services on the overview, sorted by what they are doing. The buttons show one group */
+let overviewTab = "all";
+function overviewServices() {
+  const groups = [["running", "Running", (service) => statusOf(service) === "running"], ["off", "Not Running", (service) => service.installed && statusOf(service) !== "running"], ["none", "Not Installed", (service) => !service.installed]]
+    .map(([id, title, test]) => [id, title, data.services.filter(test).sort((a, b) => a.title.localeCompare(b.title))]);
+  const box = el("div", {}), tabs = el("div", { class: "tabs" });
+  const row = (service) => el("tr", {}, cells(el("a", { href: `#services/${service.id}` }, service.title), el("span", { class: "mono" }, service.protocol),
+    service.installed ? pill(statusOf(service)) : pill("stopped", "Not Installed"), service.installed ? clientCount(service) : "–", service.installed ? serviceSwitch(service) : button("Install", () => startJob("install", { service: service.id, settings: {} }), "quiet")));
+  const draw = () => {
+    const shown = groups.filter(([id, , members]) => (overviewTab === "all" ? members.length : overviewTab === id));
+    tabs.replaceChildren(...[["all", "All", data.services], ...groups].map(([id, title, members]) => {
+      const tab = el("button", { type: "button", onclick: () => { overviewTab = id; draw(); } }, `${title} (${members.length})`);
+      tab.setAttribute("aria-pressed", String(overviewTab === id));
+      return tab;
+    }));
+    box.replaceChildren(shown.some(([, , members]) => members.length) ? table(["Name", "Protocol", "Status", "Clients", "On"], shown.flatMap(([, title, members]) => [
+      ...(overviewTab === "all" ? [el("tr", { class: "group" }, el("th", { colSpan: 5, scope: "colgroup" }, `${title} (${members.length})`))] : []), ...members.map(row)])) : el("p", { class: "soft empty" }, "None."));
+  };
+  draw();
+  const node = card("services", "Services", tabs, box);
+  node.classList.add("sorted");
+  return node;
+}
+
 function overviewPage() {
   const disk = data.disk;
   const running = installed().filter((service) => statusOf(service) === "running").length;
@@ -173,8 +197,7 @@ function overviewPage() {
       card("clock", "System Uptime", el("p", { class: "big" }, live.uptime === null ? "Unknown" : duration(live.uptime)))),
     el("div", { class: "split wide-left" }, trafficCard(), healthCard()),
     el("div", { class: "split" },
-      card("services", "Services", installed().length ? table(["Name", "Protocol", "Status", "Clients", "On"], installed().map((service) => el("tr", {}, cells(
-        el("a", { href: `#services/${service.id}` }, service.title), el("span", { class: "mono" }, service.protocol), pill(statusOf(service)), clientCount(service), serviceSwitch(service))))) : el("p", { class: "soft" }, "Nothing is installed yet. ", el("a", { href: "#services" }, "Choose your first service."))),
+      overviewServices(),
       card("devices", online.length ? "Connected Retro Devices" : "Retro Devices", devices.length ? table(["Device", "Address", "Status"], devices.slice(0, 6).map((device) => el("tr", {}, cells(
         el("span", { class: "device" }, picture(device.kind), el("a", { href: "#devices" }, deviceName(device))), el("span", { class: "mono" }, device.ip || "No IP address"), deviceStatus(device))))) : el("p", { class: "soft" }, "No device has connected yet."))),
     el("section", { class: "card strip" }, el("h2", {}, icon("logs"), "Recent Activity"),
@@ -204,26 +227,32 @@ function trafficCard() {
   return card("traffic", "Network Activity", legend, points.length > 1 ? chart(points) : el("p", { class: "soft empty" }, "Measuring. The graph starts in a few seconds."));
 }
 
+/* A display made of blocks. What devices receive goes up from the middle, what they send goes down */
 function chart(points) {
-  const W = 760, H = 220, LEFT = 74, BOTTOM = 26, end = points.at(-1)[0], start = Math.min(points[0][0], end - 300);
-  const most = Math.max(10e3, ...points.flatMap(([, sent, received]) => [sent, received]));
+  const CELL = 10, COLUMNS = 66, ROWS = 9, LEFT = 74, TOP = 6, W = LEFT + COLUMNS * CELL + 6, MIDDLE = TOP + ROWS * CELL, H = MIDDLE + ROWS * CELL + 28;
+  const end = points.at(-1)[0], start = Math.min(points[0][0], end - 300);
+  const columns = Array.from({ length: COLUMNS }, () => [0, 0]);
+  const spot = (time) => Math.min(COLUMNS - 1, Math.floor((time - start) / (end - start) * COLUMNS));
+  points.forEach(([time, ...rates], at) => {
+    /* Each measurement covers the time since the one before it */
+    for (let column = at ? Math.min(spot(points[at - 1][0]) + 1, spot(time)) : spot(time); column <= spot(time); column++) rates.forEach((rate, way) => { columns[column][way] = Math.max(columns[column][way], rate); });
+  });
+  const most = Math.max(10e3, ...columns.flat());
   const unit = 10 ** Math.floor(Math.log10(most));
   const limit = [1, 2, 5, 10].map((n) => n * unit).find((n) => n >= most);
-  const x = (time) => LEFT + (time - start) / (end - start) * (W - LEFT - 8), y = (rate) => 8 + (1 - rate / limit) * (H - BOTTOM - 8);
-  const label = (rate) => limit >= 1e6 ? `${+(rate / 1e6).toFixed(2)} MB/s` : `${+(rate / 1e3).toFixed(1)} KB/s`;
-  const parts = [];
-  for (let step = 0; step <= 4; step++) {
-    const rate = limit * step / 4;
-    parts.push(svg("path", { class: "grid", d: `M${LEFT} ${y(rate)}H${W - 8}` }), svg("text", { x: LEFT - 8, y: y(rate) + 4, "text-anchor": "end" }, label(rate)));
-    const time = start + (end - start) * step / 4;
-    parts.push(svg("path", { class: "grid", d: `M${x(time)} 8V${H - BOTTOM}` }), svg("text", { x: x(time), y: H - 6, "text-anchor": step === 0 ? "start" : step === 4 ? "end" : "middle" }, clock(time)));
-  }
-  for (const [index, name] of [[1, "sent"], [2, "received"]]) {
-    const line = points.map((point) => `${x(point[0]).toFixed(1)} ${y(point[index]).toFixed(1)}`).join("L");
-    parts.push(svg("path", { class: `area ${name}`, d: `M${x(points[0][0])} ${y(0)}L${line}L${x(end)} ${y(0)}Z` }), svg("path", { class: `line ${name}`, d: `M${line}` }));
-  }
-  const node = svg("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Network traffic from ${clock(start)} to ${clock(end)}. Highest: ${speed(most)}.` }, ...parts);
-  return node;
+  const label = (rate) => rate === 0 ? "0" : limit >= 1e6 ? `${+(rate / 1e6).toFixed(2)} MB/s` : `${+(rate / 1e3).toFixed(1)} KB/s`;
+  const block = (column, row) => `M${LEFT + column * CELL} ${MIDDLE - (row + 1) * CELL}h${CELL - 2}v${CELL - 2}h-${CELL - 2}z`;
+  const paths = { off: "", sent: "", "sent peak": "", received: "", "received peak": "" };
+  columns.forEach((rates, column) => {
+    rates.forEach((rate, way) => {
+      const tall = rate > 0 ? Math.max(1, Math.round(rate / limit * ROWS)) : 0;
+      for (let row = 0; row < ROWS; row++) paths[row >= tall ? "off" : `${way ? "received" : "sent"}${row === tall - 1 ? " peak" : ""}`] += block(column, way ? -1 - row : row);
+    });
+  });
+  const parts = Object.entries(paths).map(([name, d]) => svg("path", { class: `block ${name}`, d }));
+  for (const [rate, y] of [[limit, TOP + 9], [limit / 2, MIDDLE - ROWS * CELL / 2 + 4], [0, MIDDLE + 4], [limit / 2, MIDDLE + ROWS * CELL / 2 + 4], [limit, MIDDLE + ROWS * CELL]]) parts.push(svg("text", { x: LEFT - 8, y, "text-anchor": "end" }, label(rate)));
+  for (let step = 0; step <= 4; step++) parts.push(svg("text", { x: LEFT + COLUMNS * CELL * step / 4, y: H - 8, "text-anchor": step === 0 ? "start" : step === 4 ? "end" : "middle" }, clock(start + (end - start) * step / 4)));
+  return svg("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Network traffic from ${clock(start)} to ${clock(end)}. Highest: ${speed(Math.max(...columns.flat()))}.` }, ...parts);
 }
 
 /* -- services --------------------------------------------------------------- */
@@ -522,7 +551,7 @@ const MACHINES = {
   sync: ["Save Sync", "Same saves on every device", "handheld", "syncthing", () => [el("p", {}, "Carry on playing on a handheld, phone, PC or MiSTer."), link("Add a Device", "#services/syncthing")]],
   oldweb: ["Old Web Browser", "Opens today's websites", "windows", "oldweb", () => ["In the old browser's settings, set the HTTP proxy to this address and port 8080:", copyable(data.ip), "Then type addresses with http://, not https://."]],
 };
-const picked = new Set(), leaving = new Set();
+const picked = new Set(), leaving = new Set(), opened = new Set();
 /* What each machine needs, as in engine.py */
 const NEEDS = { other: ["ftp", "webfiles"], oldweb: ["oldweb", "clock"] };
 
@@ -532,6 +561,7 @@ function setupPage() {
   for (const id of done) picked.delete(id);
   for (const id of leaving) if (!done.has(id)) leaving.delete(id);
   const uses = (id) => NEEDS[id] || [MACHINES[id][3]];
+  const asleep = (id) => done.has(id) && (!uses(id).every(running) || (id === "mister" && !data.shares.some((share) => share.id === "mister" && share.smb)));
   const go = el("button", {}, done.size ? "Save Changes" : "Set Everything Up");
   const needs = () => !data.share_password_set || (!service("samba") && [...picked].some((id) => MACHINES[id][3] === "samba"));
   const password = el("input", { type: "password", id: "setup-password", autocomplete: "new-password", minlength: 6 });
@@ -547,12 +577,20 @@ function setupPage() {
     const note = el("span", {});
     const mark = () => {
       const out = leaving.has(id);
-      const asleep = done.has(id) && (!uses(id).every(running) || (id === "mister" && !data.shares.some((share) => share.id === "mister" && share.smb)));
-      note.className = out ? "bad" : done.has(id) && !asleep ? "good" : "soft";
-      note.textContent = out ? "Will be uninstalled" : asleep ? "Installed, switched off" : done.has(id) ? "Already set up" : text;
+      note.className = out ? "bad" : done.has(id) && !asleep(id) ? "good" : "soft";
+      note.textContent = out ? "Will be uninstalled" : asleep(id) ? "Installed, switched off" : done.has(id) ? "Already set up" : text;
     };
     mark();
-    return el("label", { class: `machine${done.has(id) ? " done" : ""}`, for: `machine-${id}` }, box, picture(kind), el("strong", {}, title), note);
+    const tile = el("label", { class: `machine${done.has(id) ? " done" : ""}`, for: `machine-${id}` }, box, picture(kind), el("strong", {}, title), note);
+    if (!done.has(id)) return tile;
+    const wake = async () => {
+      if (id === "mister") await call("share_change", { name: "mister", smb: true, afp: false, read_only: false });
+      return startJob("quick_setup", { devices: [id], password: "", keep: [...done].filter((other) => other !== id), remove: [] });
+    };
+    const how = MACHINES[id][4];
+    const help = asleep(id) ? el("div", { class: "how" }, button("Switch On", wake, "quiet"))
+      : el("details", { class: "how", id: `how-${id}`, open: opened.has(id), ontoggle: (event) => opened[event.currentTarget.open ? "add" : "delete"](id) }, el("summary", {}, "How to Connect"), el("div", {}, how ? how() : el("p", {}, service(MACHINES[id][3]).help)));
+    return el("div", { class: "machine-box" }, tile, help);
   });
   update();
   return el("div", { class: "whole guide" },
@@ -573,9 +611,7 @@ function setupPage() {
     el("section", { class: "card" }, el("h2", {}, el("b", {}, "3"), "Add Your Games"),
       el("p", {}, "Already have them on a Synology or another NAS? RetroLink can use them from there without copying anything."),
       link("Connect a NAS", "#storage/nas", "storage"),
-      el("p", { class: "soft" }, "Or copy them into the 'roms' folder from a modern computer.")),
-    ready.length ? el("section", { class: "card" }, el("h2", {}, el("b", {}, "4"), "Connect Your Machines"), ready.map(([, [title, , kind, id, how]]) =>
-      el("div", { class: "connect" }, picture(kind), el("div", {}, el("h3", {}, title), how ? how() : el("p", {}, service(id).help))))) : "");
+      el("p", { class: "soft" }, "Or copy them into the 'roms' folder from a modern computer.")));
 }
 
 function devicesPage(chosen) {
@@ -963,6 +999,36 @@ function filesCard() {
 const PARTS = [["Games", "teal", ["roms"]], ["Saves", "violet", ["saves", "savestates"]], ["BIOS files", "blue", ["bios"]], ["DOS Drive", "yellow", ["dos"]], ["Your shares", "pink", ["shares"]]];
 const MAKERS = { nec: "NEC", snk: "SNK", msx: "MSX", ibm: "IBM" };
 
+/* What the storage is connected to, and how */
+function connectionsCard() {
+  const list = store?.connections;
+  const fact = (name, ...value) => el("div", {}, el("dt", {}, name), el("dd", {}, ...value));
+  return card("network", "Connected Storage", !list ? loading() : !list.length ? el("p", { class: "soft" }, "Nothing yet. Connect a NAS or add a drive to use more space.") : el("div", { class: "links" }, list.map((item) => el("div", { class: "item" },
+    el("div", { class: "row nas" }, item.kind === "nas" ? photo("nas") : el("img", { src: "/img/ssd.webp", alt: "", width: 80, height: 59 }), el("div", {}, el("h3", {}, capital(item.name)), el("p", { class: "soft mono" }, item.from)), item.connected ? pill("running", "Connected") : pill("stopped", item.kind === "nas" ? "Connects when used" : "Unplugged")),
+    item.space ? [bar((item.space.total - item.space.free) / item.space.total, "teal"), el("p", { class: "soft" }, `${size(item.space.total - item.space.free)} used of ${size(item.space.total)}, ${size(item.space.free)} free`)] : "",
+    el("dl", {}, fact("Connection", item.kind === "nas" ? `${item.how} over the network` : `Drive in this server, ${item.how}`), item.kind === "nas" ? [fact("Signed In As", item.user), item.connected ? fact("Encrypted", item.encrypted ? "Yes" : "No") : ""] : "",
+      fact("Devices Can", item.writable ? el("span", { class: "amber" }, "Read and change files") : "Only read files"), fact("Mount Point", el("span", { class: "mono" }, item.path)), fact("Shown In", item.folders.length ? item.folders.join(", ") : "Its own folder only")),
+    item.kind === "drive" ? el("div", { class: "buttons" }, el("a", { class: "button quiet", href: "#shares" }, "Share It"), button("Disconnect", () => { if (confirm(`Disconnect ${item.name}? Its files stay on the drive.`)) return startJob("drive_remove", { name: item.name }); }, "danger")) : ""))));
+}
+
+function driveAdder() {
+  const free = store?.free;
+  const row = (drive) => {
+    const id = `drive-${drive.device}`;
+    const name = field(id, "Folder name", { maxLength: 16, value: (drive.label || (drive.device.length > 4 ? "games" : "games2")).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^[^a-z]+|-+$/g, "").slice(0, 16) || "games2" });
+    const change = el("input", { type: "checkbox", id: `${id}-write`, checked: true });
+    const add = (prepare) => () => {
+      if (prepare && !confirm(`Prepare ${drive.model} (${size(drive.size)}, ${drive.device}) for RetroLink? This formats the disk, and anything on it is lost. RetroLink reads it first and stops if it finds something, which can take a while.`)) return;
+      return startJob("drive_add", { device: drive.device, name: name.input.value.trim(), writable: change.checked, prepare });
+    };
+    return el("div", { class: "item" }, el("h3", {}, drive.label || drive.model), el("p", { class: "soft" }, `${size(drive.size)}, ${drive.device}, ${{ ready: `${drive.fstype}, has a filesystem`, empty: "looks empty", unknown: "contents not recognised" }[drive.state]}`),
+      drive.state === "unknown" ? el("p", { class: "note" }, icon("info"), "There is something on this disk that RetroLink can't read. It may be from an Atari, Amiga or another system, so it is left alone.")
+        : el("div", {}, name.node, drive.state === "ready" ? el("label", { class: "check", for: `${id}-write` }, change, "Let devices change files on it") : "", drive.state === "ready" ? button("Add This Drive", add(false)) : button("Prepare and Add", add(true))));
+  };
+  return el("section", { class: "card", id: "drives-card" }, el("h2", {}, icon("drive"), "Add a Drive"), el("p", { class: "soft" }, "Plug in a USB drive or add a disk to the server, and it appears here. It becomes a folder under 'drives' that you can share."),
+    !free ? loading() : free.length ? free.map(row) : el("p", {}, "No unused drives found."), el("div", { class: "buttons" }, button("Look Again", refresh, "quiet")));
+}
+
 function storagePage() {
   const disk = data.disk;
   const usage = store?.usage;
@@ -975,7 +1041,7 @@ function storagePage() {
   const healthPill = (drive) => ({ healthy: pill("running", "Healthy"), failing: pill("failed", "Failing") })[drive.health] || el("span", { class: "soft", title: virtual(drive) ? "The computer that runs this virtual machine looks after the real drive" : "" }, virtual(drive) ? "Virtual disk" : drive.health === "not supported" ? "No sensor" : capital(drive.health));
   const check = store && !store.can_check ? button("Turn on Health Checks", () => startJob("check_drives", {}), "quiet") : "";
   return [
-    heading("storage", "Storage & Drives", "", el("a", { class: "button", href: "#storage/nas" }, icon("plus"), "Connect a NAS")),
+    heading("storage", "Storage & Drives", "", el("div", { class: "buttons" }, el("a", { class: "button quiet", href: "#storage/drives" }, icon("plus"), "Add a Drive"), el("a", { class: "button", href: "#storage/nas" }, icon("plus"), "Connect a NAS"))),
     el("div", { class: "storage-top" }, capacity(disk, usage),
       el("div", { class: "stack" }, tile("drive", "Available", disk ? size(disk.free) : "–"), tile("health", "Health", state), tile("services", "Mounted Volumes", store ? volumes.length + data.nas.filter((nas) => nas.connected).length : "…")),
       card("health", "Disk Usage by Platform", usage ? Object.keys(usage.platforms).length ? Object.entries(usage.platforms).map(([name, bytes]) => {
@@ -986,6 +1052,8 @@ function storagePage() {
     card("drive", "Physical Drives", drives.length ? table(["Drive", "Capacity", "Mounted at", "Filesystem", "Health", "Temperature"], drives.map((drive) => el("tr", {}, cells(
       el("span", { class: "device" }, el("img", { src: `/img/${drive.spins ? "hdd" : "ssd"}.webp`, alt: "", width: 80, height: 59 }), el("span", {}, el("strong", {}, drive.model || drive.name), el("small", {}, `${drive.spins ? "Hard disk" : "SSD or virtual disk"}, ${drive.name}`))),
       size(drive.size), el("span", { class: "mono" }, drive.mounts.join("\n") || "Not mounted"), el("span", { class: "mono" }, drive.filesystems.join(", ") || "None"), healthPill(drive), drive.temperature ? `${drive.temperature} °C` : "–"))), "drives") : el("p", { class: "soft" }, store?.drives ? "No physical drives found." : "Looking…"), check),
+    connectionsCard(),
+    driveAdder(),
     card("shares", "Volumes & Mount Points", table(["Mount Point", "Used", "Total", "Filesystem", "Status"], [...volumes.map((volume) => el("tr", {}, cells(el("strong", { class: "mono" }, volume.target), `${size(volume.used)} (${Math.round(volume.used / volume.size * 100)}%)`, size(volume.size), el("span", { class: "mono" }, volume.fstype), pill("running", "Mounted")))),
       ...data.nas.map((nas) => el("tr", {}, cells(el("strong", { class: "mono" }, `${data.storage}/nas/${nas.name}`), "On the NAS", "–", el("span", { class: "mono" }, "SMB"), nas.connected ? pill("running", "Mounted") : pill("stopped", "Mounts when used"))))], "drives")),
     el("section", { class: "card", id: "nas-card" }, el("h2", {}, icon("network"), "Games on Another NAS"), el("p", { class: "soft" }, "Use the games you already keep on a Synology or other NAS, without copying them."), data.nas.map((nas) => el("div", { class: "item" }, nasRow(nas))), el("div", { class: "item" }, nasConnect())),
@@ -1464,6 +1532,7 @@ window.addEventListener("hashchange", async () => {
   if (!signedIn) return;
   draw();
   if (where()[1] && ["services", "shares", "devices"].includes(where()[0]) && innerWidth < 1200) document.getElementById("panel")?.scrollIntoView();
+  else if (location.hash === "#storage/drives") document.getElementById("drives-card").scrollIntoView();
   else if (location.hash === "#storage/nas") { const box = document.getElementById("nas-connect"); box.open = true; box.scrollIntoView(); }
   else window.scrollTo(0, 0);
   if (!LIVE.includes(where()[0]) && !["files", "discs"].includes(where()[0]) && !typing()) try { await refresh(true); } catch { /* the next update tries again */ }

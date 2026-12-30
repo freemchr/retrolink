@@ -14,7 +14,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import __version__, auth, config, discs, dosdisk, nas, sync
+from . import __version__, auth, config, discs, dosdisk, drives, nas, sync
 from .layouts import LAYOUTS, systems
 from .monitor import record
 from .services import SERVICES
@@ -430,7 +430,7 @@ class Engine:
             if not isinstance(word, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9 ._+()&',!-]{0,63}", word) \
                     or word != word.strip():
                 raise RetroLinkError("Use letters, digits and spaces for the folder and name")
-        if folder in ("nas", "shares", *LAYOUTS):
+        if folder in ("nas", "drives", "shares", *LAYOUTS):
             raise RetroLinkError("Choose another folder to show it in")
         if target.split("/")[0] == folder:
             raise RetroLinkError("That folder is already inside there")
@@ -682,7 +682,7 @@ class Engine:
                 if not path and name in ("nas", "shares", *LAYOUTS):
                     continue
                 yield f"{path}{name}"
-                if depth > 1 and (path or name == "roms"):
+                if depth > 1 and (path or name in ("roms", "drives")):
                     yield from inside(f"{path}{name}/", depth - 1)
         return [*(f"nas/{name}" for name in sorted(state["nas"])), *inside("", 3)][:1000]
 
@@ -876,6 +876,120 @@ class Engine:
                 found[service_id] = "Installed, but stopped by itself" if "enabled" in enabled \
                     else "Installed, switched off"
         return found
+
+    # -- extra drives --------------------------------------------------------
+
+    def drives_free(self):
+        taken = {entry["uuid"] for entry in config.load_state(self.system)["drives"].values()}
+        return drives.free(self.system, taken)
+
+    def connections(self):
+        """What the storage is connected to, and how: every NAS and extra drive."""
+        state, storage = config.load_state(self.system), self.storage()
+        now, found = drives.connections(self.system, storage), []
+        shortcuts = self.shortcuts(state)
+
+        def space(path):
+            code, output = self.as_user("timeout", "4", "stat", "-f", "-c", "%S %b %a", str(self.system.path(path)),
+                                        check=False, quiet=True)
+            numbers = output.split()
+            if code or len(numbers) != 3 or not all(n.isdigit() for n in numbers):
+                return None
+            block, total, left = map(int, numbers)
+            return {"total": block * total, "free": block * left}
+
+        for name, entry in state["nas"].items():
+            active = name in now
+            found.append({"kind": "nas", "name": name, "from": f"//{entry['host']}/{entry['share']}", "user": entry["user"],
+                          "path": f"{storage}/nas/{name}", "writable": entry["writable"], "connected": active,
+                          "how": now.get(name, {}).get("protocol") or "SMB", "encrypted": now.get(name, {}).get("encrypted"),
+                          "space": space(f"{storage}/nas/{name}") if active else None,
+                          "folders": [s["path"] for s in shortcuts if f"{s['target']}/".startswith(f"nas/{name}/")]})
+        for name, entry in state["drives"].items():
+            active = self.system.unit_state(f"{entry['unit']}.mount") == "active"
+            found.append({"kind": "drive", "name": name, "from": entry["model"], "user": "",
+                          "path": f"{storage}/drives/{name}", "writable": entry["writable"], "connected": active,
+                          "how": entry["fstype"], "encrypted": False,
+                          "space": space(f"{storage}/drives/{name}") if active else None,
+                          "folders": [s["path"] for s in shortcuts if f"{s['target']}/".startswith(f"drives/{name}/")]})
+        return found
+
+    def drive_add(self, device, name, writable=True, prepare=False):
+        """Connect a drive as a folder. 'prepare' formats it first, which only works on an empty disk."""
+        drives.check_name(name)
+        with self.changing():
+            state, storage = config.load_state(self.system), self.storage()
+            if name in state["drives"]:
+                raise RetroLinkError(f"'{name}' is already in use, choose another name")
+            found = next((d for d in self.drives_free() if d["device"] == device), None)
+            if found is None:
+                raise RetroLinkError("That drive isn't available. It may be in use or unplugged")
+            if prepare is True:
+                self.log(f"Preparing {found['model']}. This can take a few minutes")
+                found.update(uuid=drives.prepare(self.system, device), fstype="ext4", state="ready")
+            if found["state"] != "ready":
+                raise RetroLinkError("That disk has to be prepared first" if found["state"] == "empty" else
+                                     "RetroLink can't read what is on that disk, so it leaves it alone")
+            account = pwd.getpwnam(config.load_config(self.system)["user"])
+            files = drives.files(storage, name, found["uuid"], found["fstype"], writable is True or prepare is True,
+                                 account.pw_uid, account.pw_gid)
+            unit = Path(next(iter(files))).name.removesuffix(".mount")
+            folder = self.system.path(f"{storage}/drives/{name}")
+            # Closed while the drive is away, so that nothing lands on the system disk by mistake
+            self.as_user("mkdir", "-p", str(folder.parent), quiet=True)
+            if not folder.is_dir():
+                self.as_user("mkdir", "-m", "555", str(folder), quiet=True)
+            if any(folder.iterdir()):
+                raise RetroLinkError(f"The folder drives/{name} already has files in it. Choose another name")
+            for path, content in files.items():
+                self.system.write(path, content)
+            try:
+                self.system.systemctl("daemon-reload")
+                self.system.systemctl("enable", f"{unit}.mount")
+                self.system.systemctl("start", f"{unit}.mount")
+                if prepare is True:
+                    self.system.run("chown", f"{account.pw_uid}:{account.pw_gid}", str(folder), quiet=True)
+                    self.system.run("chmod", "2775", str(folder), quiet=True)
+            except BaseException:
+                self.drive_forget(unit, files)
+                self.as_user("rmdir", str(folder), check=False, quiet=True)
+                raise
+            state["drives"][name] = {"uuid": found["uuid"], "fstype": found["fstype"], "model": found["model"],
+                                     "writable": writable is True or prepare is True, "unit": unit, "files": sorted(files)}
+            config.save_state(self.system, state)
+            self.record(f"Drive {name} connected ({found['model']})")
+            if (writable is True or prepare is True) and self.as_user("test", "-w", str(folder), check=False, quiet=True)[0]:
+                self.log("Its files belong to another computer's user, so devices can read them but not change them")
+
+    def drive_forget(self, unit, files):
+        self.system.systemctl("disable", "--now", f"{unit}.mount", check=False)
+        for path in files:
+            self.system.delete(path)
+        self.system.systemctl("daemon-reload", check=False)
+        self.system.systemctl("reset-failed", f"{unit}.mount", check=False)
+
+    def drive_remove(self, name):
+        """Disconnect a drive. Its files stay on it."""
+        with self.changing():
+            state = config.load_state(self.system)
+            if not isinstance(name, str) or name not in state["drives"]:
+                raise RetroLinkError("There is no drive with that name")
+            entry, inside = state["drives"][name], f"drives/{name}"
+            using = [share for share, value in state["shares"].items() if f"{value['folder']}/".startswith(f"{inside}/")]
+            if using:
+                raise RetroLinkError(f"Remove these shares first: {', '.join(using)}")
+            using = [disc for disc, value in state["discs"].items() if value["source"].startswith(f"{inside}/")]
+            if using:
+                raise RetroLinkError(f"Eject these discs first: {', '.join(using)}")
+            self.system.systemctl("stop", f"{entry['unit']}.mount", check=False)
+            if self.system.has_systemd() and self.system.unit_state(f"{entry['unit']}.mount") == "active":
+                raise RetroLinkError("A device is using that drive. Try again when it has finished")
+            self.drive_forget(entry["unit"], entry["files"])
+            self.as_user("rmdir", str(self.system.path(f"{self.storage()}/{inside}")), check=False, quiet=True)
+            del state["drives"][name]
+            config.save_state(self.system, state)
+            self.record(f"Drive {name} disconnected, files kept")
+            self.log(f"{name} can be unplugged now. Its files were not changed.")
 
     def nas_problem(self, name, entry, secret):
         """Why a NAS did not connect, in plain words."""
