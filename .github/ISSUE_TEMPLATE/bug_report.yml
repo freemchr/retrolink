@@ -8,16 +8,16 @@ body:
       value: |
         Thanks for trying RetroLink and taking the time to report a fault.
 
-        This is an early version. It has been tested mainly on a virtual machine, so reports from real hardware are especially useful.
+        Reports from real old machines are especially useful.
 
-        Please remove passwords and other private details from logs before you paste them. If it worked on your machine, or you have a question, please post in [Discussions](https://github.com/freemchr/retrolink/discussions).
+        Please remove passwords and other private details from logs before you paste them. Someone may have had the same problem, so please look through the [Issues](https://github.com/freemchr/retrolink/issues) first.
 
   - type: input
     id: version
     attributes:
       label: RetroLink version
       description: Shown in the web app header, on Settings under System Information, or from `retrolink --version`.
-      placeholder: "0.2"
+      placeholder: "0.11.0"
     validations:
       required: true
 

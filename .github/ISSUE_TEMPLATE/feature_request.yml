@@ -6,9 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the idea. RetroLink is still early, so notes about real machines and how you want to use them are welcome.
+        Thanks for the idea. Notes about real machines and how you want to use them are welcome.
 
-        For general feedback or a question, please post in [Discussions](https://github.com/freemchr/retrolink/discussions).
+        For general feedback or a question, open a blank issue in [Issues](https://github.com/freemchr/retrolink/issues).
 
   - type: textarea
     id: idea
