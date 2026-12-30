@@ -2,6 +2,8 @@
 
 /* Line icons, drawn for RetroLink on a 24 by 24 grid. */
 const LINES = {
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8",
+  moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
   overview: "M4 11l8-7 8 7v9h-5v-6h-6v6H4z",
   services: "M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
   devices: "M3 4h18v12H3zM9 20h6M12 16v4",
@@ -43,67 +45,16 @@ const LINES = {
   down: "M12 4v16M6 14l6 6 6-6",
 };
 
-/* Small colour pictures: [colour, path] pairs on a 48 by 32 grid. */
-const BEIGE = "#d8cfb4", SHADE = "#a89f84", DARK = "#2b3440", SCREEN = "#0f1a24";
-const wedge = (...extra) => [[SHADE, "M3 24h42v4H3z"], [BEIGE, "M6 11h36l3 13H3z"], ["#f3edda", "M9 14h24v2H9zM8 17h26v2H8zM8 20h26v2H8zM36 14h4v2h-4zM36 17h5v2h-5zM36 20h6v2h-6z"], ...extra];
-const box = (...extra) => [[DARK, "M4 10h40v14H4z"], ["#465362", "M4 10h40v3H4z"], ["#19212b", "M6 24h6v2H6zM36 24h6v2h-6z"], ...extra];
-const PICTURES = {
-  mac: [[BEIGE, "M14 2h20v28H14z"], [SHADE, "M14 27h20v3H14z"], [SCREEN, "M17 5h14v11H17z"], ["#8fd3ff", "M21 8h2v3h-2zM25 8h2v3h-2zM20 13h8v1h-8z"], [DARK, "M24 20h7v1h-7z"]],
-  dos: [[BEIGE, "M4 3h24v18H4zM11 21h10v4H11zM7 25h18v3H7z"], [SCREEN, "M7 6h18v12H7z"], ["#4dff7c", "M9 9h2v1H9zM11 10h2v1h-2zM9 11h2v1H9zM14 12h4v1h-4z"], [BEIGE, "M32 3h12v25H32z"], [DARK, "M34 6h8v1h-8zM34 9h8v1h-8z"], [SHADE, "M34 14h8v11h-8z"]],
-  windows: [[BEIGE, "M4 3h24v18H4zM11 21h10v4H11zM7 25h18v3H7z"], ["#1b7f8c", "M7 6h18v12H7z"], ["#c9d1d9", "M10 8h9v6h-9zM7 16h18v2H7z"], ["#2447a8", "M10 8h9v2h-9z"], [BEIGE, "M32 3h12v25H32z"], [DARK, "M34 6h8v1h-8zM34 9h8v1h-8z"]],
-  amiga: wedge(["#e0483b", "M36 12h4v1h-4z"]),
-  atari: wedge(["#7d8793", "M9 11h30v2H9z"]),
-  commodore: wedge(["#e0483b", "M38 12h1v1h-1z"], ["#f0a030", "M39 12h1v1h-1z"], ["#4d9dff", "M40 12h1v1h-1z"]),
-  mister: box(["#19d3c5", "M9 17h2v2H9zM13 17h2v2h-2zM17 17h2v2h-2z"], ["#ffc83d", "M36 17h3v2h-3z"]),
-  playstation: box(["#4d8dff", "M8 16h10v1H8zM8 19h16v1H8z"], ["#19212b", "M28 15h13v6H28z"]),
-  xbox: box(["#58d957", "M22 15h5v5h-5z"], ["#19212b", "M7 16h12v2H7zM30 16h11v2H30z"]),
-  handheld: [[BEIGE, "M15 1h18v30H15z"], ["#7f8f3a", "M18 4h12v10H18z"], [DARK, "M19 20h6v2h-6zM21 18h2v6h-2z"], ["#a03060", "M28 18h3v3h-3zM26 21h3v3h-3z"]],
-  modern: [["#7d8793", "M8 5h32v19H8zM3 25h42v3H3z"], [SCREEN, "M10 7h28v15H10z"], ["#19d3c5", "M14 11h10v1H14zM14 14h16v1H14z"]],
-  other: [["#465362", "M8 8h32v17H8z"], ["#19d3c5", "M12 19h3v2h-3zM17 19h3v2h-3zM22 19h3v2h-3z"], ["#2b3440", "M12 11h24v4H12z"]],
-};
-
-function svg(tag, attributes, ...children) {
-  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
-  node.append(...children);
-  return node;
-}
-
-const icon = (name) => svg("svg", { class: "icon", viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("path", { d: LINES[name] }));
-
-const PHOTOS = { mister: "mister", amiga: "amiga", atari: "atari", commodore: "commodore", spectrum: "spectrum", playstation: "playstation", dos: "dos", mac: "mac", xbox: "xbox", handheld: "handheld", windows: "modern", modern: "modern" };
-
 /* The pixel drawing for each kind of device. Other names are drawings themselves */
 const DRAWN = { windows: "oldwindows", playstation: "ps2" };
-const pixelArt = () => localStorage.getItem("pictures") !== "photos";
 
 function pixels(name) {
   return svg("svg", { class: "picture pixels", viewBox: PIXELS.size, "shape-rendering": "crispEdges", "aria-hidden": "true" },
     ...PIXELS.paths(name).map(([fill, light, d]) => svg("path", light ? { fill, d, class: "lit" } : { fill, d })));
 }
 
-/* A device as pixel art, or as a photo for those who prefer that. "drawn" names a more exact drawing than its kind */
-function picture(kind, drawn = DRAWN[kind] || kind) {
-  if (pixelArt()) return pixels(PIXELS.names.includes(drawn) ? drawn : "other");
-  if (!PHOTOS[kind]) return drawing(kind);
-  const node = document.createElement("img");
-  node.src = `/img/${PHOTOS[kind]}.webp`;
-  node.alt = "";
-  node.className = "picture";
-  return node;
-}
-
-/* Storage: nas, ssd or hdd */
-function photo(name) {
-  if (pixelArt()) return pixels(name);
-  const node = document.createElement("img");
-  node.src = `/img/${name}.webp`;
-  node.alt = "";
-  return node;
-}
-
-const drawing = (kind) => svg("svg", { class: "picture", viewBox: "0 0 48 32", "aria-hidden": "true" },
-  ...(PICTURES[kind] || PICTURES.other).map(([fill, d]) => svg("path", { fill, d })));
+/* A device. "drawn" names a more exact drawing than its kind */
+const picture = (kind, drawn = DRAWN[kind] || kind) => pixels(PIXELS.names.includes(drawn) ? drawn : "other");
 
 /* Badges that stand for a service */
 const BADGES = { dialup: ["56K", "#ff9d5c"], bbs: ["BBS", "#58d957"], syncthing: ["SYNC", "#58d957"], wrp: ["WWW", "#19d3c5"], chat: ["AIM", "#ffc83d"], netdrive: ["DOS", "#7fd0ff"], adtpro: ["A2", "#58d957"], oldweb: ["WWW", "#7fd0ff"], clock: ["TIME", "#ffc83d"], gopher: ["GO", "#58d957"], nfs: ["NFS", "#e8eef4"], tftp: ["TFTP", "#c69bff"], tnfs: ["8BIT", "#ff9d5c"], webfiles: ["WEB", "#7fd0ff"], etherdfs: ["DOS", "#e8eef4"], udpfs: ["PS2", "#4d8dff"], ps3netsrv: ["PS3", "#ffc83d"], netiso: ["360", "#58d957"], ftp: ["FTP", "#c69bff"], samba: ["SMB", "#19d3c5"] };

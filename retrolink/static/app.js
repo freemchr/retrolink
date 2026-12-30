@@ -477,7 +477,7 @@ function nasRow(nas) {
     if (confirm(`Disconnect ${nasName(nas.name)}? Nothing on it is changed.`)) return startJob("nas_remove", { name: nas.name });
   };
   return el("div", {},
-    el("div", { class: "row nas" }, photo("nas"),
+    el("div", { class: "row nas" }, pixels("nas"),
       el("div", {}, el("h3", {}, nasName(nas.name)), el("p", { class: "soft" }, `${nas.share} on ${nas.host}, ${nas.writable ? "devices can change files" : "read-only"}`)),
       pill(nas.connected ? "running" : "stopped", nas.connected ? "Connected" : "Connects when used")),
     el("p", {}, used.length ? `Using ${used.length} of ${nas.folders.length} folders. On your devices, open a system's folder and look for '${nas.name}'.` : "No games folders recognised yet. Choose what each folder holds below."),
@@ -1167,7 +1167,7 @@ function connectionsCard() {
   const list = store?.connections;
   const fact = (name, ...value) => el("div", {}, el("dt", {}, name), el("dd", {}, ...value));
   return card("network", "Connected Storage", !list ? loading() : !list.length ? el("p", { class: "soft" }, "Nothing yet. Connect a NAS or add a drive to use more space.") : el("div", { class: "links" }, list.map((item) => el("div", { class: "item" },
-    el("div", { class: "store" }, photo(item.kind === "nas" ? "nas" : "ssd"),
+    el("div", { class: "store" }, pixels(item.kind === "nas" ? "nas" : "ssd"),
       el("div", {}, el("div", { class: "store-head" }, el("h3", {}, item.kind === "nas" ? nasName(item.name) : capital(item.name)), item.connected ? pill("running", "Connected") : pill("stopped", item.kind === "nas" ? "Connects when used" : "Unplugged")), el("p", { class: "soft mono" }, item.from),
         item.space ? [bar((item.space.total - item.space.free) / item.space.total, item.space.free / item.space.total < 0.1 ? "amber" : "teal"), el("p", { class: "soft" }, `${size(item.space.total - item.space.free)} used of ${size(item.space.total)}, ${size(item.space.free)} free`)] : "")),
     el("dl", { class: "store-facts" }, fact("Connection", item.kind === "nas" ? `${item.how} over the network` : `Drive in this server, ${item.how}`), item.kind === "nas" ? [fact("Signed In As", item.user), item.connected ? fact("Encrypted", item.encrypted ? "Yes" : "No") : ""] : "",
@@ -1215,7 +1215,7 @@ function storagePage() {
       }) : el("p", { class: "soft" }, "No games stored here yet. Games on a NAS are not counted.") : el("p", { class: "soft" }, "Measuring…"),
         usage ? el("div", { class: "row soft" }, el("span", {}, `Measured ${when(usage.time)}`), button("Measure Again", async () => { await call("measure"); await new Promise((resolve) => setTimeout(resolve, 2500)); await refresh(); }, "quiet")) : "")),
     card("drive", "Physical Drives", drives.length ? table(["Drive", "Capacity", "Mounted at", "Filesystem", "Health", "Temperature"], drives.map((drive) => el("tr", {}, cells(
-      el("span", { class: "device" }, photo(drive.spins ? "hdd" : "ssd"), el("span", {}, el("strong", {}, drive.model || drive.name), el("small", {}, `${drive.spins ? "Hard disk" : "SSD or virtual disk"}, ${drive.name}`))),
+      el("span", { class: "device" }, pixels(drive.spins ? "hdd" : "ssd"), el("span", {}, el("strong", {}, drive.model || drive.name), el("small", {}, `${drive.spins ? "Hard disk" : "SSD or virtual disk"}, ${drive.name}`))),
       size(drive.size), el("span", { class: "mono" }, drive.mounts.join("\n") || "Not mounted"), el("span", { class: "mono" }, drive.filesystems.join(", ") || "None"), healthPill(drive), drive.temperature ? `${drive.temperature} °C` : "–"))), "drives") : el("p", { class: "soft" }, store?.drives ? "No physical drives found." : "Looking…"), check),
     connectionsCard(),
     driveAdder(),
@@ -1410,9 +1410,9 @@ function generalSettings() {
   const compact = el("input", { type: "checkbox", id: "set-compact", checked: document.body.classList.contains("compact"), onchange: () => { localStorage.setItem("compact", compact.checked ? "1" : ""); applyLook(); } });
   const crt = el("input", { type: "checkbox", id: "set-crt", checked: localStorage.getItem("crt") === "1", onchange: () => { localStorage.setItem("crt", crt.checked ? "1" : ""); applyLook(); } });
   const intro = el("input", { type: "checkbox", id: "set-startup", checked: startUpOn(), onchange: () => localStorage.setItem("startup", intro.checked ? "" : "off") });
-  const pictures = field("set-pictures", "Machine pictures", {}, [["pixels", "Pixel art"], ["photos", "Photos"]]);
-  pictures.input.value = pixelArt() ? "pixels" : "photos";
-  pictures.input.addEventListener("change", () => { localStorage.setItem("pictures", pictures.input.value); });
+  const colours = field("set-colours", "Colours", {}, [["dark", "Dark"], ["light", "Light"], ["auto", "Same as this computer"]]);
+  colours.input.value = localStorage.getItem("colours") || "dark";
+  colours.input.addEventListener("change", () => { localStorage.setItem("colours", colours.input.value); applyLook(); });
   const submit = el("button", {}, "Save Changes");
   const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const suggest = own && own !== system.timezone && more.zones.includes(own) ? button(`Use ${own.replaceAll("_", " ")}`, async () => { zone.input.value = own; }, "quiet") : "";
@@ -1431,7 +1431,7 @@ function generalSettings() {
       card("services", "System Identity", el("div", { class: "fields" }, name.node, zone.node, suggest), el("p", { class: "soft" }, "The name is what devices see on the network. Logs and file dates use the time zone.")),
       card("network", "Network Access", el("div", { class: "fields" }, port.node), el("p", { class: "soft" }, "The web app uses plain HTTP, so only use it on a network you trust.")), submit),
     card("storage", "Default Storage", el("dl", {}, el("div", {}, el("dt", {}, "Main folder"), el("dd", { class: "mono" }, data.storage)), el("div", {}, el("dt", {}, "Games folder"), el("dd", { class: "mono" }, `${data.storage}/roms`))), el("p", { class: "soft" }, "To use another drive, set it up over SSH before you install services: sudo retrolink setup --storage /mnt/games")),
-    card("devices", "Appearance", el("label", { class: "check", for: "set-compact" }, compact, el("span", {}, "Compact interface", el("small", { class: "block" }, "A denser layout"))), el("label", { class: "check", for: "set-crt" }, crt, el("span", {}, "CRT mode", el("small", { class: "block" }, "Scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker"))), el("label", { class: "check", for: "set-startup" }, intro, el("span", {}, "Start-up screen", el("small", { class: "block" }, "An old PC's memory count and checks, once each time you open RetroLink"))), el("div", { class: "fields looks" }, pictures.node), el("div", { class: "buttons" }, button("Play the Start-up Screen", () => startUp(true), "quiet", "play")), el("p", { class: "soft" }, "These apply to this browser only.")),
+    card("devices", "Appearance", el("label", { class: "check", for: "set-compact" }, compact, el("span", {}, "Compact interface", el("small", { class: "block" }, "A denser layout"))), el("label", { class: "check", for: "set-crt" }, crt, el("span", {}, "CRT mode", el("small", { class: "block" }, "Scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker"))), el("label", { class: "check", for: "set-startup" }, intro, el("span", {}, "Start-up screen", el("small", { class: "block" }, "An old PC's memory count and checks, once each time you open RetroLink"))), el("div", { class: "fields looks" }, colours.node), el("div", { class: "buttons" }, button("Play the Start-up Screen", () => startUp(true), "quiet", "play")), el("p", { class: "soft" }, "These apply to this browser only.")),
   ];
 }
 
@@ -1590,9 +1590,12 @@ const activityCard = (limit) => card("logs", "Recent Activity", live.activity.le
 
 function applyLook() {
   document.body.classList.toggle("compact", localStorage.getItem("compact") === "1");
-  const crt = localStorage.getItem("crt") === "1", knob = document.getElementById("crt");
-  document.documentElement.classList.toggle("crt", crt);
-  knob.setAttribute("aria-pressed", String(crt));
+  applyColours();
+  document.getElementById("crt").setAttribute("aria-pressed", String(localStorage.getItem("crt") === "1"));
+  const other = isLight() ? "Dark Mode" : "Light Mode", knob = document.getElementById("colours");
+  knob.replaceChildren(icon(isLight() ? "moon" : "sun"), el("span", {}, other));
+  knob.setAttribute("aria-label", other);
+  knob.title = `Change to ${other.toLowerCase()}`;
 }
 
 /* -- jobs ------------------------------------------------------------------- */
@@ -1750,8 +1753,15 @@ async function leave() {
   try { await call("logout"); } catch { /* signed out either way */ }
   showLogin();
 }
+document.getElementById("colours").addEventListener("click", () => {
+  localStorage.setItem("colours", isLight() ? "dark" : "light");
+  applyLook();
+  const box = document.getElementById("set-colours");
+  if (box) box.value = localStorage.getItem("colours");
+});
+lightWanted.addEventListener("change", applyLook);
 const crtKnob = document.getElementById("crt");
-crtKnob.append(icon("devices"), "CRT Mode");
+crtKnob.append(icon("devices"), el("span", {}, "CRT Mode"));
 crtKnob.addEventListener("click", () => {
   localStorage.setItem("crt", localStorage.getItem("crt") === "1" ? "" : "1");
   applyLook();
@@ -1776,6 +1786,7 @@ window.addEventListener("hashchange", async () => {
   else if (location.hash === "#storage/drives") document.getElementById("drives-card").scrollIntoView();
   else if (location.hash === "#storage/nas") { const box = document.getElementById("nas-connect"); box.open = true; box.scrollIntoView(); }
   else window.scrollTo(0, 0);
+  if (where()[0] === "overview") loadGraphs();
   if (!LIVE.includes(where()[0]) && !["files", "discs"].includes(where()[0]) && !typing()) try { await refresh(true); } catch { /* the next update tries again */ }
 });
 setInterval(tick, 5000);

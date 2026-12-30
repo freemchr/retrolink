@@ -15,11 +15,11 @@ PAGES = {"/": ("index.html", "text/html; charset=utf-8"),
          "/logo.svg": ("logo.svg", "image/svg+xml"),
          "/icons.js": ("icons.js", "text/javascript; charset=utf-8"),
          "/pixels.js": ("pixels.js", "text/javascript; charset=utf-8"),
+         "/look.js": ("look.js", "text/javascript; charset=utf-8"),
          "/graphs.js": ("graphs.js", "text/javascript; charset=utf-8"),
          "/startup.js": ("startup.js", "text/javascript; charset=utf-8"),
          "/style.css": ("style.css", "text/css; charset=utf-8"),
          "/icon.svg": ("icon.svg", "image/svg+xml")}
-PAGES |= {f"/img/{file.name}": (f"img/{file.name}", "image/webp") for file in (STATIC / "img").glob("*.webp")}
 PAGES |= {f"/fonts/{file.name}": (f"fonts/{file.name}", "font/woff2") for file in (STATIC / "fonts").glob("*.woff2")}
 COOKIE = "retrolink"
 

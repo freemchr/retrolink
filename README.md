@@ -152,13 +152,17 @@ RetroLink counts file sharing over TCP, and DOS PCs on EtherDFS. It can't count 
 
 ## Looks
 
-Every machine has its own pixel art, drawn for RetroLink. Its screen and lights are on while the machine is connected. If you prefer photos, choose them under **Settings → General → Appearance**.
+Every machine has its own pixel art, drawn for RetroLink. Its screen and lights are on while the machine is connected.
 
 When you open RetroLink, a **start-up screen** counts the memory and checks your real drives, NAS and services, like an old PC. Any key skips it, and you can switch it off under **Appearance**.
 
 ![The start-up screen](docs/startup.webp)
 
-**CRT Mode**, in the top right corner, adds scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker.
+**Light and dark mode** switch with one button in the top right corner, or follow your computer if you choose that under **Appearance**.
+
+![Light mode](docs/light.webp)
+
+**CRT Mode**, beside it, adds scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker.
 
 ![CRT mode, with a pixel art machine for each device](docs/crt.webp)
 
@@ -279,6 +283,6 @@ Found a fault, or got it working on a real machine? Please [open an issue](https
 
 ## Credits
 
-RetroLink is new code inspired by [RetroNAS](https://github.com/retronas/retronas), and uses its folder-name data (see [NOTICE](NOTICE)). It isn't affiliated with RetroNAS. The photos have their own licences, listed in [CREDITS.md](retrolink/static/img/CREDITS.md). The code is [MIT licensed](LICENSE).
+RetroLink is new code inspired by [RetroNAS](https://github.com/retronas/retronas), and uses its folder-name data (see [NOTICE](NOTICE)). It isn't affiliated with RetroNAS. The pixel art was drawn for RetroLink. The code is [MIT licensed](LICENSE).
 
 RetroLink comes with no games. Only use copies you are allowed to have.

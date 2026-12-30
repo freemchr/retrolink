@@ -6,6 +6,7 @@
 <title>RetroLink</title>
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/style.css">
+<script src="/look.js"></script>
 </head>
 <body class="signed-out">
 <div id="boot" role="status" aria-label="Loading RetroLink"><div><img src="/logo.svg" alt="" width="320" height="50"><i></i></div></div>
@@ -18,7 +19,7 @@
 </aside>
 <div id="page">
   <header id="top"></header>
-  <button id="crt" type="button" aria-pressed="false" title="Makes this page look like an old monitor"></button>
+  <div id="modes"><button id="colours" type="button"></button><button id="crt" type="button" aria-pressed="false" aria-label="CRT Mode" title="CRT Mode: makes this page look like an old monitor"></button></div>
   <main id="main" tabindex="-1"></main>
 </div>
 <section id="job" aria-label="Progress" hidden>

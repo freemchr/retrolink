@@ -2,6 +2,7 @@
 /* The start-up screen: an old PC's memory count and checks, with what this server really has.
    It shows once in each browser tab, over a page that is already working, and any key or click skips it. */
 
+const PACE = 2.1;       // larger is slower
 const startUpOn = () => localStorage.getItem("startup") !== "off";
 
 function startUp(asked = false) {
@@ -10,7 +11,7 @@ function startUp(asked = false) {
   }
   sessionStorage.setItem("started", "1");
   const screen = el("div", { id: "startup", "aria-hidden": "true" }), lines = el("div", { class: "lines" });
-  screen.append(el("div", { class: "head" }, el("img", { src: "/logo.svg", alt: "", width: 260, height: 41 }), pixels("dos")), lines, el("p", { class: "skip" }, "Press any key or tap to skip"));
+  screen.append(el("div", { class: "head" }, el("img", { src: "/logo.svg", alt: "", width: 260, height: 41 })), lines, el("p", { class: "skip" }, "Press any key or tap to skip"));
   document.body.append(screen);
 
   let over = false;
@@ -30,7 +31,7 @@ function startUp(asked = false) {
   window.addEventListener("keydown", key, true);
   screen.addEventListener("click", finish);
 
-  const wait = (time) => new Promise((done) => { setTimeout(done, over ? 0 : time); });
+  const wait = (time) => new Promise((done) => { setTimeout(done, over ? 0 : time * PACE); });
   const line = async (name, value = "", state = "", time = 90) => {
     if (over) return null;
     const shown = el("b", { class: state }, value), row = el("div", {}, value === "" ? name : el("span", {}, name), value === "" ? "" : shown);
