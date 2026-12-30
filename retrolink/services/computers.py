@@ -1,31 +1,59 @@
 """File sharing for vintage Macs, DOS machines and anything with FTP."""
 
+from ..system import RetroLinkError
 from .base import Service, Setting, interfaces, unit
+
+
+def interface_setting(help):
+    found = interfaces()
+    return Setting("interface", "Network interface", "interface", found[0] if found else "", help=help)
 
 
 class Netatalk(Service):
     id = "netatalk"
     name = "Mac file sharing (AFP)"
-    summary = "Shares your files with Mac OS 9, Mac OS X and later classic Macs"
+    summary = "Shares your files with vintage Macs, from System 6 to Mac OS X"
     group = "Vintage Mac"
     ports = ("548/tcp", "5353/udp")
     packages = ("netatalk", "avahi-daemon")
     uses_share_password = True
-    settings = (Setting("legacy", "Support older logins", default=False,
-                        help="Needed by Macs before Mac OS X 10.2. Allows weak or readable "
-                             "passwords, so only turn this on for a trusted network."),)
-    help = ("In the Chooser or 'Connect to Server', use afp://{ip} with the user '{user}'. Needs "
-            "AppleShare over TCP/IP. AppleTalk-only Macs are not supported yet.")
+    insecure = "With either option on, older Macs send the share password unprotected."
+    help = ("Mac OS 9 and X: connect to afp://{ip} as '{user}'. Older Macs with AppleTalk on: "
+            "open the Chooser, then AppleShare. They only accept passwords of up to 8 characters.")
+
+    @property
+    def settings(self):
+        return (
+            Setting("legacy", "Support older logins", default=False,
+                    help="Needed by Macs before Mac OS X 10.2. Allows weak or readable passwords, "
+                         "so only turn this on for a trusted network."),
+            Setting("appletalk", "Support AppleTalk (System 6 to Mac OS 8)", default=False,
+                    help="Makes RetroLink appear in the Chooser. Also turns on older logins."),
+            interface_setting("The connection your Macs are on. Only used for AppleTalk."),
+        )
+
+    def packages_for(self, ctx):
+        return self.packages + (("atalkd",) if ctx.settings["appletalk"] else ())
+
+    def prepare(self, system, ctx):
+        if not ctx.settings["appletalk"]:
+            return
+        if system.run("modprobe", "appletalk", check=False, quiet=True)[0]:
+            raise RetroLinkError("This system's kernel has no AppleTalk support. On a virtual machine, "
+                                 "install Debian's standard kernel (linux-image-amd64) and restart")
 
     def files(self, ctx):
-        logins = "uams_dhx2.so" + (" uams_dhx.so uams_clrtxt.so" if ctx.settings["legacy"] else "")
-        return {"/etc/netatalk/afp.conf": f"""\
+        appletalk = ctx.settings["appletalk"]
+        old = ctx.settings["legacy"] or appletalk
+        logins = "uams_dhx2.so" + (" uams_dhx.so uams_clrtxt.so" if old else "")
+        files = {"/etc/netatalk/afp.conf": f"""\
 ; Written by RetroLink. Changes will be lost.
 [Global]
 server name = {ctx.hostname}
 uam list = {logins}
 valid shellcheck = no
 zeroconf = yes
+appletalk = {"yes" if appletalk else "no"}
 spotlight = no
 
 [RetroLink]
@@ -34,9 +62,15 @@ valid users = {ctx.user}
 file perm = 0664
 directory perm = 2775
 """}
+        if appletalk:
+            files["/etc/modules-load.d/retrolink-appletalk.conf"] = "appletalk\n"
+            files["/etc/netatalk/atalkd.conf"] = (
+                f'{ctx.settings["interface"]} -router -phase 2 -net 1 -zone "RetroLink"\n')
+        return files
 
     def units(self, ctx):
-        return {"avahi-daemon.service": True, "netatalk.service": True}
+        return {"avahi-daemon.service": True, "atalkd.service": ctx.settings["appletalk"],
+                "netatalk.service": True}
 
 
 class EtherDfs(Service):
@@ -45,24 +79,20 @@ class EtherDfs(Service):
     summary = "Gives DOS PCs a network drive without needing TCP/IP"
     group = "DOS, Windows and Xbox"
     ports = ("Ethernet type EDF5, no TCP/IP",)
-    packages = ("etherdfs-server",)
     folders = ("dos",)
     insecure = "Has no password: any device on the same wired network can change files in the dos folder."
     help = "On the DOS PC, load a packet driver and run: etherdfs :: C-F (maps drive F:)."
 
     @property
     def settings(self):
-        found = interfaces()
-        return (Setting("interface", "Network interface", "interface", found[0] if found else "",
-                        help="The wired connection your DOS PC is on."),)
+        return (interface_setting("The wired connection your DOS PC is on."),)
 
     def files(self, ctx):
-        # The server insists on a lock file in /run, so give it a private one.
         return {"/etc/systemd/system/retrolink-etherdfs.service": unit(
             "RetroLink DOS network drive",
-            f"/usr/sbin/ethersrv-linux -f {ctx.settings['interface']} {ctx.storage}/dos", ctx.user,
+            f"/usr/bin/python3 -P -B -m retrolink.etherdfs {ctx.settings['interface']} {ctx.storage}/dos", ctx.user,
             writable=(f"{ctx.storage}/dos",), capabilities="CAP_NET_RAW",
-            extra="TemporaryFileSystem=/run:mode=1777\n")}
+            extra="Environment=PYTHONPATH=/usr/lib/retrolink\n")}
 
     def units(self, ctx):
         return {"retrolink-etherdfs.service": True}

@@ -176,11 +176,14 @@ class Engine:
             ctx = self.context(clean, layouts)
 
             self.log(f"{'Updating' if saved else 'Installing'} {service.name}")
-            self.install_packages(service.packages)
+            self.install_packages(service.packages_for(ctx))
+            service.prepare(self.system, ctx)
             storage = self.system.path(ctx.storage)
             for folder in service.folders:
                 self.as_user("mkdir", "-p", storage / folder, quiet=True)
             self.build_layouts("build", service.layouts)
+            for name in service.placeholders:
+                self.as_user("touch", storage / name, quiet=True)
 
             # Programs are only fetched again when RetroLink ships a newer version
             programs, kept = {}, []
@@ -204,6 +207,7 @@ class Engine:
                         self.system.systemctl("restart", unit, check=False)
                     elif not saved:
                         self.system.systemctl("disable", "--now", unit, check=False)
+                        self.system.systemctl("reset-failed", unit, check=False)
                 raise
             state["services"][service_id] = {
                 "settings": clean, "version": service.version,

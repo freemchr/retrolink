@@ -68,10 +68,18 @@ class Service:
     settings = ()
     layouts = ()             # layouts this service switches on
     folders = ()             # folders it needs inside the storage folder
+    placeholders = ()        # empty files it needs in order to start
     insecure = ""            # plain warning about the protocol, if it needs one
     help = ""                # how to connect
     uses_share_password = False
     version = ""             # of any program it downloads
+
+    def packages_for(self, ctx):
+        """Packages for these settings."""
+        return self.packages
+
+    def prepare(self, system, ctx):
+        """Check or load what the service needs, before anything is changed."""
 
     def files(self, ctx):
         """{absolute path: text} of configuration to write."""

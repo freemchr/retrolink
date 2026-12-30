@@ -86,6 +86,7 @@ class NetIso(Service):
     group = "DOS, Windows and Xbox"
     ports = ("4323/tcp",)
     layouts = ("xbox360",)
+    placeholders = ("roms/microsoft/xbox360/iso/_add-games-here.iso",)   # it exits without any ISO
     insecure = "Has no password: any device on your network can read these games."
     help = "Point the NetISO plugin on the console at {ip}. Restart this service after adding games."
 
