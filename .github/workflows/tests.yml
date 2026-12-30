@@ -14,4 +14,6 @@ jobs:
     steps:
       - run: apt-get update -q && apt-get install -y -q --no-install-recommends python3 ca-certificates git
       - uses: actions/checkout@v7
-      - run: python3 -m unittest discover -s tests -v
+      # RetroLink refuses root as the share user, so test as a normal one
+      - run: useradd --create-home tester && chown -R tester .
+      - run: runuser -u tester -- python3 -B -m unittest discover -s tests -v
