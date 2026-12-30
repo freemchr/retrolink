@@ -1,7 +1,8 @@
 """File sharing for vintage Macs, DOS machines and anything with FTP."""
 
 from ..system import RetroLinkError
-from .base import NETWORKS, Service, Setting, allowed, interfaces, unit
+from ..fetch import Download, fetch, unzip
+from .base import BIN, NETWORKS, Service, Setting, allowed, interfaces, unit
 
 
 def interface_setting(help):
@@ -169,3 +170,57 @@ syslog_enable=YES
 
     def units(self, ctx):
         return {"vsftpd.service": True}
+
+
+class WebFiles(Service):
+    id = "webfiles"
+    name = "Web downloads for old browsers"
+    title, protocol, device = "Web downloads", "HTTP", "other"
+    summary = "Lets any old computer with a web browser download your files"
+    group = "8-bit and other computers"
+    ports = ("80/tcp",)
+    insecure = "Has no password: any device on your network can read your files. Nothing can be changed."
+    help = "Open http://{ip}/ in the browser of the old computer."
+
+    def files(self, ctx):
+        return {"/etc/systemd/system/retrolink-webfiles.service": unit(
+            "RetroLink web downloads", f"/usr/bin/python3 -P -B -m retrolink.webfiles 80 {ctx.storage}",
+            ctx.user, capabilities="CAP_NET_BIND_SERVICE", extra="Environment=PYTHONPATH=/usr/lib/retrolink\n")}
+
+    def units(self, ctx):
+        return {"retrolink-webfiles.service": True}
+
+
+class Tnfs(Service):
+    id = "tnfs"
+    name = "8-bit network drive (TNFS)"
+    title, protocol, device = "TNFS", "TNFS", "atari"
+    summary = "Loads disk images on a FujiNet (Atari, C64, Apple II, ADAM) or ZX Spectrum"
+    group = "8-bit and other computers"
+    ports = ("16384/tcp", "16384/udp")
+    packages = ("make", "gcc", "libc6-dev", "xa65", "xxd")
+    settings = (Setting("writable", "Let 8-bit computers save files", default=False,
+                        help="There is no password, so any device on the network could change files."),)
+    insecure = "Has no password: any device on your network can read your files."
+    help = "On the FujiNet, add {ip} to the host list. On a Spectranet, mount tnfs://{ip}/."
+
+    version = "26.1015.1"
+    SOURCE = Download("https://github.com/FujiNetWIFI/tnfsd/archive/refs/tags/v26.1015.1.zip",
+                      "25209ea77f9991a9f53b298b10c144274a218ef77a327674d68015360cd93359")
+
+    def provide(self, system, ctx, work):
+        fetch(self.SOURCE, work / "tnfsd.zip", system.log)
+        unzip(work / "tnfsd.zip", work)
+        folder = next(work.glob("tnfsd-*/src"))
+        system.log("Building the TNFS server")
+        system.run("make", "OS=LINUX", "ENABLE_CHROOT=no", cwd=folder, quiet=True)
+        return {f"{BIN}/tnfsd": (folder.parent / "bin" / "tnfsd").read_bytes()}
+
+    def files(self, ctx):
+        writable = ctx.settings["writable"]
+        return {"/etc/systemd/system/retrolink-tnfs.service": unit(
+            "RetroLink 8-bit network drive", f"{BIN}/tnfsd {'' if writable else '-r '}{ctx.storage}", ctx.user,
+            writable=(ctx.storage,) if writable else ())}
+
+    def units(self, ctx):
+        return {"retrolink-tnfs.service": True}

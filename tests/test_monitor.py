@@ -1,9 +1,11 @@
+import base64
 import json
 import os
+import subprocess
 import unittest
 import unittest.mock
 
-from retrolink import monitor
+from retrolink import discs, monitor
 from retrolink.system import RetroLinkError
 from tests.test_retrolink import Case
 
@@ -149,6 +151,76 @@ class MonitorTests(Case):
             with self.assertRaises(RetroLinkError, msg=bad):
                 self.engine.share_add("Bad", bad)
 
+    def test_shortcuts(self):
+        def really(*command, check=True, **_):
+            done = subprocess.run(command, capture_output=True, text=True)
+            return done.returncode, done.stdout + done.stderr
+
+        self.engine.as_user = really
+        storage = self.root / self.engine.storage().lstrip("/")
+        (storage / "roms/pc").mkdir(parents=True, exist_ok=True)
+        (storage / "roms/pc/keep.txt").write_text("x")
+        self.assertIn("pc", self.engine.browse("roms"))
+        self.engine.shortcut_add("roms/pc", "dos", "Games")
+        self.assertEqual([(s["path"], s["target"]) for s in self.engine.shortcuts({"nas": {}})], [("dos/Games", "roms/pc")])
+        for bad in (("roms/pc", "dos", "Games"), ("../etc", "dos", "x"), ("roms/pc", "roms", "x"), ("roms/pc", "../x", "x"),
+                    ("roms/pc", "dos", "../x"), ("roms/none", "dos", "x"), ("", "dos", "x"), ("roms/pc", "nas", "x")):
+            with self.assertRaises(RetroLinkError, msg=bad):
+                self.engine.shortcut_add(*bad)
+        with self.assertRaises(RetroLinkError):
+            self.engine.shortcut_remove("roms/pc")
+        self.engine.shortcut_remove("dos/Games")
+        self.assertTrue((storage / "roms/pc/keep.txt").exists())
+        self.assertEqual(self.engine.shortcuts({"nas": {}}), [])
+
+    def test_upload(self):
+        def really(*command, check=True, input=None, **_):
+            done = subprocess.run(command, capture_output=True, input=input)
+            return done.returncode, done.stdout.decode()
+
+        self.engine.as_user = really
+        storage = self.root / self.engine.storage().lstrip("/")
+        storage.mkdir(parents=True, exist_ok=True)
+
+        def send(path, offset, size, data):
+            self.engine.upload(path, offset, size, base64.b64encode(data).decode())
+
+        self.engine.folder_make("games")
+        with self.assertRaises(RetroLinkError):
+            self.engine.folder_make("games")
+        send("games/it's $x.bin", 0, 5, b"abc")
+        self.assertEqual(self.engine.files("games")["files"], [])       # not shown until it is complete
+        send("games/it's $x.bin", 3, 5, b"de")
+        self.assertEqual((storage / "games/it's $x.bin").read_bytes(), b"abcde")
+        send("games/empty", 0, 0, b"")
+        self.assertEqual(self.engine.files("")["folders"][0], "games")
+        self.assertEqual(self.engine.files("games")["files"], [["empty", 0, False], ["it's $x.bin", 5, False]])
+        for bad in (("games/empty", 0, 1, b"x"), ("../x", 0, 1, b"x"), ("games/.x", 0, 1, b"x"), ("games/y", 0, 1, b"xx"),
+                    ("games/y", 3, 5, b"xx"), ("nowhere/y", 0, 1, b"x"), ("games/y", -1, 5, b"x"), (7, 0, 1, b"x")):
+            with self.assertRaises(RetroLinkError, msg=bad):
+                send(*bad)
+        self.assertEqual((storage / "games/empty").read_bytes(), b"")
+
+    def test_disc_images(self):
+        blank = bytearray(65536)
+        self.assertIsNone(discs.kind(blank))
+        blank[0x8001:0x8006] = b"CD001"
+        self.assertEqual(discs.kind(blank), "iso9660")
+        self.assertIsNone(discs.kind(b""))
+        boot = bytearray(65536)
+        boot[11:24] = bytes([0, 2, 2, 1, 0, 2, 112, 0, 0xD0, 2, 0xFD, 5, 0])      # a 360 KB floppy
+        self.assertEqual(discs.kind(boot), "vfat")
+        self.assertEqual(discs.suggest("Command & Conquer (Disc 1).iso"), "COMMANDC")
+        self.assertEqual(discs.suggest("....iso"), "DISC")
+        unit = next(iter(discs.files("/srv/x", "retro", "GAME", "/srv/x/100% fun.iso", "iso9660").values()))
+        self.assertIn("What=/srv/x/100%% fun.iso\n", unit)
+        self.assertIn("ro,loop,nosuid,nodev,noexec", unit)
+        for bad in (("../x.iso", "A"), ("roms/x.iso", "a/b"), ("roms/x.txt", "A"), ("roms/none.iso", "A"), (5, "A")):
+            with self.assertRaises(RetroLinkError, msg=bad):
+                self.engine.disc_mount(*bad)
+        with self.assertRaises(RetroLinkError):
+            self.engine.disc_eject("NONE")
+
     def test_quick_setup(self):
         for bad in ([], ["toaster"], "mac", [1]):
             with self.assertRaises(RetroLinkError):
@@ -165,6 +237,12 @@ class MonitorTests(Case):
         self.assertTrue(self.engine.overview()["share_password_set"])
         self.engine.quick_setup(["windows"])        # adding more later needs no new password, and keeps SMB1 on
         self.assertIn("server min protocol = CORE", (self.root / "etc/samba/smb.conf").read_text())
+
+    def test_old_protocols_off(self):
+        self.engine.quick_setup(["mac", "oldwindows"], "secret1")
+        self.engine.old_protocols_off()
+        self.assertNotIn("CORE", (self.root / "etc/samba/smb.conf").read_text())
+        self.assertNotIn("uams_clrtxt", (self.root / "etc/netatalk/afp.conf").read_text())
 
     def test_networks_and_guests(self):
         self.engine.install("samba", {"networks": "192.168.1.0/24, fd00::/64", "mac_details": True})

@@ -1,5 +1,6 @@
 """Every change to the machine goes through System, so tests can redirect it."""
 
+import contextlib
 import os
 import shutil
 import subprocess
@@ -62,7 +63,8 @@ class System:
                **kwargs.pop("env", {})}
         try:
             process = subprocess.Popen(
-                [str(part) for part in command], text=True, errors="replace", env=env,
+                [str(part) for part in command], text=not isinstance(input, bytes), env=env,
+                errors=None if isinstance(input, bytes) else "replace",
                 stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kwargs)
         except FileNotFoundError:
@@ -70,9 +72,11 @@ class System:
         lines = []
         with process:
             if input is not None:
-                process.stdin.write(input)
-                process.stdin.close()
+                with contextlib.suppress(BrokenPipeError):      # it stopped early, its exit code says why
+                    process.stdin.write(input)
+                    process.stdin.close()
             for line in process.stdout:
+                line = line.decode(errors="replace") if isinstance(line, bytes) else line
                 lines.append(line.rstrip("\n"))
                 if not quiet:
                     self.log("  " + lines[-1])

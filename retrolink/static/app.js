@@ -159,16 +159,22 @@ function overviewPage() {
     ...(data.share_password_set ? [] : ["The share password isn't set"]),
   ];
   const devices = online.length ? online : live.devices;
+  const go = (name, title, ...content) => {
+    const box = card(name, title, ...content);
+    box.classList.add("pick");
+    box.addEventListener("click", () => { location.hash = `#${name === "clients" ? "devices" : name}`; });
+    return box;
+  };
   return [
     el("div", { class: "tiles" },
-      card("storage", "Storage", disk ? el("p", { class: "big" }, size(disk.used), el("small", {}, ` / ${size(disk.total)}`), el("span", { class: "right" }, `${Math.round(disk.used / disk.total * 100)}%`)) : el("p", { class: "bad" }, "Drive not found"), disk ? bar(disk.used / disk.total, disk.free < disk.total * 0.1 ? "amber" : "teal") : ""),
-      card("services", "Services", el("p", { class: "big" }, el("span", { class: "good" }, `${running} running`), el("small", {}, ` / ${installed().length} installed`))),
-      card("clients", "Connected devices", el("p", { class: "big" }, online.length)),
+      go("storage", "Storage", disk ? el("p", { class: "big" }, size(disk.used), el("small", {}, ` / ${size(disk.total)}`), el("span", { class: "right" }, `${Math.round(disk.used / disk.total * 100)}%`)) : el("p", { class: "bad" }, "Drive not found"), disk ? bar(disk.used / disk.total, disk.free < disk.total * 0.1 ? "amber" : "teal") : ""),
+      go("services", "Services", el("p", { class: "big" }, el("span", { class: "good" }, `${running} running`), el("small", {}, ` / ${installed().length} installed`))),
+      go("clients", "Connected devices", el("p", { class: "big" }, online.length)),
       card("clock", "System uptime", el("p", { class: "big" }, live.uptime === null ? "Unknown" : duration(live.uptime)))),
     el("div", { class: "split wide-left" }, trafficCard(), healthCard()),
     el("div", { class: "split" },
-      card("services", "Services", installed().length ? table(["Name", "Protocol", "Status", "Clients"], installed().map((service) => el("tr", {}, cells(
-        el("a", { href: `#services/${service.id}` }, service.title), el("span", { class: "mono" }, service.protocol), pill(statusOf(service)), clientCount(service))))) : el("p", { class: "soft" }, "Nothing is installed yet. ", el("a", { href: "#services" }, "Choose your first service."))),
+      card("services", "Services", installed().length ? table(["Name", "Protocol", "Status", "Clients", "On"], installed().map((service) => el("tr", {}, cells(
+        el("a", { href: `#services/${service.id}` }, service.title), el("span", { class: "mono" }, service.protocol), pill(statusOf(service)), clientCount(service), serviceSwitch(service))))) : el("p", { class: "soft" }, "Nothing is installed yet. ", el("a", { href: "#services" }, "Choose your first service."))),
       card("devices", online.length ? "Connected retro devices" : "Retro devices", devices.length ? table(["Device", "Address", "Status"], devices.slice(0, 6).map((device) => el("tr", {}, cells(
         el("span", { class: "device" }, picture(device.kind), el("a", { href: "#devices" }, deviceName(device))), el("span", { class: "mono" }, device.ip || "No IP address"), deviceStatus(device))))) : el("p", { class: "soft" }, "No device has connected yet."))),
     el("section", { class: "card strip" }, el("h2", {}, icon("logs"), "Recent activity"),
@@ -177,7 +183,7 @@ function overviewPage() {
   ];
 }
 
-const UNCOUNTED = { udpfs: "This protocol has no connections to count" };
+const UNCOUNTED = { tnfs: "FujiNet mostly uses UDP, which has no connections to count", udpfs: "This protocol has no connections to count" };
 const clientCount = (service) => UNCOUNTED[service.id] ? el("span", { class: "soft", title: UNCOUNTED[service.id] }, "Not counted") : String(live.clients[service.id] || 0);
 const deviceName = (device) => device.name || device.ip || device.key;
 const deviceStatus = (device) => device.online ? el("span", { class: "dot good" }, "Online") : el("span", { class: "dot off" }, device.seen ? `Seen ${when(device.seen)}` : "Never connected");
@@ -252,17 +258,21 @@ function servicesPage(chosen) {
   return el("div", { class: wanted ? "with-panel" : "whole" }, main_, wanted ? servicePanel(wanted) : "");
 }
 
+/* One switch per service. Switching on one that isn't there installs it first */
+function serviceSwitch(service) {
+  const on = statusOf(service) === "running";
+  return toggle(on, `${service.title} on`, () => service.installed ? startJob("control", { service: service.id, action: on ? "stop" : "start" }) : startJob("install", { service: service.id, settings: {} }));
+}
+
 function serviceRow(service, chosen) {
   const status = statusOf(service);
-  const on = status === "running";
   const port = service.ports[0].match(/^[0-9-]+\/(tcp|udp)$/) ? service.ports[0].split("/").reverse().join(" ").toUpperCase() : "None";
   const open = el("a", { class: "gear", href: `#services/${service.id}`, title: `${service.installed ? "Settings for" : "Set up"} ${service.title}` }, icon("settings"));
   open.setAttribute("aria-label", open.title);
   const row = el("tr", { class: chosen ? "chosen" : "", onclick: (event) => { if (!event.target.closest("button, a")) location.hash = `#services/${service.id}`; } }, cells(
     el("span", { class: "device" }, serviceIcon(service.id), el("span", {}, el("a", { href: `#services/${service.id}` }, service.title), el("small", {}, service.protocol))),
     service.summary, pill(status), el("span", { class: "mono" }, port),
-    service.installed ? toggle(on, `${service.title} on`, () => startJob("control", { service: service.id, action: on ? "stop" : "start" })) : "",
-    open));
+    serviceSwitch(service), open));
   return row;
 }
 
@@ -288,6 +298,10 @@ function servicePanel(service) {
 function settingsForm(service) {
   const fields = service.settings.map((setting) => {
     const id = `${service.id}-${setting.key}`;
+    if (setting.type === "bool" && service.installed) {     // takes effect straight away
+      return { node: el("div", { class: "row proto" }, el("div", {}, el("strong", {}, setting.label), el("small", { class: "block" }, setting.help)),
+        toggle(setting.value === true, setting.label, () => startJob("install", { service: service.id, settings: { [setting.key]: setting.value !== true } }))) };
+    }
     if (setting.type === "bool") {
       const input = el("input", { type: "checkbox", id, checked: setting.value === true });
       return { key: setting.key, read: () => input.checked, node: el("div", {},
@@ -300,14 +314,14 @@ function settingsForm(service) {
       el("label", { for: id }, setting.label), input, el("p", { class: "soft" }, setting.help)) };
   });
   if (service.installed && !fields.length) return "";
-  const submit = el("button", {}, service.installed ? "Save settings" : "Install");
+  const submit = service.installed && !fields.some((field) => field.read) ? "" : el("button", {}, service.installed ? "Save settings" : "Install");
   return el("form", {
     onsubmit: (event) => {
       event.preventDefault();
-      const settings = Object.fromEntries(fields.map((field) => [field.key, field.read()]));
+      const settings = Object.fromEntries(fields.filter((field) => field.read).map((field) => [field.key, field.read()]));
       attempt(submit, () => startJob("install", { service: service.id, settings }));
     },
-  }, ...fields.map((field) => field.node), submit);
+  }, ...[...fields].sort((a, b) => Boolean(a.read) - Boolean(b.read)).map((field) => field.node), submit);
 }
 
 /* -- forms ------------------------------------------------------------------ */
@@ -443,7 +457,8 @@ const MACHINES = {
   windows: ["Modern computer", "Windows 10 and 11, macOS, Linux", "windows", "samba", () => ["Open this in File Explorer:", copyable(`\\\\${data.ip}\\${wholeShare()}`)]],
   oldwindows: ["Old Windows", "Windows 95 to XP", "dos", "samba", () => ["Turns on the old SMB1 protocol. Open Network Neighborhood, or run:", copyable(`\\\\${data.hostname}\\${wholeShare()}`)]],
   mister: ["MiSTer FPGA", "Reads games over the network", "mister", "samba", () => ["In MiSTer's cifs_mount.ini, set SERVER, SHARE, USERNAME and PASSWORD:", copyable(`SERVER="${data.ip}"`), copyable('SHARE="mister"'), copyable(`USERNAME="${data.user}"`)]],
-  other: ["Atari, Amiga and others", "Anything with an FTP program", "atari", "ftp", () => ["In your FTP program, connect to:", copyable(data.ip)]],
+  other: ["Atari ST, Amiga, others", "Anything with FTP or a web browser", "atari", "ftp", () => ["In an old web browser, open:", copyable(`http://${data.ip}/`), "Or connect an FTP program to:", copyable(data.ip)]],
+  fujinet: ["FujiNet, ZX Spectrum", "Atari 8-bit, C64, Apple II", "commodore", "tnfs", () => ["On the FujiNet, add this to the host list. On a Spectranet, mount it as a TNFS server:", copyable(data.ip)]],
   ps2: ["PlayStation 2", "OPL or Neutrino", "playstation", "udpfs"],
   ps3: ["PlayStation 3", "webMAN MOD", "playstation", "ps3netsrv"],
   xbox360: ["Xbox 360", "NetISO plugin", "xbox", "netiso"],
@@ -567,16 +582,28 @@ function sharesPage(chosen) {
   const used = shares[0].used;
   const kinds = [["SMB", "samba"], ["AFP", "netatalk"], ["FTP", "ftp"], ["DOS", "etherdfs"]].filter(([, id]) => running(id));
   const chips = (item) => kinds.filter(([name]) => name === "DOS" ? item.dos : item[name.toLowerCase()]).map(([name]) => chip(name));
+  /* SMB and AFP switch per share, right in the list */
+  const switches = (item) => [["smb", "samba", "SMB"], ["afp", "netatalk", "AFP"]].filter(([key, id]) => item.on && running(id) && !(key === "afp" && item.layout)).map(([key, , name]) => {
+    const on = item.on[key];
+    const node = el("button", { type: "button", class: `chip ${on ? "" : "off"}`, title: `${name} is ${on ? "on" : "off"} for ${item.name}. Click to turn it ${on ? "off" : "on"}`, onclick: () => attempt(node, () => startJob("share_change", { name: item.key, smb: item.on.smb, afp: item.on.afp, read_only: item.on.read_only, [key]: !on })) }, name);
+    node.setAttribute("aria-pressed", String(on));
+    return node;
+  });
+  const access = (item) => {
+    const text = item.readOnly ? "Read-only" : "Read/write";
+    const node = el("button", { type: "button", class: "plain", title: `Click to make it ${item.readOnly ? "read/write" : "read-only"}`, onclick: () => attempt(node, () => item.isDos ? startJob("install", { service: "etherdfs", settings: { read_only: !item.readOnly } }) : startJob("share_change", { name: item.key, smb: item.on.smb, afp: item.on.afp, read_only: !item.readOnly })) }, text);
+    return node;
+  };
   const off = data.layouts.filter((layout) => !layout.enabled);
   const panel = chosen === "new" ? newShare() : share ? sharePanel(share) : "";
   return el("div", { class: panel ? "with-panel" : "whole" }, el("div", {},
     heading("shares", "Network shares", "Shared folders and who can open them", link("Create share", "#shares/new")),
     el("div", { class: "tiles" }, tile("shares", "Shares", shares.length), tile("storage", "Storage in use", used === null ? "Measuring…" : size(used)), tile("traffic", "Protocols", kinds.length, el("span", { class: "chips" }, kinds.map(([name]) => chip(name))))),
     kinds.length ? "" : el("p", { class: "warn" }, icon("warning"), el("span", {}, "Nothing can open these yet. ", el("a", { href: "#services" }, "Install a service"), " first.")),
-    el("section", { class: "card flush" }, el("h2", {}, icon("logs"), "Shared folders"), table(["Share", "Folder path", "Protocols", "Access", "Usage", ""], shares.map((item) => el("tr", { class: item === share ? "chosen" : "", onclick: (event) => { if (!event.target.closest("a")) location.hash = `#shares/${item.id}`; } }, cells(
-      el("span", { class: "device" }, icon("shares"), el("a", { href: `#shares/${item.id}` }, item.name)), path(`${data.storage}${item.folder && "/"}${item.folder}`), chips(item).length ? el("span", { class: "chips" }, chips(item)) : pill("stopped", "Off"), item.readOnly ? "Read-only" : "Read/write", item.used === null ? item.layout ? el("span", { class: "soft", title: "A layout shows the same games under other names" }, "No extra space") : "–" : size(item.used), item.isDos ? "" : removeShare(item, "small")))), "services shares")),
+    el("section", { class: "card flush" }, el("h2", {}, icon("logs"), "Shared folders"), table(["Share", "Folder path", "Protocols", "Access", "Usage", ""], shares.map((item) => el("tr", { class: item === share ? "chosen" : "", onclick: (event) => { if (!event.target.closest("a, button")) location.hash = `#shares/${item.id}`; } }, cells(
+      el("span", { class: "device" }, icon("shares"), el("a", { href: `#shares/${item.id}` }, item.name)), path(`${data.storage}${item.folder && "/"}${item.folder}`), el("span", { class: "chips" }, switches(item), chips(item).filter((node) => !item.on || !["SMB", "AFP"].includes(node.textContent))), access(item), item.used === null ? item.layout ? el("span", { class: "soft", title: "A layout shows the same games under other names" }, "No extra space") : "–" : size(item.used), item.isDos ? "" : removeShare(item, "small")))), "services shares")),
     off.length ? card("services", "Ready-made layouts", el("p", { class: "soft" }, "Show your games under the folder names a device expects, without using more space."), el("div", { class: "layouts" }, off.map((layout) => el("div", { class: "row" }, el("div", {}, el("strong", {}, layout.name), el("small", {}, layout.summary)), toggle(false, `${layout.name} layout`, () => startJob("layout", { layout: layout.id, enabled: true })))))) : "",
-    filesCard()), panel);
+    shortcutsCard(), filesCard()), panel);
 }
 
 function copyable(text) {
@@ -604,6 +631,188 @@ function removeShare(share, style = "") {
   const node = button(style ? "" : label, act, `danger ${style}`);
   if (style) { node.append(icon("trash")); node.setAttribute("aria-label", `${label} ${share.name}`); node.title = label; }
   return node;
+}
+
+/* Files: look around and upload from the browser */
+const place = { path: "", list: null, sending: null };
+const PART = 2 * 1024 * 1024;
+
+function encode(buffer) {
+  return new Promise((done, failed) => {
+    const reader = new FileReader();
+    reader.onload = () => done(reader.result.slice(reader.result.indexOf(",") + 1));
+    reader.onerror = () => failed(new Error("That file could not be read"));
+    reader.readAsDataURL(buffer);
+  });
+}
+
+async function sendFiles(files, show, folder = place.path) {
+  if (place.sending) throw new Error("Wait for the other upload first");
+  place.sending = { stop: false };
+  const problems = [];
+  try {
+    for (const [index, file] of files.entries()) {
+      const path_ = folder ? `${folder}/${file.name}` : file.name;
+      try {
+        let offset = 0;
+        do {
+          if (place.sending.stop) { await call("upload_stop", { path: path_ }); return ["Stopped"]; }
+          const part = file.slice(offset, offset + PART);
+          await call("upload", { path: path_, offset, size: file.size, data: part.size ? await encode(part) : "" });
+          offset += part.size;
+          show(`${file.name} (${index + 1} of ${files.length})`, file.size ? offset / file.size : 1);
+        } while (offset < file.size);
+      } catch (error) {
+        if (!signedIn) return problems;
+        problems.push(`${file.name}: ${error.message}`);
+      }
+    }
+  } finally { place.sending = null; }
+  return problems;
+}
+
+function filesPage() {
+  const area = el("section", { class: "card drop" });
+  const status = el("div", {});
+  const open = async (path_) => {
+    area.replaceChildren(loading());
+    let list = { folders: [], files: [] }, problem = "";
+    try { list = await call("folder", { path: path_ }); } catch (error) { problem = error.message; }
+    if (!area.isConnected && document.contains(status)) return;
+    place.path = path_;
+    const inside = (name) => path_ ? `${path_}/${name}` : name;
+    const parts = path_ ? path_.split("/") : [];
+    const crumbs = [el("button", { type: "button", class: "plain", onclick: () => open("") }, "All files"), ...parts.flatMap((part, at) => [" / ", el("button", { type: "button", class: "plain", onclick: () => open(parts.slice(0, at + 1).join("/")) }, part)])];
+    const input = el("input", { type: "file", id: "upload", multiple: true, hidden: true, onchange: () => send([...input.files]) });
+    const make = button("New folder", async () => {
+      const name = prompt("Name of the new folder");
+      if (name?.trim()) { await call("folder_make", { path: inside(name.trim()) }); await open(path_); }
+    }, "quiet");
+    const mount = (name) => { more.image = inside(name); location.hash = "#discs"; };
+    area.replaceChildren(el("div", { class: "crumbs" }, crumbs), problem ? el("p", { class: "bad" }, problem) : "",
+      el("div", { class: "buttons" }, button([icon("plus"), "Upload files"], () => input.click()), make, input),
+      list.folders.length + list.files.length ? el("ul", { class: "listing" },
+        list.folders.map((name) => el("li", {}, button([icon("shares"), name], () => open(inside(name)), "plain"))),
+        list.files.map(([name, bytes, image]) => el("li", {}, el("span", { class: "file" }, icon(image ? "discs" : "logs"), name), el("span", { class: "soft mono" }, size(bytes)), image ? button("Mount", () => mount(name), "quiet small") : ""))) : problem ? "" : el("p", { class: "soft empty" }, "This folder is empty. Drop files here to upload them."));
+  };
+  const send = async (files) => {
+    if (!files.length) return;
+    const text = el("p", {}, "Starting…"), track = el("div", {});
+    status.replaceChildren(el("section", { class: "card" }, text, track, button("Stop", () => { if (place.sending) place.sending.stop = true; }, "quiet small")));
+    let problems;
+    try { problems = await sendFiles(files, (name, part) => { text.textContent = `Uploading ${name}: ${Math.round(part * 100)}%`; track.replaceChildren(bar(part, "teal")); }); } catch (error) { problems = [error.message]; }
+    status.replaceChildren(el("section", { class: "card" }, problems.length ? problems.map((line) => el("p", { class: "bad" }, line)) : el("p", { class: "good" }, `Uploaded ${plural(files.length, "file")}.`)));
+    await open(place.path);
+  };
+  for (const kind of ["dragenter", "dragover"]) area.addEventListener(kind, (event) => { event.preventDefault(); area.classList.add("over"); });
+  for (const kind of ["dragleave", "drop"]) area.addEventListener(kind, (event) => { event.preventDefault(); area.classList.remove("over"); });
+  area.addEventListener("drop", (event) => send([...event.dataTransfer.files]));
+  open(place.path);
+  return el("div", { class: "whole" }, heading("files", "Files", "Drop games here from your modern computer"), status, area);
+}
+
+/* Discs: images opened on the server */
+function discsPage() {
+  const name = field("disc-name", "Name for the disc (up to 8 letters and digits)", { maxLength: 8, pattern: "[A-Za-z0-9][A-Za-z0-9_\\-]*", placeholder: "GAME" });
+  const chosen = el("strong", {}, "None yet");
+  const submit = el("button", { disabled: true }, icon("discs"), "Mount disc");
+  let image = "";
+  const choose = (path_, short) => { image = path_; chosen.textContent = path_ || "None yet"; name.input.value = short || ""; submit.disabled = !path_; };
+  const pick = (file) => choose(file, file.split("/").pop().replace(/\.[^.]*$/, "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "DISC");
+  if (more.image) {       // chosen on the Files page
+    pick(more.image);
+    delete more.image;
+  }
+  /* Uploads go to the 'discs' folder, and are then ready to mount */
+  const status = el("div", {});
+  const input = el("input", { type: "file", id: "disc-upload", accept: ".iso,.img,.ima,.vfd,.flp,.st", hidden: true, onchange: () => send([...input.files]) });
+  const send = async (files) => {
+    if (!files.length) return;
+    const file = files[0];
+    const say = (text, bad) => status.replaceChildren(el("p", { class: bad ? "bad" : "good" }, text));
+    if (files.length > 1) return say("Upload one image at a time", true);
+    if (!/\.(iso|img|ima|vfd|flp|st)$/i.test(file.name)) return say("Choose a disc image: .iso, .img, .ima, .vfd, .flp or .st", true);
+    const text = el("p", {}, "Starting…"), track = el("div", {});
+    status.replaceChildren(text, track, button("Stop", () => { if (place.sending) place.sending.stop = true; }, "quiet small"));
+    try {
+      if (!(await call("browse", { path: "" })).includes("discs")) await call("folder_make", { path: "discs" });
+      const problems = await sendFiles([file], (_, part) => { text.textContent = `Uploading ${file.name}: ${Math.round(part * 100)}%`; track.replaceChildren(bar(part, "teal")); }, "discs");
+      if (problems.length) return say(problems[0], true);
+      pick(`discs/${file.name}`);
+      say(`${file.name} is uploaded. Check the name below, then choose Mount disc.`);
+    } catch (error) { say(error.message, true); } finally { input.value = ""; }
+  };
+  const drop = (form) => {
+    for (const kind of ["dragenter", "dragover"]) form.addEventListener(kind, (event) => { event.preventDefault(); form.classList.add("over"); });
+    for (const kind of ["dragleave", "drop"]) form.addEventListener(kind, (event) => { event.preventDefault(); form.classList.remove("over"); });
+    form.addEventListener("drop", (event) => send([...event.dataTransfer.files]));
+    return form;
+  };
+  let first = Boolean(image);
+  return el("div", { class: "whole guide" }, heading("discs", "Discs & floppies", "Open disc images here, and use them on your old computers"),
+    card("discs", "Mounted discs", data.discs.length ? data.discs.map((disc) => {
+      const eject = button("Eject", () => startJob("disc_eject", { name: disc.name }), "quiet");
+      return el("div", { class: "disc" }, icon("discs"), el("div", {}, el("h3", {}, disc.name), el("small", { class: "block soft" }, disc.source),
+        el("div", { class: "disc-line" }, service("samba") ? copyable(`\\\\${data.hostname}\\${disc.name}`) : "", eject), service("etherdfs") ? el("p", {}, "On a DOS PC: ", el("span", { class: "mono" }, `F:\\${disc.name}`)) : ""));
+    }) : el("p", { class: "soft" }, "No disc is mounted. Choose an image below.")),
+    drop(el("form", { class: "card drop", onsubmit: (event) => { event.preventDefault(); attempt(submit, () => startJob("disc_mount", { path: image, name: name.input.value.trim() })); } },
+      el("h2", {}, icon("plus"), "Mount a disc"), el("p", { class: "soft" }, "Upload an image or drop it here, or click through to one on this server or your NAS. CDs and DVDs (.iso) and DOS or Atari ST floppies (.img, .ima, .st) work. The file is never changed."),
+      button([icon("plus"), "Upload an image"], () => input.click()), input, status,
+      folderPicker("", () => { if (!first) choose(""); first = false; }, choose), el("p", {}, "Disc: ", chosen), name.node, submit)),
+    card("info", "Using a disc", el("h3", {}, "Windows 95, 98 and later"), el("p", {}, "Right-click Network Neighborhood, choose Map Network Drive, pick a letter such as D: and type the address above. Old Windows needs SMB1, which the setup guide turns on."),
+      el("h3", {}, "DOS"), el("p", {}, "The disc is a folder on the DOS drive."),
+      el("h3", {}, "When a game insists on a real CD"), el("p", {}, "A mounted disc is a shared folder, so copy protection and CD music don't work with it. Use a virtual CD drive on the old computer instead, and give it the ISO file from a share: Daemon Tools on Windows 98, or SHSUCDHD with SHSUCDX on DOS.")));
+}
+
+/* Click through folders to choose one. Works for a NAS too. With pickImage it offers ISO files as well */
+function folderPicker(start, choose, pickImage = null) {
+  const box = el("div", { class: "picker" });
+  const open = async (where_) => {
+    box.replaceChildren(loading());
+    let names = [], images = [], problem = "";
+    try {
+      if (pickImage) ({ folders: names, images } = await call("browse_discs", { path: where_ }));
+      else names = await call("browse", { path: where_ });
+    } catch (error) { problem = error.message; }
+    const parts = where_ ? where_.split("/") : [];
+    choose(where_);
+    box.replaceChildren(
+      el("p", { class: "mono" }, parts.length ? button("‹ Back", () => open(parts.slice(0, -1).join("/")), "quiet small") : "", ` ${where_ || "Choose a folder"}`),
+      problem ? el("p", { class: "bad" }, problem) : "",
+      el("ul", {}, names.map((name) => el("li", {}, button([icon("shares"), name], () => open(where_ ? `${where_}/${name}` : name), "plain"))),
+        images.map(([name, short]) => el("li", {}, button([icon("discs"), name], () => pickImage(where_ ? `${where_}/${name}` : name, short), "plain")))),
+      names.length || images.length || problem ? "" : el("p", { class: "soft" }, pickImage ? "No folders or disc images in here." : "No folders in here."));
+  };
+  open(start);
+  return box;
+}
+
+function shortcutsCard() {
+  const list = more.shortcuts || [];
+  let target = "";
+  const chosen = el("strong", {}, "None yet");
+  const folder = field("shortcut-folder", "Show it in", { value: "dos", maxLength: 64, placeholder: "dos" });
+  const name = field("shortcut-name", "Name", { maxLength: 64, required: false });
+  const submit = el("button", { disabled: true }, "Add shortcut");
+  const details = el("details", { id: "shortcut-new", ontoggle: () => {
+    if (!details.open || details.dataset.ready) return;
+    details.dataset.ready = "1";
+    place.replaceChildren(folderPicker(data.nas.length ? "nas" : "", (path_) => {
+      target = path_;
+      chosen.textContent = path_ || "None yet";
+      name.input.value = path_.split("/").pop();
+      submit.disabled = !path_ || path_ === "nas";
+    }));
+  } });
+  const place = el("div", {});
+  details.append(el("summary", {}, "Add a shortcut"), el("form", { onsubmit: (event) => { event.preventDefault(); attempt(submit, () => startJob("shortcut_add", { target, folder: folder.input.value.trim(), name: name.input.value.trim() })); } },
+    place, el("p", {}, "Folder: ", chosen), folder.node, name.node, submit));
+  return card("network", "Folder shortcuts", el("p", { class: "soft" }, "Show a folder from your NAS inside another one, such as DOS games inside the DOS drive. Nothing is copied."),
+    list.length ? el("div", {}, list.map((item) => {
+      const remove = el("button", { type: "button", class: "danger small", title: `Remove ${item.path}`, onclick: () => attempt(remove, () => startJob("shortcut_remove", { path: item.path })) }, icon("trash"));
+      remove.setAttribute("aria-label", remove.title);
+      return el("div", { class: "row proto" }, el("div", {}, el("strong", {}, item.path), el("small", { class: "block" }, item.missing ? "Waiting for its NAS to be connected: " : "Shows ", item.target)), remove);
+    })) : "", details);
 }
 
 function sharePanel(share) {
@@ -677,9 +886,10 @@ function storagePage() {
   const drives = store?.drives || [];
   const volumes = store?.volumes || [];
   const bad = drives.some((drive) => drive.health === "failing");
+  const virtual = (drive) => /qemu|virtual|vmware|vbox/i.test(drive.model || "") || /^(vd|xvd)/.test(drive.name || "");
   const known = drives.filter((drive) => ["healthy", "failing"].includes(drive.health));
-  const state = bad ? pill("failed", "Failing") : known.length ? pill("running", "Healthy") : pill("unknown", "Unknown");
-  const healthPill = (drive) => ({ healthy: pill("running", "Healthy"), failing: pill("failed", "Failing") })[drive.health] || el("span", { class: "soft" }, capital(drive.health));
+  const state = bad ? pill("failed", "Failing") : known.length ? pill("running", "Healthy") : !store?.drives ? el("small", {}, "Checking…") : !store.can_check ? el("small", {}, "Not checked") : el("small", {}, drives.every(virtual) ? "Virtual disk" : "No sensor");
+  const healthPill = (drive) => ({ healthy: pill("running", "Healthy"), failing: pill("failed", "Failing") })[drive.health] || el("span", { class: "soft", title: virtual(drive) ? "The computer that runs this virtual machine looks after the real drive" : "" }, virtual(drive) ? "Virtual disk" : drive.health === "not supported" ? "No sensor" : capital(drive.health));
   const check = store && !store.can_check ? button("Turn on health checks", () => startJob("check_drives", {}), "quiet") : "";
   return [
     heading("storage", "Storage & drives", "", el("a", { class: "button", href: "#storage/nas" }, icon("plus"), "Connect a NAS")),
@@ -746,7 +956,7 @@ function networkPage() {
     el("div", { class: "split wide-left" },
       card("services", "Listening services", table(["Service", "Protocol", "Ports", "Status"], [...installed().map((service) => el("tr", {}, cells(el("a", { href: `#services/${service.id}` }, service.title), service.protocol, el("span", { class: "mono" }, service.ports.join(", ")), pill(statusOf(service))))),
         el("tr", {}, cells("This web app", "HTTP", el("span", { class: "mono" }, `${location.port || 80}/tcp`), pill("running")))])),
-      card("shield", "Legacy network security", el("div", { class: "warn" }, icon("warning"), el("div", {}, el("strong", {}, "Trusted home network only"), el("p", {}, "Old protocols such as SMB1, FTP and AFP are easy to attack. Every device on your network can reach these ports. Never forward them to the internet."))))),
+      card("shield", "Legacy network security", el("div", { class: "warn" }, icon("warning"), el("div", {}, el("strong", {}, "Trusted home network only"), el("p", {}, "Old protocols such as SMB1, FTP and AFP are easy to attack. Every device on your network can reach these ports. Never forward them to the internet."))), riskSwitches())),
   ];
 }
 
@@ -759,6 +969,7 @@ function logsPage(source) {
   const sources = [["", "All sources"], ...installed().map((service) => [service.id, service.title]), ["activity", "Activity"], ["retrolink", "RetroLink"], ["web", "Web app"]];
   const titles = Object.fromEntries(sources.map(([id, title]) => [id, title]));
   const area = el("div", {});
+  const level = field("log-level", "Level", {}, [["", "All levels"], ["info", "Info"], ["warning", "Warnings"], ["error", "Errors"]]);
   const fill = () => {
     const all = (more.logs || []).filter((entry) => !source || entry.source === titles[source]);
     const shown = all.filter((entry) => (!logView.level || entry.level === logView.level) && entry.text.toLowerCase().includes(logView.search.toLowerCase()));
@@ -770,8 +981,19 @@ function logsPage(source) {
     const go = (page) => () => { logView.page = page; fill(); };
     const turn = (text, page, label) => { const node = button(text, go(page), "quiet"); node.disabled = page < 0 || page >= pages; node.setAttribute("aria-label", label); return node; };
     const count = (level) => all.filter((entry) => entry.level === level).length;
+    /* The three boxes filter the list. Clicking the active one again shows everything */
+    const filter = (wanted, box) => {
+      const pick = () => { logView.level = logView.level === wanted ? "" : wanted; logView.page = 0; logView.chosen = null; level.input.value = logView.level; fill(); area.querySelector(".pick[aria-pressed=true]")?.focus(); };
+      box.classList.add("pick");
+      box.tabIndex = 0;
+      box.setAttribute("role", "button");
+      box.setAttribute("aria-pressed", String(logView.level === wanted));
+      box.addEventListener("click", pick);
+      box.addEventListener("keydown", (event) => { if (["Enter", " "].includes(event.key)) { event.preventDefault(); pick(); } });
+      return box;
+    };
     area.replaceChildren(el("div", { class: logView.chosen ? "with-panel" : "whole" }, el("div", {},
-      el("div", { class: "tiles" }, tile("info", "Events", all.length), tile("warning", "Warnings", el("span", { class: count("warning") ? "amber" : "" }, count("warning"))), tile("cross", "Errors", el("span", { class: count("error") ? "bad" : "" }, count("error")))),
+      el("div", { class: "tiles" }, filter("", tile("info", "Events", `${all.length}${more.logs?.length >= 1000 ? "+" : ""}`)), filter("warning", tile("warning", "Warnings", el("span", { class: count("warning") ? "amber" : "" }, count("warning")))), filter("error", tile("cross", "Errors", el("span", { class: count("error") ? "bad" : "" }, count("error"))))),
       el("section", { class: "card flush" }, more.logs ? part.length ? table(["Time", "Level", "Source", "Message"], part.map((entry) => el("tr", { class: same(entry) ? "chosen" : "", onclick: () => { logView.chosen = same(entry) ? null : entry; fill(); } }, cells(
         el("span", { class: "mono" }, new Date(entry.time * 1000).toLocaleString()), levelPill(entry.level), entry.source, el("button", { type: "button", class: "plain mono" }, entry.text.length > 160 ? `${entry.text.slice(0, 160)}…` : entry.text)))), "services logs") : el("p", { class: "soft empty" }, "Nothing matches.") : loading()),
       el("div", { class: "row" }, el("span", { class: "dot good plain" }, "Live updates"), el("span", {}, shown.length ? `Showing ${from + 1} to ${from + part.length} of ${shown.length}` : ""), el("div", { class: "buttons" }, turn("‹", logView.page - 1, "Newer"), el("span", {}, `${logView.page + 1} / ${pages}`), turn("›", logView.page + 1, "Older")))),
@@ -785,7 +1007,6 @@ function logsPage(source) {
   const from = field("log-source", "Source", {}, sources);
   from.input.value = source in titles ? source : "";
   from.input.addEventListener("change", () => { logView.page = 0; logView.chosen = null; location.hash = from.input.value ? `#logs/${from.input.value}` : "#logs"; });
-  const level = field("log-level", "Level", {}, [["", "All levels"], ["info", "Info"], ["warning", "Warnings"], ["error", "Errors"]]);
   level.input.value = logView.level;
   level.input.addEventListener("change", () => { logView.level = level.input.value; logView.page = 0; fill(); });
   const search = el("input", { type: "search", id: "log-search", placeholder: "Search logs…", value: logView.search, "aria-label": "Search logs", oninput: () => { logView.search = search.value; logView.page = 0; fill(); } });
@@ -915,19 +1136,37 @@ function webLogin() {
   } }, el("h3", {}, "Web app sign-in"), el("p", { class: "soft" }, "Saving signs you out, so you can sign in with the new details."), el("div", { class: "fields" }, user.node, current.node, first.node, second.node), submit);
 }
 
-function securitySettings() {
+/* Everything that is less protected, each with its own switch: [safe, name, text, link, [label, on, action]] */
+function risks() {
   const on = (id, key) => data.services.find((service) => service.id === id && service.installed)?.settings.find((setting) => setting.key === key)?.value === true;
+  const set = (service, settings) => () => startJob("install", { service, settings });
   const has = (id) => data.services.some((service) => service.id === id && service.installed);
-  const items = [
-    has("samba") && [!on("samba", "legacy"), "SMB1", on("samba", "legacy") ? "On, for old devices. Turn it off if you don't need it." : "Off", "services/samba"],
-    has("netatalk") && [!on("netatalk", "legacy") && !on("netatalk", "appletalk"), "Old Mac logins", on("netatalk", "legacy") || on("netatalk", "appletalk") ? "On. Old Macs send the share password unprotected." : "Off", "services/netatalk"],
-    has("ftp") && [false, "FTP", "Installed. It sends the share password unprotected.", "services/ftp"],
-    has("etherdfs") && [false, "DOS drive", "Installed. It has no password, so any device on your network can change the dos folder.", "services/etherdfs"],
-    ...[["udpfs", "PS2"], ["ps3netsrv", "PS3"]].map(([id, name]) => has(id) && [!on(id, "writable"), `${name} server`, on(id, "writable") ? "Has no password and can be changed by any device." : "Has no password, but is read-only.", `services/${id}`]),
+  return [
+    has("samba") && [!on("samba", "legacy"), "SMB1", on("samba", "legacy") ? "On, for old devices. Turn it off if you don't need it." : "Off", "services/samba", ["SMB1", on("samba", "legacy"), set("samba", { legacy: !on("samba", "legacy") })]],
+    has("samba") && has("netatalk") && on("netatalk", "guest") && [true, "Mac guests", "Can open files without a password, but not change them.", "services/netatalk", ["Mac guests", true, set("netatalk", { guest: false })]],
+    has("netatalk") && [!on("netatalk", "legacy") && !on("netatalk", "appletalk"), "Old Mac logins", on("netatalk", "legacy") || on("netatalk", "appletalk") ? "On. Old Macs send the share password unprotected." : "Off", "services/netatalk", ["Old Mac logins", on("netatalk", "legacy") || on("netatalk", "appletalk"), set("netatalk", on("netatalk", "legacy") || on("netatalk", "appletalk") ? { legacy: false, appletalk: false } : { legacy: true, appletalk: true })]],
+    has("ftp") && [!running("ftp"), "FTP", running("ftp") ? "On. It sends the share password unprotected." : "Off", "services/ftp", ["FTP", running("ftp"), () => startJob("control", { service: "ftp", action: running("ftp") ? "stop" : "start" })]],
+    has("webfiles") && [!running("webfiles"), "Web downloads", running("webfiles") ? "On. Any device can read your files, but not change them." : "Off", "services/webfiles", ["Web downloads", running("webfiles"), () => startJob("control", { service: "webfiles", action: running("webfiles") ? "stop" : "start" })]],
+    has("etherdfs") && [on("etherdfs", "read_only"), "DOS PCs can change files", on("etherdfs", "read_only") ? "No, the DOS drive is read-only." : "Yes. The DOS drive has no password, so any device on your network could too.", "services/etherdfs", ["DOS PCs can change files", !on("etherdfs", "read_only"), set("etherdfs", { read_only: !on("etherdfs", "read_only") })]],
+    ...[["udpfs", "PS2"], ["ps3netsrv", "PS3"], ["tnfs", "8-bit computers"]].map(([id, name]) => has(id) && [!on(id, "writable"), `${name} can change files`, on(id, "writable") ? "Yes. There is no password, so any device could too." : "No, read-only.", `services/${id}`, [`${name} can change files`, on(id, "writable"), set(id, { writable: !on(id, "writable") })]]),
     ...data.nas.map((nas) => [!nas.writable, `NAS ${nas.name}`, nas.writable ? "Devices can change files on it." : "Read-only", "storage/nas"]),
     [false, "This web app", "Uses plain HTTP, so others on your network could see what you do here.", "settings/access"],
   ].filter(Boolean);
-  return card("shield", "Security", el("p", { class: "soft" }, "Old devices need old protocols. This shows what is less protected, so you can decide."), el("div", { class: "checks" }, items.map(([good, name, text, href]) => el("p", {}, el("span", { class: `act ${good ? "written" : "caution"}` }, icon(good ? "check" : "warning"), el("a", { href: `#${href}` }, name)), el("span", {}, text)))));
+}
+
+function riskSwitches() {
+  const old = risks().filter((item) => ["SMB1", "Old Mac logins", "FTP"].includes(item[1]) && item[4]);
+  const active = old.filter((item) => item[4][1]);
+  const all = () => {
+    if (confirm("Turn off SMB1, old Mac logins and FTP? Older computers can't connect until you turn them on again.")) return startJob("old_protocols_off", {});
+  };
+  return old.length ? [el("div", { class: "risk" }, old.map(([, name, , , control]) => el("div", { class: "row proto" }, el("div", {}, el("strong", {}, name === "Old Mac logins" ? "AFP for old Macs" : name), el("small", { class: "block" }, control[1] ? "On" : "Off")), toggle(control[1], control[0], control[2])))),
+    active.length ? button("Turn all of these off", all, "danger") : el("p", { class: "dot good" }, "All old protocols are off"), " ", el("a", { href: "#settings/security" }, "More security settings")] : "";
+}
+
+function securitySettings() {
+  const items = risks();
+  return card("shield", "Security", el("p", { class: "soft" }, "Old devices need old protocols. This shows what is less protected, so you can decide."), el("div", { class: "checks" }, items.map(([good, name, text, href, control]) => el("p", {}, el("span", { class: `act ${good ? "written" : "caution"}` }, icon(good ? "check" : "warning"), el("a", { href: `#${href}` }, name)), el("span", {}, text), control ? toggle(control[1], control[0], control[2]) : el("span", {})))));
 }
 
 async function checkUpdates() {
@@ -962,7 +1201,7 @@ const CREDITS = [
 
 function creditSettings() {
   const out = (text, href) => el("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
-  return card("info", "Credits", el("p", {}, "The photos come from Wikimedia Commons. Their backgrounds were removed, and they were made smaller. Changed photos keep their original licence."),
+  return card("info", "Credits", el("p", {}, "The photos come from Wikimedia Commons, except MiSTer FPGA, which the owner of this server supplied. Their backgrounds were removed, and they were made smaller. Changed photos keep their original licence."),
     table(["Photo", "By", "Licence"], CREDITS.map(([name, by, licence, terms, page]) => el("tr", {}, cells(out(name, page), by, terms ? out(licence, terms) : licence)))),
     el("p", {}, "Fonts: Figtree and JetBrains Mono, under the SIL Open Font License."),
     el("p", {}, "The folder names for each system come from RetroNAS. Product names and logos belong to their owners, who have no part in RetroLink."));
@@ -1050,7 +1289,7 @@ async function watchJob() {
     }
     if (job) showJob(job);
     await refresh();
-    if (job?.status === "done" && job.title.endsWith("the share")) setTimeout(() => { if (!polling) closeJob(); }, 2500);
+    if (job?.status === "done" && !/everything|diagnostic|update|NAS/i.test(job.title)) setTimeout(() => { if (!polling) closeJob(); }, 2500);
   } catch (error) {
     if (signedIn) showJob({ title: "Lost contact with RetroLink", status: "failed", error: error.message, log: "" });
   } finally {
@@ -1060,7 +1299,7 @@ async function watchJob() {
 
 /* -- pages ------------------------------------------------------------------ */
 
-const PAGES = { overview: ["Overview", overviewPage], setup: ["Setup guide", setupPage], services: ["Services", servicesPage], devices: ["Devices", devicesPage], shares: ["Shares", sharesPage], storage: ["Storage", storagePage], network: ["Network", networkPage], logs: ["Logs", logsPage], settings: ["Settings", settingsPage] };
+const PAGES = { overview: ["Overview", overviewPage], setup: ["Setup guide", setupPage], services: ["Services", servicesPage], devices: ["Devices", devicesPage], shares: ["Shares", sharesPage], files: ["Files", filesPage], discs: ["Discs", discsPage], storage: ["Storage", storagePage], network: ["Network", networkPage], logs: ["Logs", logsPage], settings: ["Settings", settingsPage] };
 const LIVE = ["overview"];
 const DETAILED = ["shares", "storage"];
 
@@ -1099,6 +1338,7 @@ async function refresh(gentle = false) {
   [data, live] = await Promise.all([call("overview"), call("live")]);
   const [page] = where();
   if (DETAILED.includes(page)) [store, files] = await Promise.all([call("storage"), page === "shares" ? call("files") : files]);
+  if (page === "shares") more.shortcuts = await call("shortcuts");
   if (page === "network") more.network = await call("network");
   if (page === "logs") more.logs = await call("log_entries", { hours: logView.hours });
   if (page === "settings") {
@@ -1157,7 +1397,7 @@ window.addEventListener("hashchange", async () => {
   if (where()[1] && ["services", "shares", "devices"].includes(where()[0]) && innerWidth < 1200) document.getElementById("panel")?.scrollIntoView();
   else if (location.hash === "#storage/nas") { const box = document.getElementById("nas-connect"); box.open = true; box.scrollIntoView(); }
   else window.scrollTo(0, 0);
-  if (!LIVE.includes(where()[0]) && !typing()) try { await refresh(true); } catch { /* the next update tries again */ }
+  if (!LIVE.includes(where()[0]) && !["files", "discs"].includes(where()[0]) && !typing()) try { await refresh(true); } catch { /* the next update tries again */ }
 });
 setInterval(tick, 5000);
 

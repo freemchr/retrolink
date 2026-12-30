@@ -14,6 +14,8 @@ Turns a small Debian computer into a file server for retro consoles, computers a
 | `netatalk` | Vintage Macs, over AppleTalk or TCP/IP | Netatalk 4 |
 | `etherdfs` | DOS PCs | RetroLink's own server for the [EtherDFS](https://etherdfs.sourceforge.net) client |
 | `ftp` | Consoles and old computers | vsftpd |
+| `tnfs` | FujiNet (Atari 8-bit, C64, Apple II, ADAM) and ZX Spectrum | [tnfsd](https://github.com/FujiNetWIFI/tnfsd) |
+| `webfiles` | Anything with an old web browser, read-only | RetroLink's own server |
 | `netiso` | Xbox 360 with the NetISO plugin | [netiso-srv](https://github.com/tuxuser/netiso-srv) |
 
 Folder layouts: MiSTer, Batocera, Recalbox, RetroArch, EmuELEC, EmuDeck, RetroDECK, Analogue Pocket, PlayStation 2, PlayStation 3 and Xbox 360.
@@ -53,6 +55,12 @@ Put files in `roms/<maker>/<system>` inside the storage folder, for example `rom
 ## Shares
 
 Under **Shares** you can share any folder, choose SMB or AFP for each one, and make it read-only or read/write. FTP always opens the whole storage folder, so it has one switch for all shares. Removing a share never deletes files.
+
+## Discs, floppies and uploads
+
+- **Discs** opens CD and DVD images (`.iso`) and DOS or Atari ST floppy images (`.img`, `.ima`, `.st`). What is on them appears on the DOS drive and as a share of its own, which Windows 98 can map to a drive letter. It is a shared folder, not a CD drive, so copy protection and CD music don't work with it.
+- **Files** uploads from a modern web browser. It never replaces a file.
+- **Folder shortcuts**, under Shares, show a NAS folder inside another folder.
 
 ## Games on another NAS
 

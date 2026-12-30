@@ -1,5 +1,6 @@
 """Installs, changes and removes services. All of it runs as root."""
 
+import base64
 import contextlib
 import fcntl
 import json
@@ -13,7 +14,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import __version__, auth, config, dosdisk, nas
+from . import __version__, auth, config, discs, dosdisk, nas
 from .layouts import LAYOUTS, systems
 from .monitor import record
 from .services import SERVICES
@@ -31,7 +32,8 @@ DEVICES = {
     "windows": {"samba": {}},
     "oldwindows": {"samba": {"legacy": True}},
     "mister": {"samba": {}},
-    "other": {"ftp": {}},
+    "other": {"ftp": {}, "webfiles": {}},
+    "fujinet": {"tnfs": {}},
     "ps2": {"udpfs": {}},
     "ps3": {"ps3netsrv": {}},
     "xbox360": {"netiso": {}},
@@ -90,6 +92,7 @@ class Engine:
 
     def as_user(self, *command, **kwargs):
         """Run a command as the share user, dropping root completely."""
+        kwargs.setdefault("cwd", "/")       # the current folder may be closed to that user
         user = config.load_config(self.system)["user"]
         try:
             account = pwd.getpwnam(user)
@@ -363,6 +366,241 @@ class Engine:
         if not (storage / folder).is_dir() or (storage / folder).resolve() != storage.resolve() / folder:
             raise RetroLinkError(f"There is no folder {folder}")
 
+    # -- folder shortcuts ----------------------------------------------------
+
+    def browse(self, path):
+        """The folders inside a folder of the storage, for choosing one. Runs as the share user."""
+        folder = self.inside_storage(path) if path else self.system.path(self.storage())
+        code, output = self.as_user("timeout", "25", "ls", "-1ApL", "--quoting-style=literal", str(folder),
+                                    check=False, quiet=True)
+        names = [line[:-1] for line in output.splitlines() if line.endswith("/") and not line.startswith(".")]
+        if code and not names:
+            raise RetroLinkError("That folder can't be opened. If it is on a NAS, check that the NAS is on")
+        return sorted(names, key=str.lower)[:2000]
+
+    def storage(self):
+        return config.load_config(self.system)["storage"]
+
+    def inside_storage(self, path):
+        parts = path.split("/") if isinstance(path, str) and path.isprintable() and len(path) <= 600 else [""]
+        if not all(parts) or any(part.startswith(".") or not part for part in parts):
+            raise RetroLinkError("Choose a folder inside the storage folder")
+        return self.system.path(self.storage()) / path
+
+    def shortcuts(self, state):
+        """Links in the top two levels of the storage folder that point elsewhere inside it."""
+        root, found = str(self.system.path(self.storage())), []
+        skip = {"nas", "cd", "roms", "bios", "saves", "savestates", *LAYOUTS}
+
+        def look(path, deeper):
+            try:
+                with os.scandir(f"{root}/{path}") as entries:
+                    for entry in entries:
+                        if not path and entry.name in skip:
+                            continue
+                        if entry.is_symlink():
+                            target = os.readlink(entry.path)
+                            if target.startswith(root + "/"):
+                                target = target[len(root) + 1:]
+                                first, _, rest = target.partition("/")
+                                if first == "cd":       # listed as a disc
+                                    continue
+                                found.append({"path": f"{path}{entry.name}", "target": target,
+                                              "missing": first == "nas" and rest.split("/")[0] not in state["nas"]})
+                        elif deeper and entry.is_dir(follow_symlinks=False):
+                            look(f"{path}{entry.name}/", False)
+            except OSError:
+                pass
+
+        look("", True)
+        return sorted(found, key=lambda item: item["path"].lower())[:500]
+
+    def shortcut_add(self, target, folder, name=""):
+        """Show a folder, such as one on a NAS, inside another folder. Nothing is copied."""
+        source = self.inside_storage(target)
+        name = name or source.name
+        for word in (folder, name):
+            if not isinstance(word, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9 ._+()&',!-]{0,63}", word) \
+                    or word != word.strip():
+                raise RetroLinkError("Use letters, digits and spaces for the folder and name")
+        if folder in ("nas", "shares", *LAYOUTS):
+            raise RetroLinkError("Choose another folder to show it in")
+        if target.split("/")[0] == folder:
+            raise RetroLinkError("That folder is already inside there")
+        with self.changing():
+            place = self.inside_storage(folder)
+            if os.path.lexists(place / name):
+                raise RetroLinkError(f"{folder} already has something named {name}")
+            if place.is_symlink():
+                raise RetroLinkError("Choose another folder to show it in")
+            if self.as_user("timeout", "25", "test", "-d", str(source), check=False, quiet=True)[0]:
+                raise RetroLinkError("That folder can't be opened. If it is on a NAS, check that the NAS is on")
+            self.as_user("mkdir", "-p", str(place), quiet=True)
+            self.as_user("ln", "-s", str(source), str(place / name), quiet=True)
+            self.record(f"{name} now shows in {folder}")
+            entry = config.load_state(self.system)["services"].get("netatalk")
+        if entry and not entry["settings"].get("links"):
+            self.log("Letting Macs follow links between folders")
+            self.install("netatalk", {"links": True})
+
+    def shortcut_remove(self, path):
+        with self.changing():
+            if path not in [item["path"] for item in self.shortcuts(config.load_state(self.system))]:
+                raise RetroLinkError("There is no such shortcut")
+            # unlink never touches what the link points to
+            self.as_user("unlink", str(self.inside_storage(path)), quiet=True)
+            self.record(f"Shortcut {path} removed, files kept")
+
+    # -- files --------------------------------------------------------------
+
+    def files(self, path):
+        """Everything in one folder of the storage, looked at as the share user."""
+        folder = self.inside_storage(path) if path else self.system.path(self.storage())
+        code, output = self.as_user("timeout", "25", "find", "-L", str(folder), "-mindepth", "1", "-maxdepth", "1",
+                                    "-printf", r"%y\t%s\t%f\0", check=False, quiet=True)
+        found = [line.lstrip("\n").split("\t", 2) for line in output.split("\0")]
+        found = [item for item in found if len(item) == 3 and not item[2].startswith(".") and item[2].isprintable()]
+        if code and not found:
+            raise RetroLinkError("That folder can't be opened. If it is on a NAS, check that the NAS is on")
+        found.sort(key=lambda item: item[2].lower())
+        return {"folders": [name for kind, _, name in found if kind == "d"][:5000],
+                "files": [[name, int(size), name.lower().endswith(discs.ENDINGS)]
+                          for kind, size, name in found if kind == "f"][:5000]}
+
+    def folder_make(self, path):
+        folder = self.inside_storage(path)
+        if len(folder.name.encode()) > 200:
+            raise RetroLinkError("That name is too long")
+        if self.as_user("mkdir", "--", str(folder), check=False, quiet=True)[0]:
+            raise RetroLinkError("That folder could not be made. It may exist already, or be on a read-only NAS")
+
+    def upload(self, path, offset, size, data):
+        """Add one part of a file. It gets its real name when it is complete, and never replaces another file."""
+        target = self.inside_storage(path)
+        if not all(isinstance(n, int) and n >= 0 for n in (offset, size)) or len(target.name.encode()) > 200:
+            raise RetroLinkError("That file can't be uploaded")
+        try:
+            data = base64.b64decode(data, validate=True)
+        except (TypeError, ValueError):
+            raise RetroLinkError("That file can't be uploaded") from None
+        if offset + len(data) > size or not data and size:
+            raise RetroLinkError("The upload got mixed up, try again")
+        if not offset:
+            if os.path.lexists(target):
+                raise RetroLinkError(f"{target.name} is already there")
+            with contextlib.suppress(OSError):
+                if shutil.disk_usage(target.parent).free < size + 100_000_000:
+                    raise RetroLinkError("There is not enough free space")
+        # As the share user, so it can only reach what that user can
+        script = ('if [ "$2" = 0 ]; then rm -f -- "$1"; set -C; cat > "$1"; else '
+                  '[ "$(stat -c %s -- "$1")" = "$2" ] && cat >> "$1"; fi && '
+                  'if [ "$4" = 1 ]; then mv -nT -- "$1" "$3" && [ ! -e "$1" ]; fi')
+        part = target.with_name(f".{target.name}.upload")
+        code, _ = self.as_user("sh", "-c", script, "sh", str(part), str(offset), str(target),
+                               "1" if offset + len(data) == size else "0", input=data, check=False, quiet=True)
+        if code:
+            self.as_user("rm", "-f", "--", str(part), check=False, quiet=True)
+            raise RetroLinkError("The file could not be saved. The folder may be read-only")
+
+    def upload_stop(self, path):
+        target = self.inside_storage(path)
+        self.as_user("rm", "-f", "--", str(target.with_name(f".{target.name}.upload")), check=False, quiet=True)
+
+    # -- discs ---------------------------------------------------------------
+
+    def browse_discs(self, path):
+        """Folders and disc images in a folder of the storage."""
+        folder = self.inside_storage(path) if path else self.system.path(self.storage())
+        code, output = self.as_user("timeout", "25", "ls", "-1ApL", "--quoting-style=literal", str(folder),
+                                    check=False, quiet=True)
+        names = sorted((n for n in output.splitlines() if not n.startswith(".")), key=str.lower)
+        images = [n for n in names if n.lower().endswith(discs.ENDINGS)]
+        folders = [n[:-1] for n in names if n.endswith("/") and (path or n != "cd/")]
+        if code and not images and not folders:
+            raise RetroLinkError("That folder can't be opened. If it is on a NAS, check that the NAS is on")
+        return {"folders": folders[:2000], "images": [[n, discs.suggest(n)] for n in images[:2000]]}
+
+    def disc_mount(self, path, name=""):
+        """Open a disc image, share what is on it and show it on the DOS drive. The file isn't changed."""
+        source = self.inside_storage(path)
+        name = (name or discs.suggest(source.name)).upper() if isinstance(name, str) else ""
+        if not discs.NAME.fullmatch(name):
+            raise RetroLinkError("Use 1 to 8 letters and digits for the disc name")
+        if not source.name.lower().endswith(discs.ENDINGS):
+            raise RetroLinkError("Choose a disc image, such as an ISO file")
+        storage, user = self.storage(), config.load_config(self.system)["user"]
+        root = os.path.realpath(self.system.path(storage))
+        with self.changing():
+            state = config.load_state(self.system)
+            if name in state["discs"] or name.lower() in (share.lower() for share in state["shares"]):
+                raise RetroLinkError(f"{name} is already in use, choose another name")
+            code, start = self.read_start(source)
+            filesystem = None if code else discs.kind(start)
+            real = os.path.realpath(source)
+            if not filesystem or not real.startswith(root + "/"):
+                raise RetroLinkError("That file isn't a CD, DVD or floppy image that can be opened")
+            files = discs.files(storage, user, name, real, filesystem)
+            unit = next(Path(p).name for p in files if p.endswith(".automount")).removesuffix(".automount")
+            entry = {"source": path, "unit": unit, "files": sorted(files)}
+            self.log(f"Mounting {source.name} as {name}")
+            place = self.inside_storage(f"cd/{name}")
+            self.as_user("mkdir", "-p", str(place), quiet=True)
+            for target, content in files.items():
+                self.system.write(target, content)
+            try:
+                self.system.systemctl("daemon-reload")
+                self.system.systemctl("start", f"{unit}.mount", check=False)
+                if self.system.unit_state(f"{unit}.mount") != "active":
+                    raise RetroLinkError("That disc image could not be opened. It may be damaged")
+                self.system.systemctl("stop", f"{unit}.mount")
+                self.system.systemctl("enable", "--now", f"{unit}.automount")
+            except BaseException:
+                self.disc_forget(name, entry)
+                raise
+            state["discs"][name] = entry
+            config.save_state(self.system, state)
+            link = self.inside_storage(f"dos/{name}")
+            if "etherdfs" in state["services"] and not os.path.lexists(link):
+                self.as_user("ln", "-s", str(place), str(link), quiet=True)
+            self.record(f"Disc {name} mounted ({source.name})")
+        self.share_add(name, f"cd/{name}", smb=True, afp=True, read_only=True)
+        self.log(f"{name} is ready")
+
+    def read_start(self, source):
+        """The first 64 KiB of a file, read as the share user."""
+        code, output = self.as_user("timeout", "25", "sh", "-c", 'head -c 65536 -- "$1" | base64 -w0', "sh",
+                                    str(source), check=False, quiet=True)
+        try:
+            return code, base64.b64decode(output)
+        except ValueError:
+            return 1, b""
+
+    def disc_forget(self, name, entry):
+        # Quiet, as systemd complains about parts that are already gone
+        for command in (("disable", "--now", f"{entry['unit']}.automount"), ("stop", f"{entry['unit']}.mount"),
+                        ("reset-failed", f"{entry['unit']}.mount")):
+            self.system.run("systemctl", *command, check=False, quiet=True)
+        for path in entry["files"]:
+            self.system.delete(path)
+        self.system.systemctl("daemon-reload", check=False)
+        link, place = self.inside_storage(f"dos/{name}"), self.inside_storage(f"cd/{name}")
+        if link.is_symlink() and os.readlink(link) == str(place):
+            self.as_user("unlink", str(link), check=False, quiet=True)
+        self.as_user("rmdir", str(place), check=False, quiet=True)     # only works on an empty folder
+
+    def disc_eject(self, name):
+        with self.changing():
+            state = config.load_state(self.system)
+            entry = state["discs"].pop(name, None) if isinstance(name, str) else None
+            if not entry:
+                raise RetroLinkError("There is no disc with that name")
+            if state["shares"].get(name, {}).get("folder") == f"cd/{name}":
+                del state["shares"][name]
+                self.refresh_shares(state, name)
+            self.disc_forget(name, entry)
+            config.save_state(self.system, state)
+            self.record(f"Disc {name} ejected, its file was kept")
+
     def share_folders(self):
         """Folders worth offering for a new share."""
         state = config.load_state(self.system)
@@ -538,6 +776,9 @@ class Engine:
             using = [share for share, value in state["shares"].items() if value["folder"] == f"nas/{name}"]
             if using:
                 raise RetroLinkError(f"Remove these shares first: {', '.join(using)}")
+            using = [disc for disc, value in state["discs"].items() if value["source"].startswith(f"nas/{name}/")]
+            if using:
+                raise RetroLinkError(f"Eject these discs first: {', '.join(using)}")
             self.nas_forget(name, entry)
             del state["nas"][name]
             config.save_state(self.system, state)
@@ -613,6 +854,16 @@ class Engine:
         if failed:
             raise RetroLinkError("Some parts did not work. " + " ".join(failed))
         self.log("Everything is ready")
+
+    def old_protocols_off(self):
+        """Switch off SMB1, old Mac logins and FTP. Everything stays installed."""
+        services = config.load_state(self.system)["services"]
+        if "samba" in services:
+            self.install("samba", {"legacy": False})
+        if "netatalk" in services:
+            self.install("netatalk", {"legacy": False, "appletalk": False})
+        if "ftp" in services:
+            self.control("ftp", "stop")
 
     @staticmethod
     def check_share_password(state, password):
@@ -697,6 +948,7 @@ class Engine:
             usage = shutil.disk_usage(storage)
             disk = {"total": usage.total, "used": usage.total - usage.free, "free": usage.free}
         return {"version": __version__, "hostname": hostname, "ip": address, "storage": current["storage"],
+                "discs": [{"name": name, "source": e["source"]} for name, e in sorted(state["discs"].items())],
                 "nas": [{"name": name, **{k: e[k] for k in ("host", "share", "user", "writable", "folders")},
                          "connected": self.system.unit_state(f"{e['unit']}.mount") == "active"}
                         for name, e in sorted(state["nas"].items())],

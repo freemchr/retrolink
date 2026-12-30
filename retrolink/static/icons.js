@@ -8,6 +8,8 @@ const LINES = {
   shares: "M3 6h6l2 2h10v11H3z",
   storage: "M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0zM4 6c0 4 16 4 16 0M4 12c0 4 16 4 16 0",
   setup: "M4 20L15 9M13 7l4 4M18 3v4M16 5h4M7 4v3M5.500 5.500h3M19 14v3M17.500 15.500h3",
+  files: "M6 3h8l4 4v14H6zM14 3v4h4M12 18v-6M9.500 14L12 11.500 14.500 14",
+  discs: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 14.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5zM6.500 12A5.500 5.500 0 0112 6.500",
   router: "M3 13h18v7H3zM7 13V4M17 13V4M6.500 16.500h.01M9.500 16.500h.01M14 16.500h4",
   network: "M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4",
   logs: "M5 3h14v18H5zM8 8h8M8 12h8M8 16h5",
@@ -69,7 +71,7 @@ function svg(tag, attributes, ...children) {
 
 const icon = (name) => svg("svg", { class: "icon", viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("path", { d: LINES[name] }));
 
-const PHOTOS = { amiga: "amiga", atari: "atari", commodore: "commodore", spectrum: "spectrum", playstation: "playstation", dos: "dos", mac: "mac", xbox: "xbox", handheld: "handheld", windows: "modern", modern: "modern" };
+const PHOTOS = { mister: "mister", amiga: "amiga", atari: "atari", commodore: "commodore", spectrum: "spectrum", playstation: "playstation", dos: "dos", mac: "mac", xbox: "xbox", handheld: "handheld", windows: "modern", modern: "modern" };
 
 function picture(kind) {
   if (!PHOTOS[kind]) return drawing(kind);
@@ -84,11 +86,11 @@ const drawing = (kind) => svg("svg", { class: "picture", viewBox: "0 0 48 32", "
   ...(PICTURES[kind] || PICTURES.other).map(([fill, d]) => svg("path", { fill, d })));
 
 /* Badges that stand for a service */
-const BADGES = { etherdfs: ["DOS", "#e8eef4"], udpfs: ["PS2", "#4d8dff"], ps3netsrv: ["PS3", "#ffc83d"], netiso: ["360", "#58d957"], ftp: ["FTP", "#c69bff"], samba: ["SMB", "#19d3c5"] };
+const BADGES = { tnfs: ["8BIT", "#ff9d5c"], webfiles: ["WEB", "#7fd0ff"], etherdfs: ["DOS", "#e8eef4"], udpfs: ["PS2", "#4d8dff"], ps3netsrv: ["PS3", "#ffc83d"], netiso: ["360", "#58d957"], ftp: ["FTP", "#c69bff"], samba: ["SMB", "#19d3c5"] };
 function serviceIcon(id) {
   if (!BADGES[id]) return picture("mac");
   const [text, colour] = BADGES[id];
   return svg("svg", { class: "picture", viewBox: "0 0 48 32", "aria-hidden": "true" },
     svg("rect", { x: 5, y: 4, width: 38, height: 24, rx: 3, fill: "none", stroke: colour, "stroke-width": 2 }),
-    svg("text", { x: 24, y: 21, "text-anchor": "middle", fill: colour, "font-size": 13, "font-weight": 700 }, text));
+    svg("text", { x: 24, y: 21, "text-anchor": "middle", fill: colour, "font-size": text.length > 3 ? 11 : 13, "font-weight": 700 }, text));
 }

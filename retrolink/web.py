@@ -73,7 +73,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, {"error": "Not allowed"})
         try:
             length = int(self.headers.get("Content-Length", ""))
-            if not 0 < length < MAX_REQUEST // 2:
+            # Only uploads are large, and they need a session
+            if not 0 < length < (MAX_REQUEST // 2 if self.token() else 32768):
                 raise ValueError
             request = json.loads(self.rfile.read(length))
             message = {"method": request["method"], "params": request.get("params") or {},

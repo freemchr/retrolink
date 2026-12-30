@@ -17,3 +17,5 @@ From Wikimedia Commons. Backgrounds were removed and the photos made smaller. Th
 | Hard disk | Evan-Amos | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | https://commons.wikimedia.org/wiki/File:Laptop-hard-drive-exposed.jpg |
 | SSD | Jacek Halicki | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:2023_Nap%C4%99d_SSD_GoodRam_CX100_120GB.jpg |
 | Synology NAS | DYVER | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Synology_Disk_Station_DS223J_-_NAS-Server.jpg |
+
+`mister.webp` (MiSTer FPGA) was supplied by the project owner. Its photographer and licence are not known, so replace it or get permission before making this project public.

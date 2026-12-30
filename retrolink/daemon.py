@@ -20,7 +20,7 @@ from .monitor import Monitor, record
 from .system import RetroLinkError, System
 
 SOCKET = "/run/retrolink/api.sock"
-MAX_REQUEST = 64 * 1024
+MAX_REQUEST = 8 * 1024 * 1024       # an upload arrives in parts of 2 MiB
 
 
 class Job:
@@ -174,6 +174,42 @@ class Api:
 
     def do_job(self, token):
         return self.job.describe() if self.job else None
+
+    def do_browse(self, token, path):
+        return self.engine.browse(path)
+
+    def do_folder(self, token, path):
+        return self.engine.files(path)
+
+    def do_folder_make(self, token, path):
+        self.engine.folder_make(path)
+
+    def do_upload(self, token, path, offset, size, data):
+        self.engine.upload(path, offset, size, data)
+
+    def do_upload_stop(self, token, path):
+        self.engine.upload_stop(path)
+
+    def do_old_protocols_off(self, token):
+        return self.start("Turning off old protocols", lambda engine: engine.old_protocols_off())
+
+    def do_browse_discs(self, token, path):
+        return self.engine.browse_discs(path)
+
+    def do_disc_mount(self, token, path, name):
+        return self.start("Mounting the disc", lambda engine: engine.disc_mount(path, name))
+
+    def do_disc_eject(self, token, name):
+        return self.start("Ejecting the disc", lambda engine: engine.disc_eject(name))
+
+    def do_shortcuts(self, token):
+        return self.engine.shortcuts(config.load_state(self.engine.system))
+
+    def do_shortcut_add(self, token, target, folder, name):
+        return self.start("Adding the shortcut", lambda engine: engine.shortcut_add(target, folder, name))
+
+    def do_shortcut_remove(self, token, path):
+        return self.start("Removing the shortcut", lambda engine: engine.shortcut_remove(path))
 
     def do_quick_setup(self, token, devices, password):
         return self.start("Setting everything up", lambda engine: engine.quick_setup(devices, password))
