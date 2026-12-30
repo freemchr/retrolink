@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RetroLink</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1><img src="/icon.svg" alt="" width="32" height="32">RetroLink</h1>
+  <button id="sign-out" class="quiet" hidden>Sign out</button>
+</header>
+<main id="main" aria-live="off"><p>Loading…</p></main>
+<section id="job" aria-label="Progress" hidden>
+  <div class="job-head"><strong id="job-title" role="status"></strong><button id="job-close" class="quiet">Close</button></div>
+  <p id="job-error" role="alert"></p>
+  <pre id="job-log" tabindex="0"></pre>
+</section>
+<noscript>RetroLink's web app needs JavaScript. You can also use the 'retrolink' command.</noscript>
+<script src="/app.js" defer></script>
+</body>
+</html>

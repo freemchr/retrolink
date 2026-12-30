@@ -1,0 +1,123 @@
+"""What a service is. Each module in this package defines one or more."""
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from ..system import RetroLinkError
+
+BIN = "/opt/retrolink/bin"
+
+
+@dataclass(frozen=True)
+class Setting:
+    key: str
+    label: str
+    type: str = "bool"          # bool, text, choice or interface
+    default: object = False
+    help: str = ""
+    choices: tuple = ()
+    pattern: str = r"[A-Za-z0-9._-]{1,32}"
+
+    def clean(self, value):
+        """Validate a value. Settings end up in config files, so be strict."""
+        if self.type == "bool":
+            if isinstance(value, str) and value.lower() in ("yes", "true", "on", "1"):
+                return True
+            if isinstance(value, str) and value.lower() in ("no", "false", "off", "0"):
+                return False
+            if not isinstance(value, bool):
+                raise RetroLinkError(f"{self.label} must be yes or no")
+            return value
+        allowed = interfaces() if self.type == "interface" else self.choices
+        if self.type in ("choice", "interface"):
+            if value not in allowed:
+                raise RetroLinkError(f"{self.label} must be one of: {', '.join(allowed) or 'none found'}")
+            return value
+        if not isinstance(value, str) or not re.fullmatch(self.pattern, value):
+            raise RetroLinkError(f"{self.label} has characters that are not allowed")
+        return value
+
+
+def interfaces():
+    """Network interfaces with a MAC address, wired ones first."""
+    found = []
+    for path in Path("/sys/class/net").glob("*"):
+        try:
+            if (path / "type").read_text().strip() == "1":
+                found.append(path.name)
+        except OSError:
+            pass
+    return tuple(sorted(found, key=lambda name: (not name.startswith(("e", "en")), name)))
+
+
+@dataclass(frozen=True)
+class Context:
+    """Everything a service needs in order to describe itself."""
+    storage: str
+    user: str
+    hostname: str
+    settings: dict
+    layouts: tuple = ()
+
+
+class Service:
+    id = name = summary = group = ""
+    ports = ()               # shown to the user, e.g. "445/tcp"
+    packages = ()
+    settings = ()
+    layouts = ()             # layouts this service switches on
+    folders = ()             # folders it needs inside the storage folder
+    insecure = ""            # plain warning about the protocol, if it needs one
+    help = ""                # how to connect
+    uses_share_password = False
+    version = ""             # of any program it downloads
+
+    def files(self, ctx):
+        """{absolute path: text} of configuration to write."""
+        return {}
+
+    def units(self, ctx):
+        """{systemd unit: should it be running}."""
+        return {}
+
+    def provide(self, system, ctx, work):
+        """Download or build programs in the folder 'work', return {path: bytes}."""
+        return {}
+
+    def check(self, system, ctx):
+        """Validate the written configuration, raising if it is wrong."""
+
+
+def unit(description, command, user, *, writable=(), capabilities="", extra=""):
+    """A systemd unit that can only write where it is told to."""
+    paths = "".join(f"ReadWritePaths={path}\n" for path in writable)
+    return f"""\
+# Written by RetroLink. Changes will be lost.
+[Unit]
+Description={description}
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User={user}
+ExecStart={command}
+Restart=on-failure
+RestartSec=5
+UMask=0002
+NoNewPrivileges=yes
+CapabilityBoundingSet={capabilities}
+AmbientCapabilities={capabilities}
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+{paths}{extra}
+[Install]
+WantedBy=multi-user.target
+"""

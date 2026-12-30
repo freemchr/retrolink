@@ -1,0 +1,5369 @@
+{
+ "acorn/archimedes": {
+  "folders": {
+   "batocera": [
+    "archimedes"
+   ],
+   "mister": [
+    "ARCHIE"
+   ],
+   "retrodeck": [
+    "archimedes"
+   ]
+  },
+  "name": "Acorn Archimedes"
+ },
+ "acorn/atom": {
+  "folders": {
+   "batocera": [
+    "atom"
+   ],
+   "mister": [
+    "AcornAtom"
+   ]
+  },
+  "name": "Acorn Atom"
+ },
+ "acorn/bbcmicro": {
+  "folders": {
+   "batocera": [
+    "bbcmicro"
+   ],
+   "emudeck": [
+    "bbcmicro"
+   ],
+   "mister": [
+    "BBCMicro"
+   ],
+   "recalbox": [
+    "bbcmicro"
+   ],
+   "retrodeck": [
+    "bbcmicro"
+   ]
+  },
+  "name": "Acorn BBC Micro"
+ },
+ "acorn/electron": {
+  "folders": {
+   "batocera": [
+    "electron"
+   ],
+   "mister": [
+    "AcornElectron"
+   ],
+   "retrodeck": [
+    "electron"
+   ]
+  },
+  "name": "Acorn Electron"
+ },
+ "amstrad/cpc": {
+  "folders": {
+   "batocera": [
+    "amstradcpc"
+   ],
+   "emudeck": [
+    "amstradcpc"
+   ],
+   "emuelec": [
+    "amstradcpc"
+   ],
+   "mister": [
+    "Amstrad"
+   ],
+   "recalbox": [
+    "amstradcpc"
+   ],
+   "retroarch": [
+    "Amstrad - CPC"
+   ],
+   "retrodeck": [
+    "amstradcpc"
+   ]
+  },
+  "name": "Amstrad CPC"
+ },
+ "amstrad/gx4000": {
+  "folders": {
+   "batocera": [
+    "gx4000"
+   ],
+   "emudeck": [
+    "gx4000"
+   ],
+   "emuelec": [
+    "amstradgx4000"
+   ],
+   "recalbox": [
+    "gx4000"
+   ],
+   "retroarch": [
+    "Amstrad - GX4000"
+   ],
+   "retrodeck": [
+    "gx4000"
+   ]
+  },
+  "name": "Amstrad GX4000"
+ },
+ "amstrad/pcw": {
+  "folders": {
+   "batocera": [
+    "pcw"
+   ],
+   "mister": [
+    "Amstrad PCW"
+   ]
+  },
+  "name": "Amstrad PCW"
+ },
+ "antonic/galaksija": {
+  "folders": {
+   "mister": [
+    "Galaksija"
+   ]
+  },
+  "name": "Antonic Galaksija"
+ },
+ "apf/mp1000": {
+  "folders": {
+   "batocera": [
+    "apfm1000"
+   ]
+  },
+  "name": "APF MP1000"
+ },
+ "apple/applei": {
+  "folders": {
+   "mister": [
+    "APPLE-I"
+   ]
+  },
+  "name": "Apple 1"
+ },
+ "apple/appleii": {
+  "folders": {
+   "batocera": [
+    "apple2"
+   ],
+   "emudeck": [
+    "apple2"
+   ],
+   "emuelec": [
+    "apple2"
+   ],
+   "mister": [
+    "Apple-II",
+    "TK2000"
+   ],
+   "recalbox": [
+    "apple2"
+   ],
+   "retroarch": [
+    "Apple - II"
+   ],
+   "retrodeck": [
+    "apple2"
+   ]
+  },
+  "name": "Apple II"
+ },
+ "apple/appleiigs": {
+  "folders": {
+   "batocera": [
+    "apple2gs"
+   ],
+   "emudeck": [
+    "apple2gs"
+   ],
+   "mister": [
+    "Apple-IIgs"
+   ],
+   "recalbox": [
+    "apple2gs"
+   ],
+   "retrodeck": [
+    "apple2gs"
+   ]
+  },
+  "name": "Apple II/GS"
+ },
+ "apple/appleiii": {
+  "folders": {
+   "mister": [
+    "Apple-III"
+   ]
+  },
+  "name": "Apple III"
+ },
+ "apple/lisa": {
+  "folders": {
+   "mister": [
+    "Apple-Lisa"
+   ]
+  },
+  "name": "Apple Lisa"
+ },
+ "apple/macintosh": {
+  "folders": {
+   "batocera": [
+    "macintosh"
+   ],
+   "emudeck": [
+    "macintosh"
+   ],
+   "mister": [
+    "MACPLUS"
+   ],
+   "recalbox": [
+    "macintosh"
+   ],
+   "retrodeck": [
+    "macintosh"
+   ]
+  },
+  "name": "Apple Macintosh"
+ },
+ "apple/macintoshiicx": {
+  "folders": {
+   "mister": [
+    "MACIICX"
+   ]
+  },
+  "name": "Apple Macintosh IIcx"
+ },
+ "apple/macintoshlc": {
+  "folders": {
+   "mister": [
+    "MacLC"
+   ]
+  },
+  "name": "Apple Macintosh LC"
+ },
+ "apple/macintoshquadra800": {
+  "folders": {
+   "mister": [
+    "MacQuadra800"
+   ]
+  },
+  "name": "Apple Macintosh Quadra 800"
+ },
+ "apple/macintoshse30": {
+  "folders": {
+   "mister": [
+    "MACSE30"
+   ]
+  },
+  "name": "Apple Macintosh SE 30"
+ },
+ "arcade": {
+  "folders": {
+   "emudeck": [
+    "arcade"
+   ],
+   "emuelec": [
+    "arcade"
+   ],
+   "retrodeck": [
+    "arcade"
+   ]
+  },
+  "name": "Arcade"
+ },
+ "atari/2600": {
+  "folders": {
+   "batocera": [
+    "atari2600"
+   ],
+   "emudeck": [
+    "atari2600"
+   ],
+   "emuelec": [
+    "atari2600"
+   ],
+   "mister": [
+    "Atari2600"
+   ],
+   "pocket": [
+    "2600"
+   ],
+   "recalbox": [
+    "atari2600"
+   ],
+   "retroarch": [
+    "Atari - 2600"
+   ],
+   "retrodeck": [
+    "atari2600"
+   ]
+  },
+  "name": "Atari 2600"
+ },
+ "atari/5200": {
+  "folders": {
+   "batocera": [
+    "atari5200"
+   ],
+   "emudeck": [
+    "atari5200"
+   ],
+   "emuelec": [
+    "atari5200"
+   ],
+   "mister": [
+    "ATARI5200"
+   ],
+   "recalbox": [
+    "atari5200"
+   ],
+   "retroarch": [
+    "Atari - 5200"
+   ],
+   "retrodeck": [
+    "atari5200"
+   ]
+  },
+  "name": "Atari 5200"
+ },
+ "atari/7800": {
+  "folders": {
+   "batocera": [
+    "atari7800"
+   ],
+   "emudeck": [
+    "atari7800"
+   ],
+   "emuelec": [
+    "atari7800"
+   ],
+   "mister": [
+    "ATARI7800"
+   ],
+   "pocket": [
+    "7800"
+   ],
+   "recalbox": [
+    "atari7800"
+   ],
+   "retroarch": [
+    "Atari - 7800"
+   ],
+   "retrodeck": [
+    "atari7800"
+   ]
+  },
+  "name": "Atari 7800"
+ },
+ "atari/800": {
+  "folders": {
+   "batocera": [
+    "atari800"
+   ],
+   "emudeck": [
+    "atari800"
+   ],
+   "emuelec": [
+    "atari800"
+   ],
+   "mister": [
+    "ATARI800"
+   ],
+   "recalbox": [
+    "atari800"
+   ],
+   "retroarch": [
+    "Atari - 8-bit Family"
+   ],
+   "retrodeck": [
+    "atari800"
+   ]
+  },
+  "name": "Atari 8-bit"
+ },
+ "atari/jaguar": {
+  "folders": {
+   "batocera": [
+    "jaguar"
+   ],
+   "emudeck": [
+    "atarijaguar"
+   ],
+   "emuelec": [
+    "atarijaguar"
+   ],
+   "mister": [
+    "Jaguar"
+   ],
+   "recalbox": [
+    "jaguar"
+   ],
+   "retroarch": [
+    "Atari - Jaguar"
+   ],
+   "retrodeck": [
+    "atarijaguar"
+   ]
+  },
+  "name": "Atari Jaguar"
+ },
+ "atari/jaguar/cd": {
+  "folders": {
+   "batocera": [
+    "jaguarcd"
+   ],
+   "retroarch": [
+    "Atari - Jaguar CD"
+   ],
+   "retrodeck": [
+    "atarijaguarcd"
+   ]
+  },
+  "name": "Atari Jaguar CD"
+ },
+ "atari/lynx": {
+  "folders": {
+   "batocera": [
+    "lynx"
+   ],
+   "emudeck": [
+    "atarilynx"
+   ],
+   "emuelec": [
+    "atarilynx"
+   ],
+   "mister": [
+    "AtariLynx"
+   ],
+   "pocket": [
+    "lynx"
+   ],
+   "recalbox": [
+    "lynx"
+   ],
+   "retroarch": [
+    "Atari - Lynx"
+   ],
+   "retrodeck": [
+    "atarilynx"
+   ]
+  },
+  "name": "Atari Lynx"
+ },
+ "atari/st": {
+  "folders": {
+   "batocera": [
+    "atarist"
+   ],
+   "emudeck": [
+    "atarist"
+   ],
+   "emuelec": [
+    "atarist"
+   ],
+   "mister": [
+    "AtariST"
+   ],
+   "recalbox": [
+    "atarist"
+   ],
+   "retroarch": [
+    "Atari - ST"
+   ],
+   "retrodeck": [
+    "atarist"
+   ]
+  },
+  "name": "Atari ST"
+ },
+ "atari/xegs": {
+  "folders": {
+   "batocera": [
+    "xegs"
+   ],
+   "emudeck": [
+    "atarixe"
+   ],
+   "retrodeck": [
+    "atarixe"
+   ]
+  },
+  "name": "Atari XE"
+ },
+ "atmel/uzebox": {
+  "folders": {
+   "batocera": [
+    "uzebox"
+   ],
+   "emudeck": [
+    "uzebox"
+   ],
+   "emuelec": [
+    "uzebox"
+   ],
+   "recalbox": [
+    "uzebox"
+   ],
+   "retroarch": [
+    "Uzebox"
+   ],
+   "retrodeck": [
+    "uzebox"
+   ]
+  },
+  "name": "Atmel Uzebox"
+ },
+ "bally/astrocade": {
+  "folders": {
+   "batocera": [
+    "astrocade"
+   ],
+   "emudeck": [
+    "astrocde"
+   ],
+   "mister": [
+    "Astrocade"
+   ],
+   "retrodeck": [
+    "astrocde"
+   ]
+  },
+  "name": "Bally Astrocade"
+ },
+ "bandai/rx78": {
+  "folders": {
+   "batocera": [
+    "rx78"
+   ],
+   "mister": [
+    "RX78"
+   ]
+  },
+  "name": "Bandai RX78"
+ },
+ "bandai/sumfami": {
+  "folders": {
+   "batocera": [
+    "sufami"
+   ],
+   "emudeck": [
+    "sufami"
+   ],
+   "recalbox": [
+    "sufami"
+   ]
+  },
+  "name": "Bandai Sumfami"
+ },
+ "bandai/supervision8000": {
+  "folders": {
+   "batocera": [
+    "sv8000"
+   ],
+   "mister": [
+    "SuperVision8000"
+   ]
+  },
+  "name": "Super Vision 800"
+ },
+ "bandai/tamagotchi": {
+  "folders": {
+   "pocket": [
+    "tamagotchi_p1"
+   ],
+   "recalbox": [
+    "tamagotchi"
+   ]
+  },
+  "name": "Bandai Tamagotchi"
+ },
+ "bandai/wonderswan": {
+  "folders": {
+   "batocera": [
+    "wswan"
+   ],
+   "emudeck": [
+    "wonderswan"
+   ],
+   "emuelec": [
+    "wonderswan"
+   ],
+   "mister": [
+    "WonderSwan"
+   ],
+   "pocket": [
+    "wonderswan"
+   ],
+   "recalbox": [
+    "wswan"
+   ],
+   "retroarch": [
+    "Bandai - WonderSwan"
+   ],
+   "retrodeck": [
+    "wonderswan"
+   ]
+  },
+  "name": "Bandai WonderSwan"
+ },
+ "bandai/wonderswancolor": {
+  "folders": {
+   "batocera": [
+    "wswanc"
+   ],
+   "emudeck": [
+    "wonderswancolor"
+   ],
+   "emuelec": [
+    "wonderswancolor"
+   ],
+   "mister": [
+    "WonderSwanColor"
+   ],
+   "recalbox": [
+    "wswanc"
+   ],
+   "retroarch": [
+    "Bandai - WonderSwan Color"
+   ],
+   "retrodeck": [
+    "wonderswancolor"
+   ]
+  },
+  "name": "Bandai WonderSwan Color"
+ },
+ "bbc/bridgecompanion": {
+  "folders": {
+   "mister": [
+    "BBCBridgeCompanion"
+   ]
+  },
+  "name": "BBC Bridge Companion"
+ },
+ "benesse/pocketchallengev2": {
+  "folders": {
+   "mister": [
+    "PocketChallengeV2"
+   ]
+  },
+  "name": "Benesse Pocket Challenge V2"
+ },
+ "bitcorporation/gamate": {
+  "folders": {
+   "batocera": [
+    "gamate"
+   ],
+   "mister": [
+    "Gamate"
+   ],
+   "pocket": [
+    "gamate"
+   ],
+   "retrodeck": [
+    "gamate"
+   ]
+  },
+  "name": "Bit Corporation Gamate"
+ },
+ "cambridge/edsac": {
+  "folders": {
+   "mister": [
+    "EDSAC"
+   ]
+  },
+  "name": "Cambridge EDSAC"
+ },
+ "camputers/lynx": {
+  "folders": {
+   "batocera": [
+    "camplynx"
+   ],
+   "mister": [
+    "Lynx48"
+   ]
+  },
+  "name": "Camputers Lynx"
+ },
+ "capcom/cps1": {
+  "folders": {
+   "emudeck": [
+    "cps1"
+   ],
+   "emuelec": [
+    "cps1"
+   ],
+   "retrodeck": [
+    "cps1"
+   ]
+  },
+  "name": "Capcom CPS-1"
+ },
+ "capcom/cps2": {
+  "folders": {
+   "emudeck": [
+    "cps2"
+   ],
+   "emuelec": [
+    "cps2"
+   ],
+   "retrodeck": [
+    "cps2"
+   ]
+  },
+  "name": "Capcom CPS-2"
+ },
+ "capcom/cps3": {
+  "folders": {
+   "emudeck": [
+    "cps3"
+   ],
+   "emuelec": [
+    "cps3"
+   ],
+   "retrodeck": [
+    "cps3"
+   ]
+  },
+  "name": "Capcom CPS-3"
+ },
+ "casio/loopy": {
+  "folders": {
+   "batocera": [
+    "loopy"
+   ],
+   "mister": [
+    "Loopy"
+   ],
+   "retroarch": [
+    "Casio - Loopy"
+   ]
+  },
+  "name": "Casio Loopy"
+ },
+ "casio/pv1000": {
+  "folders": {
+   "batocera": [
+    "pv1000"
+   ],
+   "emudeck": [
+    "pv1000"
+   ],
+   "mister": [
+    "Casio_PV-1000"
+   ],
+   "retroarch": [
+    "Casio - PV-1000"
+   ],
+   "retrodeck": [
+    "pv1000"
+   ]
+  },
+  "name": "Casio PV1000"
+ },
+ "casio/pv2000": {
+  "folders": {
+   "batocera": [
+    "pv2000"
+   ],
+   "mister": [
+    "Casio_PV-2000"
+   ]
+  },
+  "name": "Casio PV2000"
+ },
+ "coleco/adam": {
+  "folders": {
+   "batocera": [
+    "adam"
+   ],
+   "mister": [
+    "Adam"
+   ],
+   "retrodeck": [
+    "adam"
+   ]
+  },
+  "name": "Coleco Adam"
+ },
+ "coleco/colecovision": {
+  "folders": {
+   "batocera": [
+    "colecovision"
+   ],
+   "emudeck": [
+    "colecovision"
+   ],
+   "emuelec": [
+    "colecovision"
+   ],
+   "mister": [
+    "Coleco"
+   ],
+   "pocket": [
+    "coleco"
+   ],
+   "recalbox": [
+    "colecovision"
+   ],
+   "retroarch": [
+    "Coleco - ColecoVision"
+   ],
+   "retrodeck": [
+    "colecovision"
+   ]
+  },
+  "name": "Coleco Colecovision"
+ },
+ "commodore/amiga": {
+  "folders": {
+   "batocera": [
+    "amiga500"
+   ],
+   "emudeck": [
+    "amiga",
+    "ags"
+   ],
+   "emuelec": [
+    "amiga"
+   ],
+   "mister": [
+    "Amiga"
+   ],
+   "pocket": [
+    "amiga"
+   ],
+   "recalbox": [
+    "amiga600"
+   ],
+   "retroarch": [
+    "Commodore - Amiga"
+   ],
+   "retrodeck": [
+    "amiga",
+    "ags"
+   ]
+  },
+  "name": "Commodore Amiga"
+ },
+ "commodore/amiga1200": {
+  "folders": {
+   "batocera": [
+    "amiga1200"
+   ],
+   "emudeck": [
+    "amiga1200"
+   ],
+   "recalbox": [
+    "amiga1200"
+   ],
+   "retrodeck": [
+    "amiga1200"
+   ]
+  },
+  "name": "Commodore Amiga 1200"
+ },
+ "commodore/amigacd32": {
+  "folders": {
+   "batocera": [
+    "amigacd32"
+   ],
+   "emudeck": [
+    "amigacd32"
+   ],
+   "emuelec": [
+    "amigacd32"
+   ],
+   "recalbox": [
+    "amigacd32"
+   ],
+   "retroarch": [
+    "Commodore - CD32"
+   ],
+   "retrodeck": [
+    "amigacd32"
+   ]
+  },
+  "name": "Commodore Amiga CD32"
+ },
+ "commodore/amigacdtv": {
+  "folders": {
+   "batocera": [
+    "amigacdtv"
+   ],
+   "emudeck": [
+    "cdtv"
+   ],
+   "recalbox": [
+    "amigacdtv"
+   ],
+   "retroarch": [
+    "Commodore - CDTV"
+   ],
+   "retrodeck": [
+    "cdtv"
+   ]
+  },
+  "name": "Commodore Amiga CDTV"
+ },
+ "commodore/cbmii": {
+  "folders": {
+   "mister": [
+    "CBM-II"
+   ]
+  },
+  "name": "Commodore CBM-II"
+ },
+ "commodore/commodore128": {
+  "folders": {
+   "batocera": [
+    "c128"
+   ],
+   "emuelec": [
+    "c128"
+   ],
+   "mister": [
+    "C128"
+   ]
+  },
+  "name": "Commodore 128"
+ },
+ "commodore/commodore16": {
+  "folders": {
+   "emudeck": [
+    "c16"
+   ],
+   "emuelec": [
+    "c16"
+   ],
+   "mister": [
+    "C16"
+   ]
+  },
+  "name": "Commodore 16"
+ },
+ "commodore/commodore64": {
+  "folders": {
+   "batocera": [
+    "c64"
+   ],
+   "emudeck": [
+    "c64"
+   ],
+   "emuelec": [
+    "c64"
+   ],
+   "mister": [
+    "C64"
+   ],
+   "pocket": [
+    "c64"
+   ],
+   "recalbox": [
+    "c64"
+   ],
+   "retroarch": [
+    "Commodore - 64"
+   ],
+   "retrodeck": [
+    "c64"
+   ]
+  },
+  "name": "Commodore 64"
+ },
+ "commodore/commodoreplus4": {
+  "folders": {
+   "batocera": [
+    "cplus4"
+   ],
+   "retroarch": [
+    "Commodore - Plus-4"
+   ],
+   "retrodeck": [
+    "plus4"
+   ]
+  },
+  "name": "Commodore Plus 4"
+ },
+ "commodore/pet": {
+  "folders": {
+   "batocera": [
+    "pet"
+   ],
+   "mister": [
+    "PET2001"
+   ],
+   "retroarch": [
+    "Commodore - PET"
+   ]
+  },
+  "name": "Commodore PET"
+ },
+ "commodore/vic20": {
+  "folders": {
+   "batocera": [
+    "c20"
+   ],
+   "emudeck": [
+    "vic20"
+   ],
+   "emuelec": [
+    "vic20"
+   ],
+   "mister": [
+    "VIC20"
+   ],
+   "recalbox": [
+    "vic20"
+   ],
+   "retroarch": [
+    "Commodore - VIC-20"
+   ],
+   "retrodeck": [
+    "vic20"
+   ]
+  },
+  "name": "Commodore VIC20"
+ },
+ "compukit/uk101": {
+  "folders": {
+   "mister": [
+    "UK101"
+   ]
+  },
+  "name": "CompuKit UK101"
+ },
+ "cray/xmp": {
+  "folders": {
+   "mister": [
+    "Cray-XMP"
+   ]
+  },
+  "name": "Cray XMP"
+ },
+ "creatronic/megaduck": {
+  "folders": {
+   "batocera": [
+    "megaduck"
+   ],
+   "emudeck": [
+    "megaduck"
+   ],
+   "emuelec": [
+    "megaduck"
+   ],
+   "mister": [
+    "MegaDuck"
+   ],
+   "pocket": [
+    "mega_duck"
+   ],
+   "recalbox": [
+    "megaduck"
+   ],
+   "retrodeck": [
+    "megaduck"
+   ]
+  },
+  "name": "Creatronic Mega Duck"
+ },
+ "dec/pdp1": {
+  "folders": {
+   "batocera": [
+    "pdp1"
+   ],
+   "mister": [
+    "PDP1"
+   ],
+   "pocket": [
+    "pdp1"
+   ]
+  },
+  "name": "DEC PDP-1"
+ },
+ "dice": {
+  "folders": {
+   "batocera": [
+    "dice"
+   ],
+   "recalbox": [
+    "dice"
+   ],
+   "retroarch": [
+    "DICE"
+   ]
+  },
+  "name": "Dice"
+ },
+ "dragon": {
+  "folders": {
+   "batocera": [
+    "dragon64"
+   ],
+   "emudeck": [
+    "dragon32",
+    "tanodragon"
+   ],
+   "recalbox": [
+    "dragon"
+   ],
+   "retrodeck": [
+    "dragon32",
+    "tanodragon"
+   ]
+  },
+  "name": "Dragon 32/64"
+ },
+ "eaca/eg2000": {
+  "folders": {
+   "batocera": [
+    "cgenie"
+   ],
+   "mister": [
+    "eg2000"
+   ]
+  },
+  "name": "EACA EG2000 Colour Genie"
+ },
+ "electronika/bk": {
+  "folders": {
+   "batocera": [
+    "bk"
+   ],
+   "emuelec": [
+    "bk"
+   ],
+   "mister": [
+    "BK0011M"
+   ],
+   "recalbox": [
+    "bk"
+   ]
+  },
+  "name": "Electronika Bk"
+ },
+ "electronika/ms-0511": {
+  "folders": {
+   "mister": [
+    "UKNC"
+   ]
+  },
+  "name": "Elektronika MS-0511"
+ },
+ "elektor/tvgc": {
+  "folders": {
+   "retroarch": [
+    "Elektor - TV Games Computer"
+   ]
+  },
+  "name": ""
+ },
+ "emerson/arcadia2001": {
+  "folders": {
+   "batocera": [
+    "arcadia"
+   ],
+   "emudeck": [
+    "arcadia"
+   ],
+   "mister": [
+    "Arcadia"
+   ],
+   "pocket": [
+    "arcadia"
+   ],
+   "retroarch": [
+    "Emerson - Arcadia 2001"
+   ],
+   "retrodeck": [
+    "arcadia"
+   ]
+  },
+  "name": "Eemerson Arcadia 2001"
+ },
+ "engine/cannonball": {
+  "folders": {
+   "batocera": [
+    "cannonball"
+   ],
+   "recalbox": [
+    "outrun"
+   ],
+   "retroarch": [
+    "Cannonball"
+   ]
+  },
+  "name": "Cannonball"
+ },
+ "engine/devilutionx": {
+  "folders": {
+   "batocera": [
+    "devilutionx"
+   ]
+  },
+  "name": "DevolutionX"
+ },
+ "engine/dxx": {
+  "folders": {
+   "batocera": [
+    "dxx-rebirth"
+   ]
+  },
+  "name": "DXX"
+ },
+ "engine/easyrpg": {
+  "folders": {
+   "batocera": [
+    "easyrpg"
+   ],
+   "emudeck": [
+    "easyrpg"
+   ],
+   "emuelec": [
+    "easyrpg"
+   ],
+   "recalbox": [
+    "easyrpg"
+   ],
+   "retrodeck": [
+    "easyrpg"
+   ]
+  },
+  "name": "EasyRPG"
+ },
+ "engine/eduke": {
+  "folders": {
+   "batocera": [
+    "eduke32"
+   ]
+  },
+  "name": "EDuke"
+ },
+ "engine/etlegacy": {
+  "folders": {
+   "batocera": [
+    "etlegacy"
+   ]
+  },
+  "name": "ETLegacy"
+ },
+ "engine/fury": {
+  "folders": {
+   "batocera": [
+    "fury"
+   ]
+  },
+  "name": "Fury"
+ },
+ "engine/ikemen": {
+  "folders": {
+   "batocera": [
+    "ikemen"
+   ],
+   "emuelec": [
+    "ikemen"
+   ]
+  },
+  "name": "IKEMen"
+ },
+ "engine/mugen": {
+  "folders": {
+   "batocera": [
+    "mugen"
+   ],
+   "emudeck": [
+    "mugen"
+   ],
+   "retrodeck": [
+    "mugen"
+   ]
+  },
+  "name": "Mugen"
+ },
+ "engine/openbor": {
+  "folders": {
+   "batocera": [
+    "openbor"
+   ],
+   "emudeck": [
+    "openbor"
+   ],
+   "emuelec": [
+    "openbor"
+   ],
+   "recalbox": [
+    "openbor"
+   ],
+   "retrodeck": [
+    "openbor"
+   ]
+  },
+  "name": "OpenBOR"
+ },
+ "engine/puzzlescript": {
+  "folders": {
+   "retroarch": [
+    "PuzzleScript"
+   ]
+  },
+  "name": "Puzzle Script"
+ },
+ "engine/raze": {
+  "folders": {
+   "batocera": [
+    "raze"
+   ]
+  },
+  "name": "Raze"
+ },
+ "engine/rpgmaker": {
+  "folders": {
+   "retroarch": [
+    "RPG Maker"
+   ]
+  },
+  "name": "RPG Maker"
+ },
+ "engine/smbx": {
+  "folders": {
+   "batocera": [
+    "thextech"
+   ]
+  },
+  "name": "SMBX"
+ },
+ "engine/solarus": {
+  "folders": {
+   "batocera": [
+    "solarus"
+   ],
+   "emudeck": [
+    "solarus"
+   ],
+   "emuelec": [
+    "solarus"
+   ],
+   "recalbox": [
+    "solarus"
+   ],
+   "retrodeck": [
+    "solarus"
+   ]
+  },
+  "name": "Solarus"
+ },
+ "engine/sonicretro": {
+  "folders": {
+   "batocera": [
+    "sonicretro"
+   ]
+  },
+  "name": "Sonic Retro"
+ },
+ "engine/stratagus": {
+  "folders": {
+   "emudeck": [
+    "stratagus"
+   ]
+  },
+  "name": "Stratagus"
+ },
+ "engine/theforceengine": {
+  "folders": {
+   "batocera": [
+    "theforceengine"
+   ]
+  },
+  "name": "Force Engine"
+ },
+ "entex/adventurevision": {
+  "folders": {
+   "batocera": [
+    "advision"
+   ],
+   "mister": [
+    "AVision"
+   ],
+   "pocket": [
+    "avision"
+   ],
+   "retroarch": [
+    "Entex - Adventure Vision"
+   ]
+  },
+  "name": "Entex AdventureVision"
+ },
+ "epoch_co/cv": {
+  "folders": {
+   "batocera": [
+    "cassettevision"
+   ],
+   "recalbox": [
+    "cassettevision"
+   ],
+   "retroarch": [
+    "Epoch - Cassette Vision"
+   ]
+  },
+  "name": "Epoch Co Cassette Vision"
+ },
+ "epoch_co/galaxy2": {
+  "folders": {
+   "mister": [
+    "EpochGalaxyII"
+   ]
+  },
+  "name": "Epoch Co Galaxy 2"
+ },
+ "epoch_co/gamepocket": {
+  "folders": {
+   "batocera": [
+    "gamepock"
+   ]
+  },
+  "name": "Epoch Co Game Pocket"
+ },
+ "epoch_co/scv": {
+  "folders": {
+   "batocera": [
+    "scv"
+   ],
+   "mister": [
+    "SCV"
+   ],
+   "recalbox": [
+    "scv"
+   ],
+   "retroarch": [
+    "Epoch - Super Cassette Vision"
+   ],
+   "retrodeck": [
+    "scv"
+   ]
+  },
+  "name": "Epoch Co Super Cassette Vision"
+ },
+ "exelvision/exl100": {
+  "folders": {
+   "recalbox": [
+    "exl100"
+   ]
+  },
+  "name": "Exelvision EXL100"
+ },
+ "fairchild/channelf": {
+  "folders": {
+   "batocera": [
+    "channelf"
+   ],
+   "emudeck": [
+    "channelf"
+   ],
+   "mister": [
+    "ChannelF"
+   ],
+   "pocket": [
+    "channel_f"
+   ],
+   "recalbox": [
+    "channelf"
+   ],
+   "retroarch": [
+    "Fairchild - Channel F"
+   ],
+   "retrodeck": [
+    "channelf"
+   ]
+  },
+  "name": "Fairchild Channel F"
+ },
+ "fantasyconsole/gametank": {
+  "folders": {
+   "batocera": [
+    "gametank"
+   ]
+  },
+  "name": "GameTank"
+ },
+ "fantasyconsole/lowresnx": {
+  "folders": {
+   "batocera": [
+    "lowresnx"
+   ],
+   "recalbox": [
+    "lowresnx"
+   ],
+   "retroarch": [
+    "LowRes NX"
+   ],
+   "retrodeck": [
+    "lowresnx"
+   ]
+  },
+  "name": ""
+ },
+ "fantasyconsole/microw8": {
+  "folders": {
+   "retroarch": [
+    "MicroW8"
+   ]
+  },
+  "name": ""
+ },
+ "fantasyconsole/pico8": {
+  "folders": {
+   "batocera": [
+    "pico8"
+   ],
+   "emudeck": [
+    "pico8"
+   ],
+   "emuelec": [
+    "pico8"
+   ],
+   "recalbox": [
+    "pico8"
+   ],
+   "retroarch": [
+    "PICO-8"
+   ],
+   "retrodeck": [
+    "pico8"
+   ]
+  },
+  "name": "Lexaloffle PICO-8"
+ },
+ "fantasyconsole/pyxel": {
+  "folders": {
+   "batocera": [
+    "pyxel"
+   ]
+  },
+  "name": ""
+ },
+ "fantasyconsole/tic80": {
+  "folders": {
+   "batocera": [
+    "tic80"
+   ],
+   "emudeck": [
+    "tic80"
+   ],
+   "emuelec": [
+    "tic-80"
+   ],
+   "recalbox": [
+    "tic80"
+   ],
+   "retroarch": [
+    "TIC-80"
+   ],
+   "retrodeck": [
+    "tic80"
+   ]
+  },
+  "name": "TIC-80"
+ },
+ "fantasyconsole/varvara": {
+  "folders": {
+   "pocket": [
+    "varvara"
+   ]
+  },
+  "name": ""
+ },
+ "fantasyconsole/vircon32": {
+  "folders": {
+   "batocera": [
+    "vircon32"
+   ],
+   "recalbox": [
+    "vircon32"
+   ],
+   "retroarch": [
+    "Vircon32"
+   ]
+  },
+  "name": ""
+ },
+ "fantasyconsole/wasm4": {
+  "folders": {
+   "batocera": [
+    "wasm4"
+   ],
+   "emudeck": [
+    "wasm4"
+   ],
+   "recalbox": [
+    "wasm4"
+   ],
+   "retroarch": [
+    "WASM-4"
+   ],
+   "retrodeck": [
+    "wasm4"
+   ]
+  },
+  "name": ""
+ },
+ "finalburn/fba": {
+  "folders": {
+   "emudeck": [
+    "fba"
+   ],
+   "recalbox": [
+    "fba"
+   ],
+   "retrodeck": [
+    "fba"
+   ]
+  },
+  "name": "Final Burn Alpha"
+ },
+ "finalburn/fbneo": {
+  "folders": {
+   "batocera": [
+    "fbneo"
+   ],
+   "emudeck": [
+    "fbneo"
+   ],
+   "emuelec": [
+    "fbn"
+   ],
+   "recalbox": [
+    "fbneo"
+   ],
+   "retroarch": [
+    "FBNeo - Arcade Games"
+   ],
+   "retrodeck": [
+    "fbneo"
+   ]
+  },
+  "name": "Final Burn NEO"
+ },
+ "fujitsu/fm-7": {
+  "folders": {
+   "batocera": [
+    "fm7"
+   ],
+   "retrodeck": [
+    "fm7"
+   ]
+  },
+  "name": "Fujitsu FM-7"
+ },
+ "fujitsu/fmtowns": {
+  "folders": {
+   "batocera": [
+    "fmtowns"
+   ],
+   "emudeck": [
+    "fmtowns"
+   ],
+   "emuelec": [
+    "fmtowns"
+   ],
+   "mister": [
+    "FM-7"
+   ],
+   "retroarch": [
+    "Fujitsu - FM Towns"
+   ],
+   "retrodeck": [
+    "fmtowns"
+   ]
+  },
+  "name": "Fujitsu FM Towns"
+ },
+ "fujitsu/fmtownsmarty": {
+  "folders": {
+   "mister": [
+    "Marty"
+   ]
+  },
+  "name": "Fujitsu FM Towns Marty"
+ },
+ "funtech/superacan": {
+  "folders": {
+   "batocera": [
+    "supracan"
+   ],
+   "mister": [
+    "SuperAcan"
+   ],
+   "retroarch": [
+    "Funtech - Super Acan"
+   ],
+   "retrodeck": [
+    "supracan"
+   ]
+  },
+  "name": "Funtech Super ACan"
+ },
+ "gaelco": {
+  "folders": {
+   "batocera": [
+    "gaelco"
+   ]
+  },
+  "name": "Gaelco"
+ },
+ "gakken/compactvisiontvboy": {
+  "folders": {
+   "batocera": [
+    "ctvboy"
+   ]
+  },
+  "name": "Compact Vision TV Boy"
+ },
+ "gamepark/gp32": {
+  "folders": {
+   "batocera": [
+    "gp32"
+   ],
+   "retroarch": [
+    "GamePark - GP32"
+   ]
+  },
+  "name": "GamePark GP32"
+ },
+ "generalinstruments/ay38500": {
+  "folders": {
+   "mister": [
+    "AY-3-8500"
+   ]
+  },
+  "name": "General Instruments AY38500"
+ },
+ "hartung/gamemaster": {
+  "folders": {
+   "batocera": [
+    "gmaster"
+   ],
+   "retroarch": [
+    "Hartung - Game Master"
+   ],
+   "retrodeck": [
+    "gmaster"
+   ]
+  },
+  "name": "Hartung Game Master"
+ },
+ "hitachi/basicmasterjr": {
+  "folders": {
+   "mister": [
+    "BasicMasterJr"
+   ]
+  },
+  "name": "Hitachi BasicMaster Jr"
+ },
+ "homelab/homelab": {
+  "folders": {
+   "mister": [
+    "Homelab"
+   ]
+  },
+  "name": "Homelab"
+ },
+ "ibm/pcjr": {
+  "folders": {
+   "mister": [
+    "PCjr"
+   ]
+  },
+  "name": "IBM PCjr"
+ },
+ "ibm/pcxt": {
+  "folders": {
+   "emudeck": [
+    "pc"
+   ],
+   "mister": [
+    "PCXT"
+   ],
+   "retrodeck": [
+    "pc"
+   ]
+  },
+  "name": "IBM PCXT"
+ },
+ "ibm/pcxt/ega": {
+  "folders": {
+   "mister": [
+    "PCXT-EGA"
+   ]
+  },
+  "name": "IBM PCXT EGA"
+ },
+ "idstuff/catacomb": {
+  "folders": {
+   "batocera": [
+    "catacomb"
+   ]
+  },
+  "name": ""
+ },
+ "idstuff/doom": {
+  "folders": {
+   "batocera": [
+    "uzdoom"
+   ],
+   "emudeck": [
+    "doom"
+   ],
+   "recalbox": [
+    "doom"
+   ],
+   "retroarch": [
+    "DOOM"
+   ],
+   "retrodeck": [
+    "doom"
+   ]
+  },
+  "name": "DOOM"
+ },
+ "idstuff/doom3": {
+  "folders": {
+   "batocera": [
+    "doom3"
+   ],
+   "recalbox": [
+    "doom3"
+   ]
+  },
+  "name": "DOOM3"
+ },
+ "idstuff/ecwolf": {
+  "folders": {
+   "batocera": [
+    "ecwolf"
+   ],
+   "emuelec": [
+    "ecwolf"
+   ]
+  },
+  "name": "ECWolf"
+ },
+ "idstuff/prboom": {
+  "folders": {
+   "batocera": [
+    "prboom"
+   ],
+   "emuelec": [
+    "prboom"
+   ]
+  },
+  "name": "PRBOOM"
+ },
+ "idstuff/quake": {
+  "folders": {
+   "batocera": [
+    "quake"
+   ],
+   "emudeck": [
+    "quake"
+   ],
+   "recalbox": [
+    "quake"
+   ],
+   "retroarch": [
+    "Quake"
+   ],
+   "retrodeck": [
+    "quake"
+   ]
+  },
+  "name": "Quake"
+ },
+ "idstuff/quake2": {
+  "folders": {
+   "batocera": [
+    "quake2"
+   ],
+   "recalbox": [
+    "quake2"
+   ],
+   "retroarch": [
+    "Quake II"
+   ]
+  },
+  "name": "Quake 2"
+ },
+ "idstuff/quake3": {
+  "folders": {
+   "batocera": [
+    "quake3"
+   ],
+   "recalbox": [
+    "quake3"
+   ],
+   "retroarch": [
+    "Quake III"
+   ]
+  },
+  "name": "Quake 3"
+ },
+ "idstuff/rtcw": {
+  "folders": {
+   "batocera": [
+    "rtcw"
+   ]
+  },
+  "name": "RTCW"
+ },
+ "idstuff/wolfenstein3d": {
+  "folders": {
+   "recalbox": [
+    "wolfenstein3d"
+   ],
+   "retroarch": [
+    "Wolfenstein 3D"
+   ]
+  },
+  "name": "Wolf3D"
+ },
+ "infocom/zmachine": {
+  "folders": {
+   "emudeck": [
+    "zmachine"
+   ],
+   "recalbox": [
+    "zmachine"
+   ],
+   "retroarch": [
+    "Infocom - Z-Machine"
+   ],
+   "retrodeck": [
+    "zmachine"
+   ]
+  },
+  "name": "Infocom Zmachine"
+ },
+ "intelligentsoftware/e128": {
+  "folders": {
+   "batocera": [
+    "enterprise"
+   ],
+   "mister": [
+    "Enterprise"
+   ],
+   "retroarch": [
+    "Enterprise - 128"
+   ]
+  },
+  "name": "Intelligent Software E128"
+ },
+ "interact/homecomputer": {
+  "folders": {
+   "mister": [
+    "Interact"
+   ]
+  },
+  "name": "Interact Home Computer"
+ },
+ "interton/vc4000": {
+  "folders": {
+   "batocera": [
+    "vc4000"
+   ],
+   "mister": [
+    "VC4000"
+   ],
+   "retroarch": [
+    "Interton - VC 4000"
+   ]
+  },
+  "name": "Interton VC4000"
+ },
+ "jupiter/ace": {
+  "folders": {
+   "mister": [
+    "Jupiter"
+   ]
+  },
+  "name": "Jupiter ACE"
+ },
+ "laserdisc": {
+  "folders": {
+   "batocera": [
+    "daphne",
+    "singe"
+   ],
+   "emudeck": [
+    "daphne"
+   ],
+   "emuelec": [
+    "daphne"
+   ],
+   "recalbox": [
+    "daphne"
+   ],
+   "retrodeck": [
+    "daphne",
+    "laserdisc"
+   ]
+  },
+  "name": "Daphne"
+ },
+ "leapfrog/leapster": {
+  "folders": {
+   "retroarch": [
+    "LeapFrog - Leapster Learning Game System"
+   ]
+  },
+  "name": "Leapfrog Leapster"
+ },
+ "magnavox/odyssey2": {
+  "folders": {
+   "batocera": [
+    "odyssey2"
+   ],
+   "emudeck": [
+    "odyssey2"
+   ],
+   "emuelec": [
+    "odyssey2"
+   ],
+   "mister": [
+    "ODYSSEY2"
+   ],
+   "pocket": [
+    "odyssey2"
+   ],
+   "recalbox": [
+    "o2em"
+   ],
+   "retroarch": [
+    "Magnavox - Odyssey2"
+   ],
+   "retrodeck": [
+    "odyssey2"
+   ]
+  },
+  "name": "Magnavox Odyssey 2"
+ },
+ "mame/hbmame": {
+  "folders": {
+   "mister": [
+    "hbmame"
+   ],
+   "retroarch": [
+    "HBMAME"
+   ]
+  },
+  "name": "HBMAME"
+ },
+ "mame/mame": {
+  "folders": {
+   "batocera": [
+    "mame"
+   ],
+   "emudeck": [
+    "mame"
+   ],
+   "emuelec": [
+    "mame"
+   ],
+   "mister": [
+    "mame"
+   ],
+   "recalbox": [
+    "mame"
+   ],
+   "retroarch": [
+    "MAME"
+   ],
+   "retrodeck": [
+    "mame"
+   ]
+  },
+  "name": "MAME"
+ },
+ "mame/mame2000": {
+  "folders": {
+   "retroarch": [
+    "MAME 2000"
+   ]
+  },
+  "name": ""
+ },
+ "mame/mame2003": {
+  "folders": {
+   "retroarch": [
+    "MAME 2003"
+   ]
+  },
+  "name": ""
+ },
+ "mame/mame2003p": {
+  "folders": {
+   "retroarch": [
+    "MAME 2003-Plus"
+   ]
+  },
+  "name": ""
+ },
+ "mame/mame2010": {
+  "folders": {
+   "retroarch": [
+    "MAME 2010"
+   ]
+  },
+  "name": ""
+ },
+ "mame/mame2015": {
+  "folders": {
+   "retroarch": [
+    "MAME 2015"
+   ]
+  },
+  "name": ""
+ },
+ "mame/mame2016": {
+  "folders": {
+   "retroarch": [
+    "MAME 2016"
+   ]
+  },
+  "name": ""
+ },
+ "mame/mess": {
+  "folders": {
+   "emudeck": [
+    "mess"
+   ],
+   "retrodeck": [
+    "mess"
+   ]
+  },
+  "name": "MESS"
+ },
+ "mame/namco22": {
+  "folders": {
+   "batocera": [
+    "namco22"
+   ]
+  },
+  "name": ""
+ },
+ "matsushita/jr": {
+  "folders": {
+   "mister": [
+    "JR100"
+   ]
+  },
+  "name": "Matsushita/Panasonic JR"
+ },
+ "mattel/aquarius": {
+  "folders": {
+   "mister": [
+    "AQUARIUS"
+   ]
+  },
+  "name": "Mattel Aquarius"
+ },
+ "mattel/intellivision": {
+  "folders": {
+   "batocera": [
+    "intellivision"
+   ],
+   "emudeck": [
+    "intellivision"
+   ],
+   "emuelec": [
+    "intellivision"
+   ],
+   "mister": [
+    "Intellivision"
+   ],
+   "pocket": [
+    "intv"
+   ],
+   "recalbox": [
+    "intellivision"
+   ],
+   "retroarch": [
+    "Mattel - Intellivision"
+   ],
+   "retrodeck": [
+    "intellivision"
+   ]
+  },
+  "name": "Mattel Intellivision"
+ },
+ "media/imageviewer": {
+  "folders": {
+   "batocera": [
+    "imageviewer"
+   ],
+   "emuelec": [
+    "imageviewer"
+   ],
+   "recalbox": [
+    "imageviewer"
+   ]
+  },
+  "name": ""
+ },
+ "media/karaoke": {
+  "folders": {
+   "emuelec": [
+    "karaoke"
+   ]
+  },
+  "name": ""
+ },
+ "media/library": {
+  "folders": {
+   "batocera": [
+    "library"
+   ]
+  },
+  "name": ""
+ },
+ "media/mplayer": {
+  "folders": {
+   "emuelec": [
+    "mplayer"
+   ]
+  },
+  "name": ""
+ },
+ "media/recordings": {
+  "folders": {
+   "batocera": [
+    "recordings"
+   ]
+  },
+  "name": ""
+ },
+ "media/vgmplay": {
+  "folders": {
+   "batocera": [
+    "vgmplay"
+   ]
+  },
+  "name": "VGMPlay"
+ },
+ "microsoft/dos": {
+  "folders": {
+   "batocera": [
+    "dos"
+   ],
+   "emudeck": [
+    "dos"
+   ],
+   "emuelec": [
+    "pc"
+   ],
+   "recalbox": [
+    "dos"
+   ],
+   "retroarch": [
+    "DOS"
+   ],
+   "retrodeck": [
+    "dos"
+   ]
+  },
+  "name": "Microsoft MS-DOS"
+ },
+ "microsoft/msx": {
+  "folders": {
+   "batocera": [
+    "msx1"
+   ],
+   "emudeck": [
+    "msx",
+    "msx1"
+   ],
+   "emuelec": [
+    "msx"
+   ],
+   "mister": [
+    "MSX",
+    "MSX1"
+   ],
+   "pocket": [
+    "msx"
+   ],
+   "recalbox": [
+    "msx1"
+   ],
+   "retroarch": [
+    "Microsoft - MSX"
+   ],
+   "retrodeck": [
+    "msx",
+    "msx1"
+   ]
+  },
+  "name": "Microsoft MSX"
+ },
+ "microsoft/msx2": {
+  "folders": {
+   "batocera": [
+    "msx2"
+   ],
+   "emudeck": [
+    "msx2"
+   ],
+   "emuelec": [
+    "msx2"
+   ],
+   "mister": [
+    "MSX2"
+   ],
+   "recalbox": [
+    "msx2"
+   ],
+   "retroarch": [
+    "Microsoft - MSX2"
+   ],
+   "retrodeck": [
+    "msx2"
+   ]
+  },
+  "name": "Microsoft MSX2"
+ },
+ "microsoft/msxplus": {
+  "folders": {
+   "batocera": [
+    "msx2+"
+   ]
+  },
+  "name": "Microsoft MSX2+"
+ },
+ "microsoft/msxturbor": {
+  "folders": {
+   "batocera": [
+    "msxturbor"
+   ],
+   "emudeck": [
+    "msxturbor"
+   ],
+   "recalbox": [
+    "msxturbor"
+   ],
+   "retrodeck": [
+    "msxturbor"
+   ]
+  },
+  "name": "Microsoft MSX Turbo R"
+ },
+ "microsoft/windows": {
+  "folders": {
+   "batocera": [
+    "windows"
+   ],
+   "retrodeck": [
+    "windows"
+   ]
+  },
+  "name": "Microsoft Windows"
+ },
+ "microsoft/windows/installers": {
+  "folders": {
+   "batocera": [
+    "windows_installers"
+   ]
+  },
+  "name": "Microsoft Windows (Installers)"
+ },
+ "microsoft/windows/windows3x": {
+  "folders": {
+   "retrodeck": [
+    "windows3x"
+   ]
+  },
+  "name": "Microsoft Windows 3x"
+ },
+ "microsoft/windows/windows9x": {
+  "folders": {
+   "retrodeck": [
+    "windows9x"
+   ]
+  },
+  "name": "Microsoft Windows 9x"
+ },
+ "microsoft/xbox": {
+  "folders": {
+   "batocera": [
+    "xbox"
+   ],
+   "emudeck": [
+    "xbox"
+   ],
+   "recalbox": [
+    "xbox"
+   ],
+   "retroarch": [
+    "Microsoft - Xbox"
+   ],
+   "retrodeck": [
+    "xbox"
+   ]
+  },
+  "name": "Microsoft XBOX"
+ },
+ "microsoft/xbox360": {
+  "folders": {
+   "batocera": [
+    "xbox360"
+   ],
+   "emudeck": [
+    "xbox360"
+   ],
+   "retrodeck": [
+    "xbox360"
+   ]
+  },
+  "name": "Microsoft Xbox 360"
+ },
+ "milesgordon/samcoupe": {
+  "folders": {
+   "batocera": [
+    "samcoupe"
+   ],
+   "emudeck": [
+    "samcoupe"
+   ],
+   "mister": [
+    "SAMCOUPE"
+   ],
+   "recalbox": [
+    "samcoupe"
+   ],
+   "retrodeck": [
+    "samcoupe"
+   ]
+  },
+  "name": "Miles Gordon Sam Coupe"
+ },
+ "mits/altair8800": {
+  "folders": {
+   "mister": [
+    "Altair8800"
+   ]
+  },
+  "name": "MITS Altair 8800"
+ },
+ "namco/357_359": {
+  "folders": {
+   "batocera": [
+    "namco3xx"
+   ]
+  },
+  "name": "Namco 357/359"
+ },
+ "nec/pc6000": {
+  "folders": {
+   "batocera": [
+    "pc60"
+   ]
+  },
+  "name": "NEC PC6000"
+ },
+ "nec/pc8000": {
+  "folders": {
+   "batocera": [
+    "pc80"
+   ]
+  },
+  "name": "NEC PC8000"
+ },
+ "nec/pc88": {
+  "folders": {
+   "batocera": [
+    "pc88"
+   ],
+   "emudeck": [
+    "pc88"
+   ],
+   "mister": [
+    "PC8801"
+   ],
+   "recalbox": [
+    "pc88"
+   ],
+   "retroarch": [
+    "NEC - PC-88"
+   ],
+   "retrodeck": [
+    "pc88"
+   ]
+  },
+  "name": "NEC PC88"
+ },
+ "nec/pc98": {
+  "folders": {
+   "batocera": [
+    "pc98"
+   ],
+   "emudeck": [
+    "pc98"
+   ],
+   "emuelec": [
+    "pc-9800"
+   ],
+   "mister": [
+    "Zet98"
+   ],
+   "recalbox": [
+    "pc98"
+   ],
+   "retroarch": [
+    "NEC - PC-98"
+   ],
+   "retrodeck": [
+    "pc98"
+   ]
+  },
+  "name": "NEC PC98"
+ },
+ "nec/pcengine": {
+  "folders": {
+   "batocera": [
+    "pcengine"
+   ],
+   "emudeck": [
+    "pcengine",
+    "tg16"
+   ],
+   "emuelec": [
+    "pcengine",
+    "tg16"
+   ],
+   "mister": [
+    "TGFX16"
+   ],
+   "pocket": [
+    "pce"
+   ],
+   "recalbox": [
+    "pcengine"
+   ],
+   "retroarch": [
+    "NEC - PC Engine - TurboGrafx 16"
+   ],
+   "retrodeck": [
+    "pcengine",
+    "tg16"
+   ]
+  },
+  "name": "NEC PC-Engine"
+ },
+ "nec/pcengine/supergrafx": {
+  "folders": {
+   "batocera": [
+    "supergrafx"
+   ],
+   "emudeck": [
+    "supergrafx"
+   ],
+   "emuelec": [
+    "supergrafx"
+   ],
+   "recalbox": [
+    "supergrafx"
+   ],
+   "retroarch": [
+    "NEC - PC Engine SuperGrafx"
+   ],
+   "retrodeck": [
+    "supergrafx"
+   ]
+  },
+  "name": "NEX SuperGrafx"
+ },
+ "nec/pcenginecd": {
+  "folders": {
+   "batocera": [
+    "pcenginecd"
+   ],
+   "emudeck": [
+    "pcenginecd",
+    "tg-cd"
+   ],
+   "emuelec": [
+    "pcenginecd",
+    "tg16cd"
+   ],
+   "mister": [
+    "TGFX16-CD"
+   ],
+   "pocket": [
+    "pcecd"
+   ],
+   "recalbox": [
+    "pcenginecd"
+   ],
+   "retroarch": [
+    "NEC - PC Engine CD - TurboGrafx-CD"
+   ],
+   "retrodeck": [
+    "pcenginecd"
+   ]
+  },
+  "name": "NEC PC-Engine CD"
+ },
+ "nec/pcfx": {
+  "folders": {
+   "batocera": [
+    "pcfx"
+   ],
+   "emudeck": [
+    "pcfx"
+   ],
+   "emuelec": [
+    "pcfx"
+   ],
+   "recalbox": [
+    "pcfx"
+   ],
+   "retroarch": [
+    "NEC - PC-FX"
+   ],
+   "retrodeck": [
+    "pcfx"
+   ]
+  },
+  "name": "NEC PCFX"
+ },
+ "next/color": {
+  "folders": {
+   "mister": [
+    "NeXT-Color"
+   ]
+  },
+  "name": "NeXT Color"
+ },
+ "next/cube": {
+  "folders": {
+   "mister": [
+    "NeXT"
+   ]
+  },
+  "name": "NeXTcube"
+ },
+ "nichibutsu/myvision": {
+  "folders": {
+   "mister": [
+    "MyVision"
+   ]
+  },
+  "name": "Nichibutsu MyVision"
+ },
+ "nintendo/3ds": {
+  "folders": {
+   "batocera": [
+    "3ds"
+   ],
+   "retroarch": [
+    "Nintendo - Nintendo 3DS"
+   ],
+   "retrodeck": [
+    "n3ds"
+   ]
+  },
+  "name": "Nintendo 3DS"
+ },
+ "nintendo/ds": {
+  "folders": {
+   "batocera": [
+    "nds"
+   ],
+   "emudeck": [
+    "nds"
+   ],
+   "recalbox": [
+    "nds"
+   ],
+   "retroarch": [
+    "Nintendo - Nintendo DS"
+   ],
+   "retrodeck": [
+    "nds"
+   ]
+  },
+  "name": "Nintendo DS"
+ },
+ "nintendo/dsi": {
+  "folders": {
+   "batocera": [
+    "nds"
+   ],
+   "recalbox": [
+    "nds"
+   ],
+   "retroarch": [
+    "Nintendo - Nintendo DSi"
+   ]
+  },
+  "name": "Nintendo DSi"
+ },
+ "nintendo/ereader": {
+  "folders": {
+   "retroarch": [
+    "Nintendo - e-Reader"
+   ]
+  },
+  "name": "Nintendo eReader"
+ },
+ "nintendo/famicom": {
+  "folders": {
+   "batocera": [
+    "nes"
+   ],
+   "emudeck": [
+    "famicom",
+    "nes"
+   ],
+   "emuelec": [
+    "nes",
+    "famicom"
+   ],
+   "mister": [
+    "NES"
+   ],
+   "pocket": [
+    "nes"
+   ],
+   "recalbox": [
+    "nes"
+   ],
+   "retroarch": [
+    "Nintendo - Nintendo Entertainment System"
+   ],
+   "retrodeck": [
+    "famicom",
+    "nes"
+   ]
+  },
+  "name": "Nintendo Famicom"
+ },
+ "nintendo/famicom/disk": {
+  "folders": {
+   "batocera": [
+    "fds"
+   ],
+   "emudeck": [
+    "fds"
+   ],
+   "emuelec": [
+    "fds"
+   ],
+   "recalbox": [
+    "fds"
+   ],
+   "retroarch": [
+    "Nintendo - Family Computer Disk System"
+   ],
+   "retrodeck": [
+    "fds"
+   ]
+  },
+  "name": "Nintendo Famicom Disk"
+ },
+ "nintendo/gameandwatch": {
+  "folders": {
+   "batocera": [
+    "gameandwatch"
+   ],
+   "emudeck": [
+    "gameandwatch"
+   ],
+   "emuelec": [
+    "gameandwatch"
+   ],
+   "mister": [
+    "GameNWatch"
+   ],
+   "pocket": [
+    "gameandwatch"
+   ],
+   "recalbox": [
+    "gw"
+   ],
+   "retrodeck": [
+    "gameandwatch"
+   ]
+  },
+  "name": "Nintendo Game & Watch"
+ },
+ "nintendo/gameboy": {
+  "folders": {
+   "batocera": [
+    "gb",
+    "gb2players"
+   ],
+   "emudeck": [
+    "gb"
+   ],
+   "emuelec": [
+    "gb"
+   ],
+   "mister": [
+    "GAMEBOY"
+   ],
+   "pocket": [
+    "gb"
+   ],
+   "recalbox": [
+    "gb"
+   ],
+   "retroarch": [
+    "Nintendo - Game Boy"
+   ],
+   "retrodeck": [
+    "gb"
+   ]
+  },
+  "name": "Nintendo Game Boy"
+ },
+ "nintendo/gameboyadvance": {
+  "folders": {
+   "batocera": [
+    "gba"
+   ],
+   "emudeck": [
+    "gba"
+   ],
+   "emuelec": [
+    "gba"
+   ],
+   "mister": [
+    "GBA"
+   ],
+   "pocket": [
+    "gba"
+   ],
+   "recalbox": [
+    "gba"
+   ],
+   "retroarch": [
+    "Nintendo - Game Boy Advance"
+   ],
+   "retrodeck": [
+    "gba"
+   ]
+  },
+  "name": "Nintendo Game Boy Advance"
+ },
+ "nintendo/gameboycolor": {
+  "folders": {
+   "batocera": [
+    "gbc",
+    "gbc2players"
+   ],
+   "emudeck": [
+    "gbc"
+   ],
+   "emuelec": [
+    "gbc"
+   ],
+   "mister": [
+    "GBC"
+   ],
+   "pocket": [
+    "gbc"
+   ],
+   "recalbox": [
+    "gbc"
+   ],
+   "retroarch": [
+    "Nintendo - Game Boy Color"
+   ],
+   "retrodeck": [
+    "gbc"
+   ]
+  },
+  "name": "Nintendo Game Boy Color"
+ },
+ "nintendo/gamecube/iso": {
+  "folders": {
+   "batocera": [
+    "gamecube"
+   ],
+   "emuelec": [
+    "gamecube"
+   ],
+   "recalbox": [
+    "gamecube"
+   ],
+   "retroarch": [
+    "Nintendo - GameCube"
+   ],
+   "retrodeck": [
+    "gc"
+   ]
+  },
+  "name": "Nintendo - Gamecube (ISO)"
+ },
+ "nintendo/nintendo64": {
+  "folders": {
+   "batocera": [
+    "n64"
+   ],
+   "emudeck": [
+    "n64"
+   ],
+   "emuelec": [
+    "n64"
+   ],
+   "mister": [
+    "N64"
+   ],
+   "recalbox": [
+    "n64"
+   ],
+   "retroarch": [
+    "Nintendo - Nintendo 64"
+   ],
+   "retrodeck": [
+    "n64"
+   ]
+  },
+  "name": "Nintendo 64"
+ },
+ "nintendo/nintendo64dd": {
+  "folders": {
+   "batocera": [
+    "n64dd"
+   ],
+   "emudeck": [
+    "n64dd"
+   ],
+   "recalbox": [
+    "64dd"
+   ],
+   "retroarch": [
+    "Nintendo - Nintendo 64DD"
+   ],
+   "retrodeck": [
+    "n64dd"
+   ]
+  },
+  "name": "Nintendo 64DD"
+ },
+ "nintendo/pokemini": {
+  "folders": {
+   "batocera": [
+    "pokemini"
+   ],
+   "emudeck": [
+    "pokemini"
+   ],
+   "emuelec": [
+    "pokemini"
+   ],
+   "mister": [
+    "PokemonMini"
+   ],
+   "pocket": [
+    "poke_mini"
+   ],
+   "recalbox": [
+    "pokemini"
+   ],
+   "retroarch": [
+    "Nintendo - Pokemon Mini"
+   ],
+   "retrodeck": [
+    "pokemini"
+   ]
+  },
+  "name": "Nintendo Pokemini"
+ },
+ "nintendo/satellaview": {
+  "folders": {
+   "batocera": [
+    "satellaview"
+   ],
+   "emudeck": [
+    "satellaview"
+   ],
+   "emuelec": [
+    "satellaview"
+   ],
+   "recalbox": [
+    "satellaview"
+   ],
+   "retroarch": [
+    "Nintendo - Satellaview"
+   ],
+   "retrodeck": [
+    "satellaview"
+   ]
+  },
+  "name": "Nintendo SatellaView"
+ },
+ "nintendo/superfamicom": {
+  "folders": {
+   "batocera": [
+    "snes"
+   ],
+   "emudeck": [
+    "snes",
+    "sfc"
+   ],
+   "emuelec": [
+    "snes",
+    "sfc"
+   ],
+   "mister": [
+    "SNES"
+   ],
+   "pocket": [
+    "snes"
+   ],
+   "recalbox": [
+    "snes"
+   ],
+   "retroarch": [
+    "Nintendo - Super Nintendo Entertainment System"
+   ],
+   "retrodeck": [
+    "snes",
+    "sfc"
+   ]
+  },
+  "name": "Nintendo Super Famicom"
+ },
+ "nintendo/superfamicom/msu1": {
+  "folders": {
+   "batocera": [
+    "snes-msu1"
+   ],
+   "emuelec": [
+    "snesmsu1"
+   ]
+  },
+  "name": "Nintendo Super Famicom (MSU1)"
+ },
+ "nintendo/superfamicom/sufami": {
+  "folders": {
+   "emuelec": [
+    "sufami"
+   ],
+   "retroarch": [
+    "Nintendo - Sufami Turbo"
+   ],
+   "retrodeck": [
+    "sufami"
+   ]
+  },
+  "name": "Nintendo Super Famicom (Sufami)"
+ },
+ "nintendo/supergameboy": {
+  "folders": {
+   "batocera": [
+    "sgb"
+   ],
+   "emudeck": [
+    "sgb"
+   ],
+   "mister": [
+    "SGB"
+   ],
+   "pocket": [
+    "sgb"
+   ],
+   "retrodeck": [
+    "sgb"
+   ]
+  },
+  "name": "Nintendo Super Game Boy"
+ },
+ "nintendo/supergameboy/msu1": {
+  "folders": {
+   "batocera": [
+    "sgb-msu1"
+   ]
+  },
+  "name": "Nintendo Super Game Boy (MSU1)"
+ },
+ "nintendo/virtualboy": {
+  "folders": {
+   "batocera": [
+    "virtualboy"
+   ],
+   "emudeck": [
+    "virtualboy"
+   ],
+   "emuelec": [
+    "virtualboy"
+   ],
+   "mister": [
+    "VirtualBoy"
+   ],
+   "recalbox": [
+    "virtualboy"
+   ],
+   "retroarch": [
+    "Nintendo - Virtual Boy"
+   ],
+   "retrodeck": [
+    "virtualboy"
+   ]
+  },
+  "name": "Nintendo Virtual Boy"
+ },
+ "nintendo/wii": {
+  "folders": {
+   "batocera": [
+    "wii"
+   ],
+   "emudeck": [
+    "wii"
+   ],
+   "emuelec": [
+    "wii"
+   ],
+   "recalbox": [
+    "wii"
+   ],
+   "retroarch": [
+    "Nintendo - Wii"
+   ],
+   "retrodeck": [
+    "wii"
+   ]
+  },
+  "name": "Nintendo Wii"
+ },
+ "nintendo/wiid": {
+  "folders": {
+   "emudeck": [
+    "wiiu"
+   ],
+   "retroarch": [
+    "Nintendo - Wii (Digital)"
+   ],
+   "retrodeck": [
+    "wiiu"
+   ]
+  },
+  "name": "Nintendo Wii (Digital)"
+ },
+ "nintendo/wiiu": {
+  "folders": {
+   "batocera": [
+    "wiiu"
+   ]
+  },
+  "name": "Nintendo Wii-U"
+ },
+ "nokia/n-gage": {
+  "folders": {
+   "batocera": [
+    "ngage"
+   ],
+   "retrodeck": [
+    "ngage"
+   ]
+  },
+  "name": "Nokia N-Gage"
+ },
+ "oric/atmos": {
+  "folders": {
+   "batocera": [
+    "oricatmos"
+   ],
+   "recalbox": [
+    "oricatmos"
+   ]
+  },
+  "name": "Oric ATMOS"
+ },
+ "oric/tangerine": {
+  "folders": {
+   "emudeck": [
+    "oric"
+   ],
+   "mister": [
+    "Oric"
+   ],
+   "retrodeck": [
+    "oric"
+   ]
+  },
+  "name": "Oric Tangerine"
+ },
+ "oric/telestrat": {
+  "folders": {
+   "mister": [
+    "TeleStrat"
+   ]
+  },
+  "name": "Oric Telestrat"
+ },
+ "other/arduboy": {
+  "folders": {
+   "batocera": [
+    "arduboy"
+   ],
+   "emudeck": [
+    "arduboy"
+   ],
+   "mister": [
+    "Arduboy"
+   ],
+   "pocket": [
+    "arduboy"
+   ],
+   "recalbox": [
+    "arduboy"
+   ],
+   "retroarch": [
+    "Arduboy Inc - Arduboy"
+   ],
+   "retrodeck": [
+    "arduboy"
+   ]
+  },
+  "name": "Arduboy"
+ },
+ "other/chip8": {
+  "folders": {
+   "retroarch": [
+    "CHIP-8"
+   ]
+  },
+  "name": "CHIP-8"
+ },
+ "other/flash": {
+  "folders": {
+   "batocera": [
+    "flash"
+   ],
+   "emudeck": [
+    "flash"
+   ],
+   "retrodeck": [
+    "flash"
+   ]
+  },
+  "name": "Flash"
+ },
+ "other/flashback": {
+  "folders": {
+   "batocera": [
+    "reminiscence"
+   ],
+   "recalbox": [
+    "flashback"
+   ],
+   "retroarch": [
+    "Flashback"
+   ]
+  },
+  "name": ""
+ },
+ "other/intel_x86": {
+  "folders": {
+   "emudeck": [
+    "pc"
+   ],
+   "mister": [
+    "AO486"
+   ]
+  },
+  "name": "Intel X86"
+ },
+ "other/lightgun": {
+  "folders": {
+   "batocera": [
+    "namco2x6"
+   ]
+  },
+  "name": "namco2x6"
+ },
+ "other/radio_86rk": {
+  "folders": {
+   "mister": [
+    "APOGEE"
+   ]
+  },
+  "name": "Radio 86RK"
+ },
+ "other/scummvm": {
+  "folders": {
+   "batocera": [
+    "scummvm"
+   ],
+   "emudeck": [
+    "scummvm"
+   ],
+   "emuelec": [
+    "scummvm"
+   ],
+   "recalbox": [
+    "scummvm"
+   ],
+   "retroarch": [
+    "ScummVM"
+   ],
+   "retrodeck": [
+    "scummvm"
+   ]
+  },
+  "name": "ScummVM"
+ },
+ "other/searle_multicomp": {
+  "folders": {
+   "mister": [
+    "MultiComp"
+   ]
+  },
+  "name": "Searle Multicomp"
+ },
+ "other/specialist_mx": {
+  "folders": {
+   "mister": [
+    "SPMX"
+   ]
+  },
+  "name": "Specialist MX"
+ },
+ "other/zxevolution": {
+  "folders": {
+   "mister": [
+    "TSConf"
+   ]
+  },
+  "name": "ZX Evolution"
+ },
+ "palm/palmos": {
+  "folders": {
+   "emudeck": [
+    "palm"
+   ],
+   "recalbox": [
+    "palm"
+   ],
+   "retrodeck": [
+    "palm"
+   ]
+  },
+  "name": "Palm OS"
+ },
+ "panasonic/3do": {
+  "folders": {
+   "batocera": [
+    "3do"
+   ],
+   "emudeck": [
+    "3do"
+   ],
+   "emuelec": [
+    "3do"
+   ],
+   "mister": [
+    "3DO"
+   ],
+   "recalbox": [
+    "3do"
+   ],
+   "retroarch": [
+    "The 3DO Company - 3DO"
+   ],
+   "retrodeck": [
+    "3do"
+   ]
+  },
+  "name": "Panasonic 3DO"
+ },
+ "pelvarazdin/orao": {
+  "folders": {
+   "mister": [
+    "ORAO"
+   ]
+  },
+  "name": "Pelvarazdin Orao"
+ },
+ "pgm2": {
+  "folders": {
+   "emuelec": [
+    "pgm2"
+   ]
+  },
+  "name": "PGM2"
+ },
+ "philips/cdi": {
+  "folders": {
+   "batocera": [
+    "cdi"
+   ],
+   "emudeck": [
+    "cdimono1"
+   ],
+   "emuelec": [
+    "phillips-cdi"
+   ],
+   "mister": [
+    "CD-i"
+   ],
+   "recalbox": [
+    "cdi"
+   ],
+   "retroarch": [
+    "Philips - CD-i"
+   ],
+   "retrodeck": [
+    "cdimono1"
+   ]
+  },
+  "name": "Philips CDI"
+ },
+ "philips/p2000t": {
+  "folders": {
+   "recalbox": [
+    "p2000t"
+   ]
+  },
+  "name": "Philips P2000T"
+ },
+ "philips/vg5000": {
+  "folders": {
+   "recalbox": [
+    "vg5000"
+   ]
+  },
+  "name": "Philips VG5000"
+ },
+ "philips/videopacplus": {
+  "folders": {
+   "batocera": [
+    "videopacplus"
+   ],
+   "emudeck": [
+    "videopac"
+   ],
+   "emuelec": [
+    "videopac"
+   ],
+   "recalbox": [
+    "videopacplus"
+   ],
+   "retroarch": [
+    "Philips - Videopac+"
+   ],
+   "retrodeck": [
+    "videopac"
+   ]
+  },
+  "name": "Philips Videopac+"
+ },
+ "pinball/fpinball": {
+  "folders": {
+   "retrodeck": [
+    "fpinball"
+   ]
+  },
+  "name": "Future Pinball"
+ },
+ "pinball/vpinball": {
+  "folders": {
+   "batocera": [
+    "vpinball"
+   ],
+   "recalbox": [
+    "vpinball"
+   ],
+   "retrodeck": [
+    "vpinball"
+   ]
+  },
+  "name": "Virtual Pinball"
+ },
+ "platform/android": {
+  "folders": {
+   "emudeck": [
+    "android"
+   ],
+   "retrodeck": [
+    "android"
+   ]
+  },
+  "name": "Android"
+ },
+ "platform/android/apps": {
+  "folders": {
+   "retrodeck": [
+    "androidapps"
+   ]
+  },
+  "name": "Android (Apps)"
+ },
+ "platform/android/games": {
+  "folders": {
+   "retrodeck": [
+    "androidgames"
+   ]
+  },
+  "name": "Android (Games)"
+ },
+ "platform/chailove": {
+  "folders": {
+   "emudeck": [
+    "chailove"
+   ],
+   "retroarch": [
+    "ChaiLove"
+   ],
+   "retrodeck": [
+    "chailove"
+   ]
+  },
+  "name": "ChailLove"
+ },
+ "platform/gamemaker": {
+  "folders": {
+   "emuelec": [
+    "gmloader"
+   ]
+  },
+  "name": "Gamemaker"
+ },
+ "platform/handheld": {
+  "folders": {
+   "retroarch": [
+    "Handheld Electronic Game"
+   ]
+  },
+  "name": "Handheld"
+ },
+ "platform/java": {
+  "folders": {
+   "batocera": [
+    "j2me"
+   ],
+   "emudeck": [
+    "j2me"
+   ],
+   "emuelec": [
+    "freej2me"
+   ],
+   "retroarch": [
+    "Mobile - J2ME"
+   ],
+   "retrodeck": [
+    "j2me"
+   ]
+  },
+  "name": "Java"
+ },
+ "platform/lcdgames": {
+  "folders": {
+   "batocera": [
+    "lcdgames"
+   ],
+   "emudeck": [
+    "lcdgames"
+   ],
+   "retrodeck": [
+    "lcdgames"
+   ]
+  },
+  "name": "LCD Games"
+ },
+ "platform/plugnplay": {
+  "folders": {
+   "batocera": [
+    "tvgames"
+   ]
+  },
+  "name": ""
+ },
+ "platform/pygame": {
+  "folders": {
+   "batocera": [
+    "pygame"
+   ]
+  },
+  "name": "PyGame"
+ },
+ "platform/steam": {
+  "folders": {
+   "batocera": [
+    "steam"
+   ]
+  },
+  "name": "Steam"
+ },
+ "platform/thepowdertoy": {
+  "folders": {
+   "recalbox": [
+    "thepowdertoy"
+   ]
+  },
+  "name": "Powder Toy"
+ },
+ "ports": {
+  "folders": {
+   "batocera": [
+    "ports"
+   ],
+   "emudeck": [
+    "ports"
+   ],
+   "emuelec": [
+    "ports"
+   ],
+   "retrodeck": [
+    "ports"
+   ]
+  },
+  "name": ""
+ },
+ "ports/2048": {
+  "folders": {
+   "recalbox": [
+    "2048"
+   ]
+  },
+  "name": ""
+ },
+ "ports/abuse": {
+  "folders": {
+   "batocera": [
+    "abuse"
+   ]
+  },
+  "name": ""
+ },
+ "ports/bomberman": {
+  "folders": {
+   "batocera": [
+    "mrboom"
+   ],
+   "recalbox": [
+    "mrboom"
+   ],
+   "retroarch": [
+    "MrBoom"
+   ]
+  },
+  "name": ""
+ },
+ "ports/cave3rd": {
+  "folders": {
+   "batocera": [
+    "cave3rd"
+   ]
+  },
+  "name": ""
+ },
+ "ports/cavestory": {
+  "folders": {
+   "batocera": [
+    "cavestory"
+   ],
+   "emudeck": [
+    "cavestory"
+   ],
+   "recalbox": [
+    "cavestory"
+   ],
+   "retroarch": [
+    "Cave Story"
+   ]
+  },
+  "name": ""
+ },
+ "ports/cdogs": {
+  "folders": {
+   "batocera": [
+    "cdogs"
+   ]
+  },
+  "name": ""
+ },
+ "ports/commanderkeen": {
+  "folders": {
+   "batocera": [
+    "cgenius"
+   ]
+  },
+  "name": ""
+ },
+ "ports/corsixth": {
+  "folders": {
+   "batocera": [
+    "corsixth"
+   ]
+  },
+  "name": ""
+ },
+ "ports/dinothawr": {
+  "folders": {
+   "recalbox": [
+    "dinothawr"
+   ],
+   "retroarch": [
+    "Dinothawr"
+   ]
+  },
+  "name": ""
+ },
+ "ports/dungeoncrawlstonesoup": {
+  "folders": {
+   "recalbox": [
+    "dungeoncrawlstonesoup"
+   ]
+  },
+  "name": ""
+ },
+ "ports/fallout1": {
+  "folders": {
+   "batocera": [
+    "fallout1-ce"
+   ]
+  },
+  "name": ""
+ },
+ "ports/fallout2": {
+  "folders": {
+   "batocera": [
+    "fallout2-ce"
+   ]
+  },
+  "name": ""
+ },
+ "ports/flappybird": {
+  "folders": {
+   "pocket": [
+    "flappybird"
+   ]
+  },
+  "name": ""
+ },
+ "ports/halflife": {
+  "folders": {
+   "batocera": [
+    "halflife"
+   ]
+  },
+  "name": "Half Life"
+ },
+ "ports/hcl": {
+  "folders": {
+   "batocera": [
+    "hcl"
+   ]
+  },
+  "name": ""
+ },
+ "ports/hurrican": {
+  "folders": {
+   "batocera": [
+    "hurrican"
+   ]
+  },
+  "name": ""
+ },
+ "ports/jazzjackrabbit": {
+  "folders": {
+   "batocera": [
+    "openjazz"
+   ]
+  },
+  "name": ""
+ },
+ "ports/jazzjackrabbit2": {
+  "folders": {
+   "batocera": [
+    "jazz2"
+   ]
+  },
+  "name": ""
+ },
+ "ports/jumpnbump": {
+  "folders": {
+   "retroarch": [
+    "Jump 'n Bump"
+   ]
+  },
+  "name": ""
+ },
+ "ports/lutro": {
+  "folders": {
+   "batocera": [
+    "lutro"
+   ],
+   "emudeck": [
+    "lutro"
+   ],
+   "recalbox": [
+    "lutro"
+   ],
+   "retroarch": [
+    "Lutro"
+   ],
+   "retrodeck": [
+    "lutro"
+   ]
+  },
+  "name": ""
+ },
+ "ports/minecraft": {
+  "folders": {
+   "recalbox": [
+    "minecraft"
+   ]
+  },
+  "name": ""
+ },
+ "ports/pong": {
+  "folders": {
+   "batocera": [
+    "gong"
+   ],
+   "pocket": [
+    "pong"
+   ],
+   "recalbox": [
+    "gong"
+   ]
+  },
+  "name": ""
+ },
+ "ports/princeofpersia": {
+  "folders": {
+   "batocera": [
+    "sdlpop"
+   ],
+   "recalbox": [
+    "princeofpersia"
+   ]
+  },
+  "name": ""
+ },
+ "ports/rickdangerous": {
+  "folders": {
+   "batocera": [
+    "xrick"
+   ],
+   "recalbox": [
+    "rickdangerous"
+   ],
+   "retroarch": [
+    "Rick Dangerous"
+   ]
+  },
+  "name": ""
+ },
+ "ports/sonic3": {
+  "folders": {
+   "batocera": [
+    "sonic3-air"
+   ]
+  },
+  "name": ""
+ },
+ "ports/sonicmania": {
+  "folders": {
+   "batocera": [
+    "sonic-mania"
+   ]
+  },
+  "name": ""
+ },
+ "ports/superbroswar": {
+  "folders": {
+   "batocera": [
+    "superbroswar"
+   ]
+  },
+  "name": ""
+ },
+ "ports/tombraider": {
+  "folders": {
+   "batocera": [
+    "traider"
+   ],
+   "recalbox": [
+    "tombraider"
+   ],
+   "retroarch": [
+    "Tomb Raider"
+   ]
+  },
+  "name": ""
+ },
+ "ports/tyrian": {
+  "folders": {
+   "batocera": [
+    "tyrian"
+   ]
+  },
+  "name": ""
+ },
+ "ports/urquan-masters": {
+  "folders": {
+   "batocera": [
+    "uqm"
+   ]
+  },
+  "name": ""
+ },
+ "ports/zeldaclassic": {
+  "folders": {
+   "batocera": [
+    "zc210"
+   ]
+  },
+  "name": "Zelda Classic"
+ },
+ "rca/studioii": {
+  "folders": {
+   "mister": [
+    "Studio-II"
+   ],
+   "pocket": [
+    "studio2"
+   ],
+   "retroarch": [
+    "RCA - Studio II"
+   ]
+  },
+  "name": "RCA Studio II"
+ },
+ "sega/32x": {
+  "folders": {
+   "batocera": [
+    "sega32x"
+   ],
+   "emudeck": [
+    "sega32x"
+   ],
+   "emuelec": [
+    "sega32x"
+   ],
+   "mister": [
+    "S32X"
+   ],
+   "recalbox": [
+    "sega32x"
+   ],
+   "retroarch": [
+    "Sega - 32X"
+   ],
+   "retrodeck": [
+    "sega32x"
+   ]
+  },
+  "name": "SEGA 32X"
+ },
+ "sega/advancedpicobeena": {
+  "folders": {
+   "batocera": [
+    "beena"
+   ]
+  },
+  "name": "SEGA Advanced Pico Beena"
+ },
+ "sega/aicomputer": {
+  "folders": {
+   "batocera": [
+    "segaai"
+   ]
+  },
+  "name": "SEGA AI Computer"
+ },
+ "sega/atomiswave": {
+  "folders": {
+   "batocera": [
+    "atomiswave"
+   ],
+   "emudeck": [
+    "atomiswave"
+   ],
+   "emuelec": [
+    "atomiswave"
+   ],
+   "recalbox": [
+    "atomiswave"
+   ],
+   "retroarch": [
+    "Atomiswave"
+   ],
+   "retrodeck": [
+    "atomiswave"
+   ]
+  },
+  "name": "SEGA Atomiswave"
+ },
+ "sega/chihiro": {
+  "folders": {
+   "batocera": [
+    "chihiro"
+   ]
+  },
+  "name": "SEGA Chihiro"
+ },
+ "sega/dreamcast": {
+  "folders": {
+   "batocera": [
+    "dreamcast"
+   ],
+   "emudeck": [
+    "dreamcast"
+   ],
+   "emuelec": [
+    "dreamcast"
+   ],
+   "recalbox": [
+    "dreamcast"
+   ],
+   "retroarch": [
+    "Sega - Dreamcast"
+   ],
+   "retrodeck": [
+    "dreamcast"
+   ]
+  },
+  "name": "SEGA Dreamcast"
+ },
+ "sega/dreamcast/vmu": {
+  "folders": {
+   "batocera": [
+    "vemulator"
+   ]
+  },
+  "name": "SEGA Dreamcast VMU"
+ },
+ "sega/gamegear": {
+  "folders": {
+   "batocera": [
+    "gamegear"
+   ],
+   "emudeck": [
+    "gamegear"
+   ],
+   "emuelec": [
+    "gamegear"
+   ],
+   "mister": [
+    "GameGear"
+   ],
+   "pocket": [
+    "gg"
+   ],
+   "recalbox": [
+    "gamegear"
+   ],
+   "retroarch": [
+    "Sega - Game Gear"
+   ],
+   "retrodeck": [
+    "gamegear"
+   ]
+  },
+  "name": "SEGA Game Gear"
+ },
+ "sega/hikaru": {
+  "folders": {
+   "batocera": [
+    "hikaru"
+   ]
+  },
+  "name": "SEGA Hikaru"
+ },
+ "sega/lindbergh": {
+  "folders": {
+   "batocera": [
+    "lindbergh"
+   ]
+  },
+  "name": "SEGA Lindbergh"
+ },
+ "sega/mastersystem": {
+  "folders": {
+   "batocera": [
+    "mastersystem"
+   ],
+   "emuelec": [
+    "mastersystem"
+   ],
+   "mister": [
+    "SMS"
+   ],
+   "pocket": [
+    "sms"
+   ],
+   "recalbox": [
+    "mastersystem"
+   ],
+   "retroarch": [
+    "Sega - Master System - Mark III"
+   ],
+   "retrodeck": [
+    "mastersystem"
+   ]
+  },
+  "name": "SEGA Master System"
+ },
+ "sega/megacd": {
+  "folders": {
+   "batocera": [
+    "megacd"
+   ],
+   "emudeck": [
+    "megacd"
+   ],
+   "emuelec": [
+    "segacd"
+   ],
+   "mister": [
+    "MegaCD"
+   ],
+   "recalbox": [
+    "segacd"
+   ],
+   "retroarch": [
+    "Sega - Mega-CD - Sega CD"
+   ],
+   "retrodeck": [
+    "megacd"
+   ]
+  },
+  "name": "SEGA Mega CD"
+ },
+ "sega/megadrive": {
+  "folders": {
+   "batocera": [
+    "megadrive"
+   ],
+   "emudeck": [
+    "megadrive",
+    "genesiswide"
+   ],
+   "emuelec": [
+    "genesis",
+    "megadrive",
+    "megadrive-japan"
+   ],
+   "mister": [
+    "Genesis",
+    "MegaDrive"
+   ],
+   "pocket": [
+    "genesis"
+   ],
+   "recalbox": [
+    "megadrive"
+   ],
+   "retroarch": [
+    "Sega - Mega Drive - Genesis"
+   ],
+   "retrodeck": [
+    "genesis",
+    "megadrive"
+   ]
+  },
+  "name": "SEGA Mega Drive"
+ },
+ "sega/megadrive/msu": {
+  "folders": {
+   "batocera": [
+    "megadrive-msu"
+   ],
+   "emuelec": [
+    "megadrivemsu"
+   ]
+  },
+  "name": "SEGA Mega Drive (MSU)"
+ },
+ "sega/model1": {
+  "folders": {
+   "recalbox": [
+    "model1"
+   ]
+  },
+  "name": "SEGA Model 1"
+ },
+ "sega/model2": {
+  "folders": {
+   "batocera": [
+    "model2"
+   ],
+   "emudeck": [
+    "model2"
+   ],
+   "recalbox": [
+    "model2"
+   ],
+   "retrodeck": [
+    "model2"
+   ]
+  },
+  "name": "SEGA Model 2"
+ },
+ "sega/model3": {
+  "folders": {
+   "batocera": [
+    "model3"
+   ],
+   "emudeck": [
+    "model3"
+   ],
+   "recalbox": [
+    "model3"
+   ],
+   "retrodeck": [
+    "model3"
+   ]
+  },
+  "name": "SEGA Model 3"
+ },
+ "sega/naomi": {
+  "folders": {
+   "batocera": [
+    "naomi"
+   ],
+   "emudeck": [
+    "naomi"
+   ],
+   "emuelec": [
+    "naomi"
+   ],
+   "recalbox": [
+    "naomi"
+   ],
+   "retroarch": [
+    "Sega - Naomi"
+   ],
+   "retrodeck": [
+    "naomi"
+   ]
+  },
+  "name": "SEGA Naomi"
+ },
+ "sega/naomi2": {
+  "folders": {
+   "batocera": [
+    "naomi2"
+   ],
+   "emudeck": [
+    "naomi2"
+   ],
+   "recalbox": [
+    "naomi2"
+   ],
+   "retroarch": [
+    "Sega - Naomi 2"
+   ],
+   "retrodeck": [
+    "naomi2"
+   ]
+  },
+  "name": "SEGA Naomi 2"
+ },
+ "sega/naomigd": {
+  "folders": {
+   "emudeck": [
+    "naomigd"
+   ],
+   "recalbox": [
+    "naomigd"
+   ],
+   "retrodeck": [
+    "naomigd"
+   ]
+  },
+  "name": "SEGA Naomi GD"
+ },
+ "sega/pico": {
+  "folders": {
+   "batocera": [
+    "pico"
+   ],
+   "recalbox": [
+    "pico"
+   ],
+   "retroarch": [
+    "Sega - PICO"
+   ]
+  },
+  "name": "SEGA Pico"
+ },
+ "sega/saturn": {
+  "folders": {
+   "batocera": [
+    "saturn"
+   ],
+   "emudeck": [
+    "saturn"
+   ],
+   "emuelec": [
+    "saturn"
+   ],
+   "mister": [
+    "Saturn"
+   ],
+   "recalbox": [
+    "saturn"
+   ],
+   "retroarch": [
+    "Sega - Saturn"
+   ],
+   "retrodeck": [
+    "saturn"
+   ]
+  },
+  "name": "SEGA Saturn"
+ },
+ "sega/sc3000": {
+  "folders": {
+   "batocera": [
+    "sc3000"
+   ],
+   "emuelec": [
+    "sc-3000"
+   ]
+  },
+  "name": "SEGA SC-3000"
+ },
+ "sega/sg1000": {
+  "folders": {
+   "batocera": [
+    "sg1000"
+   ],
+   "emudeck": [
+    "sg-1000"
+   ],
+   "emuelec": [
+    "sg-1000"
+   ],
+   "mister": [
+    "SG1000"
+   ],
+   "pocket": [
+    "sg1000"
+   ],
+   "recalbox": [
+    "sg1000"
+   ],
+   "retroarch": [
+    "Sega - SG-1000"
+   ],
+   "retrodeck": [
+    "sg-1000"
+   ]
+  },
+  "name": "SEGA SG-1000"
+ },
+ "sega/stv": {
+  "folders": {
+   "recalbox": [
+    "stv"
+   ],
+   "retrodeck": [
+    "stv"
+   ]
+  },
+  "name": "SEGA STV"
+ },
+ "sega/systemsp": {
+  "folders": {
+   "batocera": [
+    "systemsp"
+   ]
+  },
+  "name": "SEGA System SP"
+ },
+ "sega/triforce": {
+  "folders": {
+   "batocera": [
+    "triforce"
+   ],
+   "retrodeck": [
+    "triforce"
+   ]
+  },
+  "name": "SEGA Triforce"
+ },
+ "sgi/indy": {
+  "folders": {
+   "mister": [
+    "SGIIndy"
+   ]
+  },
+  "name": "SGI Indy"
+ },
+ "sharp/mz": {
+  "folders": {
+   "batocera": [
+    "mz80k"
+   ],
+   "mister": [
+    "SharpMZ"
+   ]
+  },
+  "name": "Sharp MZ 80k/700/800/1500"
+ },
+ "sharp/mzb": {
+  "folders": {
+   "batocera": [
+    "mz2000"
+   ]
+  },
+  "name": "Sharp MZ-80B/2000/2500"
+ },
+ "sharp/x1": {
+  "folders": {
+   "batocera": [
+    "x1"
+   ],
+   "emudeck": [
+    "x1"
+   ],
+   "emuelec": [
+    "x1"
+   ],
+   "recalbox": [
+    "x1"
+   ],
+   "retroarch": [
+    "Sharp - X1"
+   ],
+   "retrodeck": [
+    "x1"
+   ]
+  },
+  "name": "Sharp X1"
+ },
+ "sharp/x68000": {
+  "folders": {
+   "batocera": [
+    "x68000"
+   ],
+   "emudeck": [
+    "x68000"
+   ],
+   "emuelec": [
+    "x68000"
+   ],
+   "mister": [
+    "X68000"
+   ],
+   "recalbox": [
+    "x68000"
+   ],
+   "retroarch": [
+    "Sharp - X68000"
+   ],
+   "retrodeck": [
+    "x68000"
+   ]
+  },
+  "name": "Sharp X68000"
+ },
+ "sinclair/ql": {
+  "folders": {
+   "mister": [
+    "QL"
+   ]
+  },
+  "name": "Sinclair QL"
+ },
+ "sinclair/zx81": {
+  "folders": {
+   "batocera": [
+    "zx81"
+   ],
+   "emudeck": [
+    "zx81"
+   ],
+   "emuelec": [
+    "zx81"
+   ],
+   "mister": [
+    "ZX81"
+   ],
+   "recalbox": [
+    "zx81"
+   ],
+   "retroarch": [
+    "Sinclair - ZX 81"
+   ],
+   "retrodeck": [
+    "zx81"
+   ]
+  },
+  "name": "Sinclair ZX81"
+ },
+ "sinclair/zxspectrum": {
+  "folders": {
+   "batocera": [
+    "zxspectrum"
+   ],
+   "emudeck": [
+    "zxspectrum"
+   ],
+   "emuelec": [
+    "zxspectrum"
+   ],
+   "mister": [
+    "Spectrum",
+    "zx48",
+    "ZXNext"
+   ],
+   "pocket": [
+    "zxspectrum"
+   ],
+   "recalbox": [
+    "zxspectrum"
+   ],
+   "retroarch": [
+    "Sinclair - ZX Spectrum",
+    "Sinclair - ZX Spectrum +3"
+   ],
+   "retrodeck": [
+    "zxspectrum",
+    "zxnext"
+   ]
+  },
+  "name": "Sinclair ZX Spectrum"
+ },
+ "snk/neogeo": {
+  "folders": {
+   "batocera": [
+    "neogeo"
+   ],
+   "emudeck": [
+    "neogeo"
+   ],
+   "emuelec": [
+    "neogeo"
+   ],
+   "mister": [
+    "NEOGEO"
+   ],
+   "pocket": [
+    "ng"
+   ],
+   "recalbox": [
+    "neogeo"
+   ],
+   "retroarch": [
+    "SNK - Neo Geo"
+   ],
+   "retrodeck": [
+    "neogeo"
+   ]
+  },
+  "name": "SNK NEO-GEO"
+ },
+ "snk/neogeocd": {
+  "folders": {
+   "batocera": [
+    "neogeocd"
+   ],
+   "emudeck": [
+    "neogeocd"
+   ],
+   "emuelec": [
+    "neocd"
+   ],
+   "mister": [
+    "NeoGeo-CD"
+   ],
+   "recalbox": [
+    "neogeocd"
+   ],
+   "retroarch": [
+    "SNK - Neo Geo CD"
+   ],
+   "retrodeck": [
+    "neogeocd"
+   ]
+  },
+  "name": "SNK NEO-GEO CD"
+ },
+ "snk/neogeopocket": {
+  "folders": {
+   "batocera": [
+    "ngp"
+   ],
+   "emudeck": [
+    "ngp"
+   ],
+   "emuelec": [
+    "ngp"
+   ],
+   "mister": [
+    "NeoGeoPocket"
+   ],
+   "pocket": [
+    "jtngp"
+   ],
+   "recalbox": [
+    "ngp"
+   ],
+   "retroarch": [
+    "SNK - Neo Geo Pocket"
+   ],
+   "retrodeck": [
+    "ngp"
+   ]
+  },
+  "name": "SNK NEO-GEO Pocket"
+ },
+ "snk/neogeopocketcolor": {
+  "folders": {
+   "batocera": [
+    "ngpc"
+   ],
+   "emudeck": [
+    "ngpc"
+   ],
+   "emuelec": [
+    "ngpc"
+   ],
+   "mister": [
+    "NGPC"
+   ],
+   "pocket": [
+    "jtngpc"
+   ],
+   "recalbox": [
+    "ngpc"
+   ],
+   "retroarch": [
+    "SNK - Neo Geo Pocket Color"
+   ],
+   "retrodeck": [
+    "ngpc"
+   ]
+  },
+  "name": "SNK NEO-GEO Pocket Color"
+ },
+ "sony/playstation1": {
+  "folders": {
+   "batocera": [
+    "psx"
+   ],
+   "emuelec": [
+    "psx"
+   ],
+   "mister": [
+    "PSX"
+   ],
+   "recalbox": [
+    "psx"
+   ],
+   "retroarch": [
+    "Sony - PlayStation"
+   ],
+   "retrodeck": [
+    "psx"
+   ]
+  },
+  "name": "Sony PlayStation"
+ },
+ "sony/playstation1/iso": {
+  "folders": {
+   "ps3": [
+    "PSXISO"
+   ]
+  },
+  "name": "Sony PlayStation (ISO)"
+ },
+ "sony/playstation1/vcd": {
+  "folders": {
+   "ps2": [
+    "POPS"
+   ]
+  },
+  "name": "Sony PlayStation (VCD)"
+ },
+ "sony/playstation2": {
+  "folders": {
+   "batocera": [
+    "ps2"
+   ],
+   "emudeck": [
+    "ps2"
+   ],
+   "recalbox": [
+    "ps2"
+   ],
+   "retroarch": [
+    "Sony - PlayStation 2"
+   ],
+   "retrodeck": [
+    "ps2"
+   ]
+  },
+  "name": "Sony PlayStation 2"
+ },
+ "sony/playstation2/cd": {
+  "folders": {
+   "ps2": [
+    "CD"
+   ]
+  },
+  "name": "Sony PlayStation 2 (CD)"
+ },
+ "sony/playstation2/dvd": {
+  "folders": {
+   "ps2": [
+    "DVD"
+   ],
+   "ps3": [
+    "PS2ISO"
+   ]
+  },
+  "name": "Sony PlayStation 2 (DVD)"
+ },
+ "sony/playstation3": {
+  "folders": {
+   "batocera": [
+    "ps3"
+   ],
+   "emudeck": [
+    "ps3"
+   ],
+   "retroarch": [
+    "Sony - PlayStation 3"
+   ],
+   "retrodeck": [
+    "ps3"
+   ]
+  },
+  "name": "Sony PlayStation 3"
+ },
+ "sony/playstation3/games": {
+  "folders": {
+   "ps3": [
+    "GAMES"
+   ]
+  },
+  "name": "Sony PlayStation 3 (Games)"
+ },
+ "sony/playstation3/iso": {
+  "folders": {
+   "ps3": [
+    "PS3ISO"
+   ]
+  },
+  "name": "Sony PlayStation 3 (ISO)"
+ },
+ "sony/playstation3/pkg": {
+  "folders": {
+   "ps3": [
+    "PKG"
+   ]
+  },
+  "name": "Sony PlayStation 3 (PKG)"
+ },
+ "sony/playstation3/psn": {
+  "folders": {
+   "retroarch": [
+    "Sony - PlayStation 3 (PSN)"
+   ]
+  },
+  "name": "Sony PlayStation 3 (PSN)"
+ },
+ "sony/playstation4": {
+  "folders": {
+   "batocera": [
+    "ps4"
+   ],
+   "emudeck": [
+    "ps4"
+   ],
+   "retrodeck": [
+    "ps4"
+   ]
+  },
+  "name": "Sony PlayStation 4"
+ },
+ "sony/playstationportable": {
+  "folders": {
+   "batocera": [
+    "psp"
+   ],
+   "emudeck": [
+    "psp"
+   ],
+   "emuelec": [
+    "psp"
+   ],
+   "recalbox": [
+    "psp"
+   ],
+   "retroarch": [
+    "Sony - PlayStation Portable"
+   ],
+   "retrodeck": [
+    "psp"
+   ]
+  },
+  "name": "Sony PlayStation Portable"
+ },
+ "sony/playstationportable/iso": {
+  "folders": {
+   "ps3": [
+    "PSPISO"
+   ]
+  },
+  "name": "Sony PlayStation Portable (ISO)"
+ },
+ "sony/playstationportable/minis": {
+  "folders": {
+   "emuelec": [
+    "pspminis"
+   ]
+  },
+  "name": "Sony PlayStation Portable (Minis)"
+ },
+ "sony/playstationportable/psn": {
+  "folders": {
+   "retroarch": [
+    "Sony - PlayStation Portable (PSN)"
+   ]
+  },
+  "name": "Sony PlayStation Portable (PSN)"
+ },
+ "sony/playstationvita": {
+  "folders": {
+   "batocera": [
+    "psvita"
+   ],
+   "emudeck": [
+    "psvita"
+   ],
+   "retroarch": [
+    "Sony - PlayStation Vita"
+   ],
+   "retrodeck": [
+    "psvita"
+   ]
+  },
+  "name": "Sony PlayStation Vita"
+ },
+ "sony/smc777": {
+  "folders": {
+   "mister": [
+    "PocketStation"
+   ]
+  },
+  "name": "Sony SMC-777"
+ },
+ "sord/m5": {
+  "folders": {
+   "mister": [
+    "Sord M5"
+   ]
+  },
+  "name": "Sord M5"
+ },
+ "soyuz/neon": {
+  "folders": {
+   "mister": [
+    "Neon"
+   ]
+  },
+  "name": "Soyuz Neon"
+ },
+ "spectravideo/sv328": {
+  "folders": {
+   "batocera": [
+    "spectravideo"
+   ],
+   "emudeck": [
+    "spectravideo"
+   ],
+   "mister": [
+    "SVI328"
+   ],
+   "recalbox": [
+    "spectravideo"
+   ],
+   "retroarch": [
+    "Spectravideo - SVI-318 - SVI-328"
+   ],
+   "retrodeck": [
+    "spectravideo"
+   ]
+  },
+  "name": "SpectraVideo SV328"
+ },
+ "sun/2": {
+  "folders": {
+   "mister": [
+    "Sun-2"
+   ]
+  },
+  "name": "Sun 2"
+ },
+ "sun/3": {
+  "folders": {
+   "mister": [
+    "Sun-3"
+   ]
+  },
+  "name": "Sun 3"
+ },
+ "sun/sparcstation": {
+  "folders": {
+   "mister": [
+    "SunSparcStation"
+   ]
+  },
+  "name": "Sun SparcStation"
+ },
+ "symbian/symbianos": {
+  "folders": {
+   "emudeck": [
+    "symbian"
+   ],
+   "retrodeck": [
+    "symbian"
+   ]
+  },
+  "name": "SymbianOS"
+ },
+ "tandy/1000": {
+  "folders": {
+   "mister": [
+    "Tandy1000"
+   ]
+  },
+  "name": "Tandy 1000"
+ },
+ "tandy/trs80": {
+  "folders": {
+   "batocera": [
+    "trs80"
+   ],
+   "emudeck": [
+    "trs-80"
+   ],
+   "mister": [
+    "TRS-80"
+   ],
+   "retrodeck": [
+    "trs-80"
+   ]
+  },
+  "name": "Tandy TRS-80"
+ },
+ "tandy/trs80colorcomputer1": {
+  "folders": {
+   "batocera": [
+    "coco"
+   ],
+   "emudeck": [
+    "coco"
+   ],
+   "recalbox": [
+    "trs80coco"
+   ],
+   "retrodeck": [
+    "coco"
+   ]
+  },
+  "name": "Tandy Color Computer 1"
+ },
+ "tandy/trs80colorcomputer2": {
+  "folders": {
+   "mister": [
+    "CoCo2"
+   ]
+  },
+  "name": "Tandy Color Computer 2"
+ },
+ "tandy/trs80colorcomputer3": {
+  "folders": {
+   "mister": [
+    "COCO3"
+   ]
+  },
+  "name": "Tandy Color Computer 3"
+ },
+ "tandy/trs80mc10": {
+  "folders": {
+   "batocera": [
+    "mc10"
+   ],
+   "mister": [
+    "AliceMC10"
+   ]
+  },
+  "name": "Tandy TRS-80 MC10"
+ },
+ "tandy/vis": {
+  "folders": {
+   "batocera": [
+    "vis"
+   ]
+  },
+  "name": "Tandy VIS"
+ },
+ "tatung/einstein": {
+  "folders": {
+   "mister": [
+    "TatungEinstein"
+   ]
+  },
+  "name": "Tatung Einstein"
+ },
+ "tesla/ondraspo186": {
+  "folders": {
+   "mister": [
+    "Ondra_SPO186"
+   ]
+  },
+  "name": "Tesla Ondraspo18"
+ },
+ "tesla/pmd85": {
+  "folders": {
+   "mister": [
+    "PMD85"
+   ]
+  },
+  "name": "Tesla PMD85"
+ },
+ "texas_instruments/ti99": {
+  "folders": {
+   "batocera": [
+    "ti99"
+   ],
+   "emudeck": [
+    "ti99"
+   ],
+   "recalbox": [
+    "ti994a"
+   ],
+   "retrodeck": [
+    "ti99"
+   ]
+  },
+  "name": "Texas Instruments TI-99"
+ },
+ "texas_instruments/ti994a": {
+  "folders": {
+   "mister": [
+    "TI-99_4A"
+   ],
+   "recalbox": [
+    "ti994a"
+   ]
+  },
+  "name": "Texas Instruments TI-99/4A"
+ },
+ "thomson/thomson": {
+  "folders": {
+   "batocera": [
+    "thomson"
+   ],
+   "emudeck": [
+    "moto"
+   ],
+   "recalbox": [
+    "thomson"
+   ],
+   "retroarch": [
+    "Thomson - MOTO"
+   ],
+   "retrodeck": [
+    "moto"
+   ]
+  },
+  "name": "Thomson"
+ },
+ "thomson/to8": {
+  "folders": {
+   "emudeck": [
+    "to8"
+   ],
+   "retrodeck": [
+    "to8"
+   ]
+  },
+  "name": "Thomson TO8"
+ },
+ "tiger/gamecom": {
+  "folders": {
+   "batocera": [
+    "gamecom"
+   ],
+   "emudeck": [
+    "gamecom"
+   ],
+   "mister": [
+    "GameCom"
+   ],
+   "retroarch": [
+    "Tiger - Game.com"
+   ],
+   "retrodeck": [
+    "gamecom"
+   ]
+  },
+  "name": "Tiger Game.com"
+ },
+ "timetop/gameking": {
+  "folders": {
+   "mister": [
+    "GameKing"
+   ],
+   "pocket": [
+    "game_king"
+   ]
+  },
+  "name": "Timetop GameKing"
+ },
+ "tomytronic/scramble": {
+  "folders": {
+   "mister": [
+    "TomyScramble"
+   ]
+  },
+  "name": "TomyTronic Scramble"
+ },
+ "tomytronic/tutor": {
+  "folders": {
+   "batocera": [
+    "tutor"
+   ],
+   "mister": [
+    "TomyTutor"
+   ]
+  },
+  "name": "TomyTronic Tutor"
+ },
+ "tools/240ptestsuite": {
+  "folders": {
+   "recalbox": [
+    "240ptestsuite"
+   ]
+  },
+  "name": "240p Test Suite"
+ },
+ "tools/flatpak": {
+  "folders": {
+   "batocera": [
+    "flatpak"
+   ]
+  },
+  "name": ""
+ },
+ "tools/moonlight": {
+  "folders": {
+   "batocera": [
+    "moonlight"
+   ],
+   "emudeck": [
+    "moonlight"
+   ],
+   "recalbox": [
+    "moonlight"
+   ]
+  },
+  "name": ""
+ },
+ "tools/odcommander": {
+  "folders": {
+   "batocera": [
+    "odcommander"
+   ]
+  },
+  "name": ""
+ },
+ "tsukuda/othellomultivision": {
+  "folders": {
+   "batocera": [
+    "multivision"
+   ],
+   "emudeck": [
+    "multivision"
+   ],
+   "recalbox": [
+    "multivision"
+   ],
+   "retrodeck": [
+    "multivision"
+   ]
+  },
+  "name": "Tsukuda Othello Multivision"
+ },
+ "umtech/videobrain": {
+  "folders": {
+   "mister": [
+    "VideoBrain"
+   ],
+   "pocket": [
+    "videobrain"
+   ]
+  },
+  "name": "Umtech VideoBrain"
+ },
+ "vector/06c": {
+  "folders": {
+   "mister": [
+    "VECTOR06"
+   ]
+  },
+  "name": "Vector 06c"
+ },
+ "vectrex": {
+  "folders": {
+   "batocera": [
+    "vectrex"
+   ],
+   "emudeck": [
+    "vectrex"
+   ],
+   "emuelec": [
+    "vectrex"
+   ],
+   "mister": [
+    "VECTREX"
+   ],
+   "pocket": [
+    "vectrex"
+   ],
+   "recalbox": [
+    "vectrex"
+   ],
+   "retroarch": [
+    "GCE - Vectrex"
+   ],
+   "retrodeck": [
+    "vectrex"
+   ]
+  },
+  "name": "Vectrex"
+ },
+ "videos/bdiso": {
+  "folders": {
+   "ps3": [
+    "BDISO"
+   ]
+  },
+  "name": "Videos BD"
+ },
+ "videos/dvdiso": {
+  "folders": {
+   "ps3": [
+    "DVDISO"
+   ]
+  },
+  "name": "Videos DVD"
+ },
+ "videotechnology/creativision": {
+  "folders": {
+   "batocera": [
+    "crvision"
+   ],
+   "emudeck": [
+    "crvision"
+   ],
+   "mister": [
+    "CreatiVision"
+   ],
+   "pocket": [
+    "creativision"
+   ],
+   "retroarch": [
+    "VTech - CreatiVision"
+   ],
+   "retrodeck": [
+    "crvision"
+   ]
+  },
+  "name": "VTech CreatiVision"
+ },
+ "videotechnology/socrates": {
+  "folders": {
+   "batocera": [
+    "socrates"
+   ]
+  },
+  "name": "VTech Socrates"
+ },
+ "videotechnology/vsmile": {
+  "folders": {
+   "batocera": [
+    "vsmile"
+   ],
+   "emudeck": [
+    "vsmile"
+   ],
+   "retroarch": [
+    "VTech - V.Smile"
+   ],
+   "retrodeck": [
+    "vsmile"
+   ]
+  },
+  "name": "VTech vSmile"
+ },
+ "videotechnology/vtechlaser": {
+  "folders": {
+   "batocera": [
+    "laser310"
+   ],
+   "mister": [
+    "Laser"
+   ]
+  },
+  "name": "VTech Laser"
+ },
+ "videoton/tvcomputer": {
+  "folders": {
+   "batocera": [
+    "tvc"
+   ],
+   "retroarch": [
+    "Videoton - TV-Computer"
+   ]
+  },
+  "name": "Videoton TV-Computer"
+ },
+ "watara/supervision": {
+  "folders": {
+   "batocera": [
+    "supervision"
+   ],
+   "emudeck": [
+    "supervision"
+   ],
+   "emuelec": [
+    "supervision"
+   ],
+   "mister": [
+    "SuperVision"
+   ],
+   "pocket": [
+    "supervision"
+   ],
+   "recalbox": [
+    "supervision"
+   ],
+   "retroarch": [
+    "Watara - Supervision"
+   ],
+   "retrodeck": [
+    "supervision"
+   ]
+  },
+  "name": "Watara Supervision"
+ },
+ "zpa/iq151": {
+  "folders": {
+   "mister": [
+    "IQ151"
+   ]
+  },
+  "name": "IQ151"
+ }
+}

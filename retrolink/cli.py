@@ -1,0 +1,109 @@
+"""The 'retrolink' command."""
+
+import argparse
+import json
+import sys
+
+from . import NAME, __version__, setup
+from .engine import Engine
+from .layouts import LAYOUTS
+from .services import SERVICES
+from .system import RetroLinkError
+
+
+def parser():
+    top = argparse.ArgumentParser(prog="retrolink", description=f"{NAME} {__version__}: "
+                                  "a file server for retro computers and consoles")
+    top.add_argument("--version", action="version", version=__version__)
+    commands = top.add_subparsers(dest="command", required=True, metavar="command")
+
+    def add(name, text, *arguments):
+        command = commands.add_parser(name, help=text, description=text)
+        for argument, options in arguments:
+            command.add_argument(argument, **options)
+
+    service = ("service", {"choices": sorted(SERVICES), "metavar": "service"})
+    add("status", "show services, layouts and storage",
+        ("--json", {"action": "store_true", "help": "print as JSON"}))
+    add("setup", "first-time setup, or change the web port",
+        ("--storage", {"help": "folder for games and saves"}),
+        ("--user", {"help": "user who owns the files"}),
+        ("--port", {"type": int, "help": "port for the web app"}))
+    add("install", "install a service or change its settings", service,
+        ("settings", {"nargs": "*", "metavar": "name=value"}))
+    add("remove", "remove a service (keeps your games)", service)
+    for action in ("start", "stop", "restart"):
+        add(action, f"{action} a service", service)
+    add("logs", "show a service's recent log", service)
+    add("layout", "switch a folder layout on or off",
+        ("action", {"choices": ("on", "off")}), ("layout", {"choices": sorted(LAYOUTS), "metavar": "layout"}))
+    add("password", "change a password", ("which", {"choices": ("share", "web")}))
+    add("daemon", "run the background service (used by systemd)")
+    add("web", "run the web app (used by systemd)", ("--port", {"type": int, "default": 8480}))
+    return top
+
+
+def show(overview):
+    disk = overview["disk"]
+    space = f", {disk['free'] / 1e9:.0f} GB free of {disk['total'] / 1e9:.0f} GB" if disk else " (missing)"
+    print(f"Storage  {overview['storage']}{space}")
+    print(f"Address  {overview['ip']} ({overview['hostname']}), share user '{overview['user']}'")
+    if not overview["share_password_set"]:
+        print("Password not set yet, run: retrolink password share")
+    print("\nServices")
+    for service in overview["services"]:
+        print(f"  {service['id']:<10} {service['status']:<14} {service['name']}")
+        for setting in service["settings"] if service["installed"] else ():
+            value = setting["value"]
+            text = {True: "yes", False: "no"}.get(value, value)
+            print(f"             {setting['key']}={text}")
+    print("\nLayouts")
+    for layout in overview["layouts"]:
+        print(f"  {layout['id']:<10} {'on' if layout['enabled'] else 'off':<14} {layout['name']}")
+
+
+def dispatch(args):
+    if args.command == "web":
+        from .web import serve
+        return serve(args.port).serve_forever()
+    setup.require_root()
+    engine = Engine()
+    if args.command == "daemon":
+        from .daemon import main as daemon
+        daemon()
+    elif args.command == "status":
+        overview = engine.overview()
+        print(json.dumps(overview, indent=2)) if args.json else show(overview)
+    elif args.command == "setup":
+        setup.run(engine, args.storage, args.user, args.port)
+    elif args.command == "install":
+        if any("=" not in item for item in args.settings):
+            raise RetroLinkError("Settings look like name=value, for example legacy=yes")
+        engine.install(args.service, dict(item.split("=", 1) for item in args.settings))
+    elif args.command == "remove":
+        engine.remove(args.service)
+    elif args.command in ("start", "stop", "restart"):
+        engine.control(args.service, args.command)
+    elif args.command == "logs":
+        print(engine.logs(args.service))
+    elif args.command == "layout":
+        engine.set_layout(args.layout, args.action == "on")
+    elif args.command == "password":
+        if args.which == "share":
+            engine.set_share_password(setup.ask_password("New share password"))
+        else:
+            engine.set_web_password(setup.ask_password("New web password"))
+            engine.system.systemctl("try-restart", "retrolink.service")
+            print("Web password changed")
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    try:
+        dispatch(args)
+    except RetroLinkError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+    return 0
