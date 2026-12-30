@@ -302,12 +302,12 @@ dl.store-facts { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 1.2rem 
 /* Pixel art. Screens and lamps go dark when a device is off */
 .pixels { image-rendering: pixelated; } .photo svg.pixels { width: 100%; max-width: 9rem; height: auto; } .asleep .pixels { opacity: .6; } .asleep .pixels .lit { fill: #1b242e; }
 .device svg.pixels { width: 3rem; height: 2.25rem; } .drives .device svg.pixels { width: 5rem; height: 3.75rem; } .row.nas svg.pixels { width: 4.5rem; height: 3.4rem; flex: none; } .store > svg.pixels { width: 100%; height: auto; } .machine svg.pixels { width: 4.5rem; height: 3.4rem; }
-/* The switches in the top right corner. They are outside the top bar, which is redrawn all the time */
-#page { position: relative; } #top { padding-right: 17.5rem; }
+/* The switch in the top right corner. It is outside the top bar, which is redrawn all the time */
+#page { position: relative; } #top { padding-right: 9rem; }
 #modes { position: absolute; top: .8rem; right: 1.2rem; display: flex; gap: .5rem; } .signed-out #modes { display: none; }
 #modes button { display: flex; gap: .5rem; align-items: center; margin: 0; padding: .4rem .75rem; background: transparent; border: 1px solid var(--edge); color: var(--ink); font-size: .9rem; font-weight: 400; } #modes button:hover { background: var(--raised); }
 #modes #crt[aria-pressed="true"] { border-color: var(--green); color: var(--green); }
-@media (max-width: 1100px) { #modes span { display: none; } #modes button { padding: .5rem .6rem; } #top { padding-right: 7rem; } }
+@media (max-width: 1100px) { #modes span { display: none; } #modes button { padding: .5rem .6rem; } #top { padding-right: 4rem; } }
 @media (max-width: 900px) { #modes { right: .9rem; } }
 /* CRT mode: nothing here moves, and nothing catches clicks */
 .crt::before, .crt::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1000; }
@@ -324,7 +324,7 @@ dl.store-facts { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 1.2rem 
 #startup .head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.4rem; } #startup .head img { width: min(16rem, 55vw); height: auto; }
 #startup .lines > div { display: flex; white-space: pre-wrap; } #startup .lines span { flex: none; width: min(24rem, 52vw); overflow: hidden; } #startup b { font-weight: 400; color: #fff; overflow-wrap: anywhere; } #startup b.good { color: var(--green); } #startup b.bad { color: var(--red); }
 #startup .skip { position: fixed; right: clamp(1.2rem, 4vw, 3rem); bottom: 1rem; margin: 0; padding: 0 .4rem; background: #05080b; color: var(--soft); }
-.looks { margin: 1rem 0; } .looks + .buttons { margin-bottom: 1rem; }
+#set-startup { margin-bottom: 0; }
 
 /* Graphs on the overview */
 @media (min-width: 1250px) { .split.thirds { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -340,14 +340,3 @@ dl.store-facts { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 1.2rem 
 .thirds .tabs { width: fit-content; margin-bottom: .9rem; }
 .chips.beside { margin-left: .8rem; vertical-align: middle; }
 
-/* Light mode: the same names with other colours, then the few places that have colours of their own */
-.light { color-scheme: light; --back: #eef2f5; --side: #ffffff; --card: #ffffff; --raised: #e9eff3; --line: #cfd9e1; --edge: #9badba; --ink: #14202b; --soft: #4b5c6a; --teal: #04756e; --deep: #05877f; --green: #17722e; --amber: #8a5600; --red: #b3261e; }
-.light nav a[aria-current], .light .tabs button[aria-pressed=true] { background: #04756e; color: #fff; } .light button:not(.quiet, .danger, .plain, .switch, .chip, .tabs button, #modes button, #sign-out, .eye, .link, .arrow), .light .button:not(.quiet, .danger) { color: #fff; } .light .guide h2 b { color: #fff; }
-.light .bar { background: #d7e0e7; } .light .bar.teal div, .light .meter .on, .light .dial .on { background: #0ea79b; fill: #0ea79b; } .light .bar.amber div, .light .meter .amber, .light .dial .amber { background: #e59a12; fill: #e59a12; } .light .bar.red div, .light .meter .red, .light .dial .red { background: #dc4238; fill: #dc4238; }
-.light .meter i:not([class]), .light .meter i[class=""] { background: #dde5eb; } .light .grid { stroke: #cfd9e1; } .light .block.off { fill: #e3eaef; } .light .block.sent { fill: #0ea79b; } .light .block.received { fill: #e59a12; } .light .legend span::before { background: #0ea79b; } .light .legend .received::before { background: #e59a12; }
-.light .services tr.chosen, .light .services tbody tr.chosen:hover, .light .interface.chosen { background: #d5f0ed; } .light .pill.running { border-color: #8ccb9c; background: #e4f6e8; } .light .pill.failed { border-color: #e2a19c; }
-.light .switch { background: #8799a7; } .light .switch[aria-checked=true] { background: #1c8a3a; } .light .warn { border-color: #e0bd72; background: #fff5dc; } .light pre { background: #f4f7f9; color: #20303d; } .light .chip { background: #e2f5f3; } .light .device-card:hover { background: #f5f9fb; }
-.light .welcome { background: #e6edf1; } .light .login { background: #fff; } .light .hub { background: linear-gradient(150deg, #fff, #dff2f0); box-shadow: 0 0 24px #13b5a533; } .light .photo .picture, .light .branches .picture { filter: drop-shadow(0 4px 5px #0003); }
-.light .segments .teal, .light .key .teal { background: #2bbfb3; } .light .slate { background: #a3b1bd; } .light .grey { background: #c9d3db; } .light .segments div { color: #071015; }
-.light .scores .rank.r2 { color: #50616f; } .light .scores .rank.r3 { color: #9a4d17; } .light .thirds .l0 { fill: #e3eaef; background: #e3eaef; } .light .thirds .l1 { fill: #a5e2dc; background: #a5e2dc; } .light .thirds .l2 { fill: #4fc4ba; background: #4fc4ba; } .light .thirds .l3 { fill: #0b9489; background: #0b9489; } .light .thirds .l4 { fill: #04534e; background: #04534e; }
-.light #startup { --green: #4be36a; --red: #ff7b72; --soft: #a9b6c2; } .light .asleep .pixels { opacity: .55; }

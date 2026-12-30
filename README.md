@@ -158,11 +158,7 @@ When you open RetroLink, a **start-up screen** counts the memory and checks your
 
 ![The start-up screen](docs/startup.webp)
 
-**Light and dark mode** switch with one button in the top right corner, or follow your computer if you choose that under **Appearance**.
-
-![Light mode](docs/light.webp)
-
-**CRT Mode**, beside it, adds scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker.
+**CRT Mode**, in the top right corner, adds scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker.
 
 ![CRT mode, with a pixel art machine for each device](docs/crt.webp)
 

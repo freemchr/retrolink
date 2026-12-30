@@ -1410,9 +1410,6 @@ function generalSettings() {
   const compact = el("input", { type: "checkbox", id: "set-compact", checked: document.body.classList.contains("compact"), onchange: () => { localStorage.setItem("compact", compact.checked ? "1" : ""); applyLook(); } });
   const crt = el("input", { type: "checkbox", id: "set-crt", checked: localStorage.getItem("crt") === "1", onchange: () => { localStorage.setItem("crt", crt.checked ? "1" : ""); applyLook(); } });
   const intro = el("input", { type: "checkbox", id: "set-startup", checked: startUpOn(), onchange: () => localStorage.setItem("startup", intro.checked ? "" : "off") });
-  const colours = field("set-colours", "Colours", {}, [["dark", "Dark"], ["light", "Light"], ["auto", "Same as this computer"]]);
-  colours.input.value = localStorage.getItem("colours") || "dark";
-  colours.input.addEventListener("change", () => { localStorage.setItem("colours", colours.input.value); applyLook(); });
   const submit = el("button", {}, "Save Changes");
   const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const suggest = own && own !== system.timezone && more.zones.includes(own) ? button(`Use ${own.replaceAll("_", " ")}`, async () => { zone.input.value = own; }, "quiet") : "";
@@ -1431,7 +1428,7 @@ function generalSettings() {
       card("services", "System Identity", el("div", { class: "fields" }, name.node, zone.node, suggest), el("p", { class: "soft" }, "The name is what devices see on the network. Logs and file dates use the time zone.")),
       card("network", "Network Access", el("div", { class: "fields" }, port.node), el("p", { class: "soft" }, "The web app uses plain HTTP, so only use it on a network you trust.")), submit),
     card("storage", "Default Storage", el("dl", {}, el("div", {}, el("dt", {}, "Main folder"), el("dd", { class: "mono" }, data.storage)), el("div", {}, el("dt", {}, "Games folder"), el("dd", { class: "mono" }, `${data.storage}/roms`))), el("p", { class: "soft" }, "To use another drive, set it up over SSH before you install services: sudo retrolink setup --storage /mnt/games")),
-    card("devices", "Appearance", el("label", { class: "check", for: "set-compact" }, compact, el("span", {}, "Compact interface", el("small", { class: "block" }, "A denser layout"))), el("label", { class: "check", for: "set-crt" }, crt, el("span", {}, "CRT mode", el("small", { class: "block" }, "Scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker"))), el("label", { class: "check", for: "set-startup" }, intro, el("span", {}, "Start-up screen", el("small", { class: "block" }, "An old PC's memory count and checks, once each time you open RetroLink"))), el("div", { class: "fields looks" }, colours.node), el("div", { class: "buttons" }, button("Play the Start-up Screen", () => startUp(true), "quiet", "play")), el("p", { class: "soft" }, "These apply to this browser only.")),
+    card("devices", "Appearance", el("label", { class: "check", for: "set-compact" }, compact, el("span", {}, "Compact interface", el("small", { class: "block" }, "A denser layout"))), el("label", { class: "check", for: "set-crt" }, crt, el("span", {}, "CRT mode", el("small", { class: "block" }, "Scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker"))), el("label", { class: "check", for: "set-startup" }, intro, el("span", {}, "Start-up screen", el("small", { class: "block" }, "An old PC's memory count and checks, once each time you open RetroLink"))), el("div", { class: "buttons" }, button("Play the Start-up Screen", () => startUp(true), "quiet", "play")), el("p", { class: "soft" }, "These apply to this browser only.")),
   ];
 }
 
@@ -1590,12 +1587,8 @@ const activityCard = (limit) => card("logs", "Recent Activity", live.activity.le
 
 function applyLook() {
   document.body.classList.toggle("compact", localStorage.getItem("compact") === "1");
-  applyColours();
+  applyCrt();
   document.getElementById("crt").setAttribute("aria-pressed", String(localStorage.getItem("crt") === "1"));
-  const other = isLight() ? "Dark Mode" : "Light Mode", knob = document.getElementById("colours");
-  knob.replaceChildren(icon(isLight() ? "moon" : "sun"), el("span", {}, other));
-  knob.setAttribute("aria-label", other);
-  knob.title = `Change to ${other.toLowerCase()}`;
 }
 
 /* -- jobs ------------------------------------------------------------------- */
@@ -1753,13 +1746,6 @@ async function leave() {
   try { await call("logout"); } catch { /* signed out either way */ }
   showLogin();
 }
-document.getElementById("colours").addEventListener("click", () => {
-  localStorage.setItem("colours", isLight() ? "dark" : "light");
-  applyLook();
-  const box = document.getElementById("set-colours");
-  if (box) box.value = localStorage.getItem("colours");
-});
-lightWanted.addEventListener("change", applyLook);
 const crtKnob = document.getElementById("crt");
 crtKnob.append(icon("devices"), el("span", {}, "CRT Mode"));
 crtKnob.addEventListener("click", () => {

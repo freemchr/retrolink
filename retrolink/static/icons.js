@@ -2,8 +2,6 @@
 
 /* Line icons, drawn for RetroLink on a 24 by 24 grid. */
 const LINES = {
-  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8",
-  moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
   overview: "M4 11l8-7 8 7v9h-5v-6h-6v6H4z",
   services: "M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
   devices: "M3 4h18v12H3zM9 20h6M12 16v4",
@@ -44,6 +42,15 @@ const LINES = {
   up: "M12 20V4M6 10l6-6 6 6",
   down: "M12 4v16M6 14l6 6 6-6",
 };
+
+function svg(tag, attributes, ...children) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  node.append(...children);
+  return node;
+}
+
+const icon = (name) => svg("svg", { class: "icon", viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("path", { d: LINES[name] }));
 
 /* The pixel drawing for each kind of device. Other names are drawings themselves */
 const DRAWN = { windows: "oldwindows", playstation: "ps2" };
