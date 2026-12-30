@@ -449,20 +449,22 @@ class Monitor:
             device = os.lstat(root).st_dev
         except OSError:
             return None
-        folders, platforms, waiting, seen = collections.Counter(), collections.Counter(), [(root, ())], 0
+        moved = config.load_state(self.system)["places"]        # these are on another drive
+        folders, platforms, waiting, seen = collections.Counter(), collections.Counter(), [(root, (), device)], 0
         while waiting:
-            path, parts = waiting.pop()
+            path, parts, device = waiting.pop()
             try:
                 with os.scandir(path) as entries:
                     for entry in entries:
                         info = entry.stat(follow_symlinks=False)
                         here = (*parts, entry.name)
                         if stat.S_ISDIR(info.st_mode):
-                            if info.st_dev == device and here != ("nas",):
-                                waiting.append((entry.path, here[:3]))
+                            if (info.st_dev == device or len(here) == 1 and here[0] in moved) and here != ("nas",):
+                                waiting.append((entry.path, here[:3], info.st_dev))
                         elif stat.S_ISREG(info.st_mode):
                             used = info.st_blocks * 512
-                            folders[here[0] if len(here) > 1 else ""] += used
+                            if here[0] not in moved:
+                                folders[here[0] if len(here) > 1 else ""] += used
                             if here[0] == "roms" and len(here) > 2:
                                 platforms[here[1]] += used
                         seen += 1

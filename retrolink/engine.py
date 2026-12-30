@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from urllib.parse import quote
 
-from . import __version__, auth, config, discs, dosdisk, drives, nas, sync
+from . import __version__, auth, config, discs, dosdisk, drives, nas, places, sync
 from .fetch import Download, fetch
 from .layouts import LAYOUTS, systems
 from .monitor import record
@@ -1159,6 +1159,8 @@ class Engine:
             using = [share for share, value in state["shares"].items() if f"{value['folder']}/".startswith(f"{inside}/")]
             if using:
                 raise RetroLinkError(f"Remove these shares first: {', '.join(using)}")
+            if name in state["places"].values():
+                raise RetroLinkError("RetroLink keeps folders on this drive. Move them back first, under Settings, Default Storage")
             using = [disc for disc, value in state["discs"].items() if value["source"].startswith(f"{inside}/")]
             if using:
                 raise RetroLinkError(f"Eject these discs first: {', '.join(using)}")
@@ -1171,6 +1173,138 @@ class Engine:
             config.save_state(self.system, state)
             self.record(f"Drive {name} disconnected, files kept")
             self.log(f"{name} can be unplugged now. Its files were not changed.")
+
+    # -- where the folders are kept --------------------------------------------
+
+    def folder_move(self, games, drive=""):
+        """Keep the games, or everything else, on a connected drive. An empty name brings them back to this server."""
+        with self.changing():
+            state, current = config.load_state(self.system), config.load_config(self.system)
+            base = self.system.path(current["storage"])
+            entry = None
+            if drive != "":
+                entry = state["drives"].get(drive) if isinstance(drive, str) else None
+                if not entry:
+                    raise RetroLinkError("There is no drive with that name")
+                if not entry["writable"] or entry["fstype"] not in drives.OWNED:
+                    raise RetroLinkError("That drive can't hold RetroLink's folders. It needs a Linux format such as ext4, and to be writable")
+                if self.system.unit_state(f"{entry['unit']}.mount") != "active":
+                    raise RetroLinkError("That drive isn't connected now")
+            if state["discs"]:
+                raise RetroLinkError(f"Eject these discs first: {', '.join(state['discs'])}")
+            todo = [f for f in places.folders(base, games is True) if state["places"].get(f, "") != drive]
+            if not todo:
+                raise RetroLinkError("Those folders are there already")
+            away = [f for f in todo if f in state["places"] and not places.mounted(base / f) and self.system.has_systemd()]
+            if away:
+                raise RetroLinkError(f"The drive with {away[0]} isn't connected now")
+
+            holder = base / "drives" / drive / places.HOME if drive else base
+            account = pwd.getpwnam(current["user"])
+            if drive:
+                if holder.is_symlink():
+                    raise RetroLinkError(f"{places.HOME} on that drive is a link, so RetroLink leaves it alone")
+                if not holder.exists():
+                    holder.mkdir()
+                    shutil.chown(holder, account.pw_uid, account.pw_gid)
+                    holder.chmod(0o2775)
+                taken = [f for f in todo if (holder / f).exists() or (holder / f).is_symlink()]
+                if taken:
+                    raise RetroLinkError(f"The drive already has a folder {places.HOME}/{taken[0]}. Rename or remove it first")
+            need, free = sum(places.size(base / f) for f in todo), shutil.disk_usage(holder).free
+            if need + places.SPARE > free:
+                raise RetroLinkError(f"There isn't enough room: {need / 1e9:.1f} GB is needed and {free / 1e9:.1f} GB is free")
+
+            title = "Games" if games is True else "Main folder"
+            self.log(f"Copying {len(todo)} folder{'s' if len(todo) > 1 else ''}, {need / 1e9:.1f} GB. Your devices can go on until this is done")
+            ready = {f: holder / f".retrolink-new-{f}" for f in todo}
+            running, moved = [], []
+            try:
+                for folder, copy in ready.items():
+                    self.log(f"  {folder}")
+                    places.copy(self.system, base / folder, copy)
+                running = [unit for units in self.wanted_units(current, state).values() for unit in units
+                           if unit != "avahi-daemon.service" and self.system.unit_state(unit) == "active"]
+                self.log("Every file is the same. Changing over, which stops sharing for about a minute")
+                if running:
+                    self.system.systemctl("stop", *running, check=False)
+                for folder, copy in ready.items():
+                    if places.listing(base / folder) != places.listing(copy):
+                        self.log(f"  {folder} changed meanwhile, copying it again")
+                        places.copy(self.system, base / folder, copy)
+                for folder, copy in ready.items():
+                    self.folder_switch(state, folder, drive, entry, copy)
+                    moved.append(folder)
+            finally:
+                for copy in ready.values():
+                    with contextlib.suppress(OSError, RetroLinkError):
+                        places.remove(copy)
+                if running:         # together, because AppleTalk takes long to start and nobody else should wait for it
+                    self.system.systemctl("start", *running, check=False)
+                if moved:
+                    self.record(f"{title} moved to {drive or 'this server'}")
+            self.confirm_running(running)
+            self.log("Done. The folders have the same names as before, so your devices need no changes")
+
+    def folder_switch(self, state, folder, drive, entry, copy):
+        """Put the copy in the folder's place, and only then remove the original."""
+        storage, before = self.storage(), state["places"].get(folder, "")
+        base = self.system.path(storage)
+        place, aside = base / folder, base / f".retrolink-old-{folder}"
+        unit = f"{nas.unit_name(f'{storage}/{folder}')}.mount"
+        path = f"/etc/systemd/system/{unit}"
+        written, final = self.system.read(path), copy.with_name(folder)
+        if os.path.lexists(aside):      # left by a power cut. It may be the only original, so never remove it here
+            raise RetroLinkError(f"An earlier move was cut off. Look in {storage}/.retrolink-old-{folder} first: your files may be there")
+        if before:
+            self.system.systemctl("stop", unit)
+            if self.system.has_systemd() and places.mounted(place):
+                raise RetroLinkError(f"Something is using {folder}. Try again when it has finished")
+        os.rename(place, aside)         # the folder itself, or the empty one that the drive's was mounted on
+        try:
+            os.rename(copy, final)
+            if drive:
+                place.mkdir(mode=0o555)         # closed while the drive is away, so nothing lands on this server
+                place.chmod(0o555)
+                for name, content in places.files(storage, folder, drive, entry["unit"]).items():
+                    self.system.write(name, content)
+                self.system.systemctl("daemon-reload")
+                self.system.systemctl("enable", unit)
+                self.system.systemctl("start", unit)
+                if self.system.has_systemd() and not places.mounted(place):
+                    raise RetroLinkError(f"{folder} could not be opened on the drive")
+            else:
+                self.system.systemctl("disable", unit, check=False)
+                self.system.delete(path)
+                self.system.systemctl("daemon-reload", check=False)
+            state["places"].pop(folder, None)
+            if drive:
+                state["places"][folder] = drive
+            config.save_state(self.system, state)
+        except BaseException:
+            self.log(f"That did not work, putting {folder} back")
+            if drive:
+                self.system.systemctl("disable", "--now", unit, check=False)
+            if final != place and final.exists():
+                os.rename(final, copy)
+            elif final == place and place.exists():
+                os.rename(place, copy)
+            if place.exists():
+                place.rmdir()
+            os.rename(aside, place)
+            if written is None:
+                self.system.delete(path)
+            else:
+                self.system.write(path, written)
+            self.system.systemctl("daemon-reload", check=False)
+            if before:
+                self.system.systemctl("enable", "--now", unit, check=False)
+            raise
+        places.remove(aside)
+        if before:
+            places.remove(base / "drives" / before / places.HOME / folder)
+            with contextlib.suppress(OSError):
+                (base / "drives" / before / places.HOME).rmdir()
 
     # -- MiSTer backups ------------------------------------------------------
 
@@ -1578,7 +1712,8 @@ class Engine:
             del state["share_users"][name]
             self.refresh_shares(state)
             self.disconnect(name)
-            self.system.run("find", str(self.system.path(current["storage"])), "-xdev", "-user", name,
+            base = self.system.path(current["storage"])
+            self.system.run("find", str(base), *(str(base / folder) for folder in state["places"]), "-xdev", "-user", name,
                             "-exec", "chown", "-h", f"{current['user']}:", "{}", "+", check=False, quiet=True)
             if self.system.has("pdbedit"):
                 self.system.run("pdbedit", "-x", "-u", name, check=False, quiet=True)
@@ -1739,7 +1874,7 @@ class Engine:
                 "shares": [vars(share) for share in self.shares(state)],
                 "misters": [{"name": name, **entry} for name, entry in sorted(state["misters"].items())],
                 "logs_cleared": state["logs_cleared"], "update_check": state["update_check"],
-                "machine_folders": state["machine_folders"], "own_folder": sorted(OWN_FOLDER),
+                "machine_folders": state["machine_folders"], "places": state["places"], "own_folder": sorted(OWN_FOLDER),
                 "user": current["user"], "web_user": state["web_user"], "disk": disk, **self.sign_ins(current, state),
                 "services": services, "layouts": layouts,
                 "share_password_set": state["share_password_set"] and (

@@ -5,9 +5,11 @@ Prints a report as JSON. Never deletes or overwrites anything.
 """
 
 import contextlib
+import errno
 import hashlib
 import json
 import os
+import shutil
 import sys
 import zipfile
 
@@ -84,10 +86,18 @@ def move(source, target):
         os.link(source, target)
     except FileExistsError:
         raise
-    except OSError:         # a drive without hard links, or another drive
-        if os.stat(source).st_dev != os.stat(os.path.dirname(target)).st_dev:
-            raise
-        os.rename(source, target)
+    except OSError as problem:
+        if problem.errno == errno.EXDEV:        # another drive: copy it, then let the copy take the name
+            part = os.path.join(os.path.dirname(target), f".{os.path.basename(target)}.part")
+            try:
+                shutil.copy2(source, part)
+                move(part, target)
+            finally:
+                if os.path.lexists(part):
+                    os.unlink(part)
+            os.unlink(source)
+        else:                                   # a drive without hard links
+            os.rename(source, target)
     else:
         os.unlink(source)
 

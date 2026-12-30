@@ -126,6 +126,7 @@ sudo retrolink layout on mister
 sudo retrolink logs samba
 sudo retrolink games check       # compare games with the known good lists
 sudo retrolink drives            # drives that can be added
+sudo retrolink move games usb1   # keep the games on the drive "usb1"
 sudo retrolink mister-backup     # back up every MiSTer now
 sudo retrolink remove samba      # keeps your games
 ```
@@ -134,9 +135,15 @@ sudo retrolink remove samba      # keeps your games
 
 Put files in `roms/<maker>/<system>` inside the storage folder, for example `roms/nintendo/superfamicom`. The layouts are links to those folders. RetroLink never replaces or deletes your files.
 
+### Keeping them on another drive
+
+Add the drive under **Storage**, then open **Settings**, **Default Storage**, and choose where the games folder goes, and where everything else goes. RetroLink copies the files, compares every byte, and only then removes them from the old place. Sharing stops for about a minute at the end. The folders keep their names, so your devices need no changes. If the drive is unplugged, its folders are closed until it comes back.
+
+The drive needs a Linux format such as ext4. RetroLink can prepare an empty one. A settings backup doesn't include this choice.
+
 ## A folder for each machine
 
-In the **Setup Guide**, click **Change** in a machine's box to choose what it opens: one folder or several, on the server, an extra drive or a NAS. Several folders appear side by side, so a GameCube can see games from a USB drive and a NAS in one place. This works for Windows, Mac, DOS, original Xbox, GameCube, Wii and Amiga. The **Used By** column under **Shares** shows which machine opens what.
+In the **Setup Guide**, click **Change** in a machine's row to choose what it opens: one folder or several, on the server, an extra drive or a NAS. Several folders appear side by side, so a GameCube can see games from a USB drive and a NAS in one place. This works for Windows, Mac, DOS, original Xbox, GameCube, Wii and Amiga. The **Used By** column under **Shares** shows which machine opens what.
 
 ![The Shares page, showing which machine uses which share](docs/shares.png)
 

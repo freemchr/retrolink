@@ -673,8 +673,7 @@ function setupPage() {
       return startJob("quick_setup", { devices: [id], password: "", keep: [...done].filter((other) => other !== id), remove: [] });
     };
     const how = MACHINES[id][4];
-    const help = asleep(id) ? el("div", { class: "how" }, button("Switch On", wake, "quiet"))
-      : el("div", { class: "how" }, el("h3", {}, "How to Connect"), how ? how() : el("p", {}, service(MACHINES[id][3]).help));
+    const help = el("div", { class: "how" }, el("h3", {}, "How to Connect"), how ? how() : el("p", {}, service(MACHINES[id][3]).help), asleep(id) ? button("Switch On", wake, "quiet") : "");
     const own = data.machine_folders[id];
     const folder = data.own_folder.includes(id) && !asleep(id) ? el("div", { class: "own" }, icon("shares"), el("span", { title: own?.folders.join("\n") || "" }, own ? own.folders.map((path_) => path_.split("/").pop()).join(", ") : id === "dos" ? "The dos folder" : "Everything"),
       button("Change", () => chooseFolder(id, title), "quiet small")) : "";
@@ -827,13 +826,13 @@ function sharesPage(chosen) {
 function copyable(text) {
   const copy = button("", async () => {
     if (navigator.clipboard) await navigator.clipboard.writeText(text);
-    else { box.select(); document.execCommand("copy"); }
+    else { getSelection().selectAllChildren(box); document.execCommand("copy"); }
     copy.replaceChildren(icon("check"));
     setTimeout(() => copy.replaceChildren(icon("copy")), 1500);
   }, "quiet");
   copy.append(icon("copy"));
   copy.setAttribute("aria-label", `Copy ${text}`);
-  const box = el("input", { type: "text", readOnly: true, value: text, class: "mono", "aria-label": "Address" });
+  const box = el("div", { class: "mono text" }, text);
   return el("div", { class: "copy" }, box, copy);
 }
 
@@ -1399,6 +1398,33 @@ function systemCard() {
   card("power", "System Actions", system?.restart_needed ? el("p", { class: "warn" }, icon("warning"), "Restart the server to finish an update.") : "", el("div", { class: "actions" }, check, save, power)));
 }
 
+/* Which drive keeps the games, and which keeps everything else */
+function placesCard() {
+  const drives = store?.connections?.filter((item) => item.kind === "drive"), places = Object.entries(data.places);
+  const holds = (item) => item.connected && item.writable && ["ext4", "ext3", "ext2", "xfs", "btrfs", "f2fs"].includes(item.how);
+  const row = (games, title, path_, about) => {
+    const now = games ? data.places.roms || "" : places.find(([folder]) => folder !== "roms")?.[1] || "";
+    const id = games ? "place-games" : "place-main";
+    const names = [["", "This server"], ...(drives || []).filter((item) => holds(item) || item.name === now).map((item) => [item.name, `${item.name} (${item.from}${item.space ? `, ${size(item.space.free)} free` : ""})`])];
+    const select = el("select", { id }, names.map(([value, text]) => el("option", { value, selected: value === now }, text)));
+    const move = button("Move", async () => {
+      const to = select.selectedOptions[0].textContent;
+      if (!confirm(`Move ${games ? "your games" : "everything except your games"} to ${to}?\n\nRetroLink copies the files, compares every one, and only then removes them from where they are now. This can take hours for a big collection. Sharing stops for about a minute at the end. The folder keeps its name, so your devices need no changes.`)) return select.focus();
+      await startJob("folder_move", { games, drive: select.value });
+    });
+    move.disabled = true;
+    select.addEventListener("change", () => { move.disabled = select.value === now; });
+    return el("div", { class: "place" }, el("label", { for: id }, title), el("p", { class: "soft" }, about, " ", el("span", { class: "mono" }, path_)), el("div", { class: "row" }, select, move));
+  };
+  const unfit = (drives || []).filter((item) => !holds(item));
+  return card("storage", "Default Storage",
+    row(false, "Main folder", data.storage, "Saves, backups, DOS files and everything else."),
+    row(true, "Games folder", `${data.storage}/roms`, "Your games, sorted by system."),
+    !drives ? el("p", { class: "soft" }, "Looking for drives…") : !drives.length ? el("p", { class: "soft" }, "To keep them on another drive, ", el("a", { href: "#storage" }, "add a drive"), " first.") : "",
+    unfit.length ? el("p", { class: "soft" }, `${unfit.map((item) => item.name).join(", ")} can't be chosen. It has to be connected, writable and in a Linux format such as ext4.`) : "",
+    data.nas.length ? el("p", { class: "soft" }, "Games on your NAS stay there. Choose them for each machine in the ", el("a", { href: "#setup" }, "Setup Guide"), ".") : "");
+}
+
 function generalSettings() {
   const system = more.system;
   if (!system || !more.zones) return loading();
@@ -1427,7 +1453,7 @@ function generalSettings() {
     el("form", { onsubmit: (event) => { event.preventDefault(); attempt(submit, save); } },
       card("services", "System Identity", el("div", { class: "fields" }, name.node, zone.node, suggest), el("p", { class: "soft" }, "The name is what devices see on the network. Logs and file dates use the time zone.")),
       card("network", "Network Access", el("div", { class: "fields" }, port.node), el("p", { class: "soft" }, "The web app uses plain HTTP, so only use it on a network you trust.")), submit),
-    card("storage", "Default Storage", el("dl", {}, el("div", {}, el("dt", {}, "Main folder"), el("dd", { class: "mono" }, data.storage)), el("div", {}, el("dt", {}, "Games folder"), el("dd", { class: "mono" }, `${data.storage}/roms`))), el("p", { class: "soft" }, "To use another drive, set it up over SSH before you install services: sudo retrolink setup --storage /mnt/games")),
+    placesCard(),
     card("devices", "Appearance", el("label", { class: "check", for: "set-compact" }, compact, el("span", {}, "Compact interface", el("small", { class: "block" }, "A denser layout"))), el("label", { class: "check", for: "set-crt" }, crt, el("span", {}, "CRT mode", el("small", { class: "block" }, "Scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker"))), el("label", { class: "check", for: "set-startup" }, intro, el("span", {}, "Start-up screen", el("small", { class: "block" }, "An old PC's memory count and checks, once each time you open RetroLink"))), el("div", { class: "buttons" }, button("Play the Start-up Screen", () => startUp(true), "quiet", "play")), el("p", { class: "soft" }, "These apply to this browser only.")),
   ];
 }
@@ -1659,7 +1685,7 @@ async function watchJob() {
 
 const PAGES = { overview: ["Overview", overviewPage], setup: ["Setup Guide", setupPage], services: ["Services", servicesPage], devices: ["Devices", devicesPage], shares: ["Shares", sharesPage], files: ["Files", filesPage], discs: ["Discs & Floppies", discsPage], storage: ["Storage", storagePage], network: ["Network", networkPage], logs: ["Logs", logsPage], settings: ["Settings", settingsPage] };
 const LIVE = ["overview"];
-const DETAILED = ["shares", "storage"];
+const DETAILED = ["shares", "storage", "settings"];
 
 function where() {
   const [page, item] = location.hash.slice(1).split("/").map((part) => { try { return decodeURIComponent(part); } catch { return ""; } });

@@ -65,6 +65,8 @@ def parser():
     add("drive-add", "connect a drive that already has files on it", ("device", {"help": "such as sdb1"}),
         ("name", {"help": "folder name, such as games2"}), ("--read-only", {"action": "store_true"}))
     add("drive-remove", "disconnect a drive, keeping its files", ("name", {"help": "its folder name"}))
+    add("move", "keep the games, or everything else, on a connected drive", ("what", {"choices": ("games", "main")}),
+        ("drive", {"help": "the drive's folder name, or 'server' to bring them back"}))
     add("mister-add", "back up a MiSTer's saves and settings every day", ("name", {"help": "such as arcade"}),
         ("host", {"help": "its address"}), ("--user", {"default": "root"}))
     add("mister-backup", "back up now", ("name", {"nargs": "?", "default": ""}),
@@ -153,6 +155,8 @@ def dispatch(args):
                   f"{drive['label']} ({drive['model']})")
     elif args.command == "drive-add":
         engine.drive_add(args.device, args.name, not args.read_only)
+    elif args.command == "move":
+        engine.folder_move(args.what == "games", "" if args.drive == "server" else args.drive)
     elif args.command == "mister-add":
         engine.mister_add(args.name, args.host, args.user, getpass.getpass("Password on the MiSTer (normally 1): ") or "1")
     elif args.command == "mister-backup":

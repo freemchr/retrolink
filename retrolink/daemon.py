@@ -116,6 +116,10 @@ class Api:
         return self.start("Preparing the disk" if prepare is True else "Connecting the drive",
                           lambda engine: engine.drive_add(device, name, writable is True, prepare is True))
 
+    def do_folder_move(self, token, games, drive):
+        return self.start("Moving the games" if games is True else "Moving the main folder",
+                          lambda engine: engine.folder_move(games is True, drive))
+
     def do_drive_remove(self, token, name):
         return self.start("Disconnecting the drive", lambda engine: engine.drive_remove(name))
 
