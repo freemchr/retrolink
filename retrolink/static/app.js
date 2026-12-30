@@ -183,7 +183,7 @@ function overviewPage() {
   ];
 }
 
-const UNCOUNTED = { tnfs: "FujiNet mostly uses UDP, which has no connections to count", udpfs: "This protocol has no connections to count" };
+const UNCOUNTED = { syncthing: "Its page lists each device", tnfs: "FujiNet mostly uses UDP, which has no connections to count", udpfs: "This protocol has no connections to count" };
 const clientCount = (service) => UNCOUNTED[service.id] ? el("span", { class: "soft", title: UNCOUNTED[service.id] }, "–") : String(live.clients[service.id] || 0);
 const deviceName = (device) => device.name || device.ip || device.key;
 const deviceStatus = (device) => device.online ? el("span", { class: "dot good" }, "Online") : el("span", { class: "dot off" }, device.seen ? `Seen ${when(device.seen)}` : "Never connected");
@@ -289,7 +289,7 @@ function servicePanel(service) {
     service.installed ? el("div", { class: "buttons" }, status === "running" ? button("Restart", act("restart"), "quiet") : button("Start", act("start")), el("a", { class: "button quiet", href: `#logs/${service.id}` }, "Show Log")) : el("p", {}, service.summary),
     el("dl", {}, fact("Ports", service.ports.join(", ")), service.installed ? fact("Starts by Itself", status === "stopped" ? "No" : "Yes") : "", service.installed ? fact("Connected Now", clientCount(service)) : ""),
     service.installed && service.help ? [el("h3", {}, "How to Connect"), el("p", {}, service.help)] : "",
-    service.id === "etherdfs" && service.installed ? dosDisk() : "", service.id === "netdrive" && service.installed ? netDisk() : "",
+    service.id === "etherdfs" && service.installed ? dosDisk() : "", service.id === "netdrive" && service.installed ? netDisk() : "", service.id === "syncthing" && status === "running" ? syncBox() : "",
     service.insecure ? el("p", { class: "warn" }, icon("warning"), service.insecure) : "",
     el("h3", {}, service.installed ? "Settings" : "Set Up"), settingsForm(service) || el("p", { class: "soft" }, "This service has no settings."),
     el("div", { class: "buttons end" }, service.installed ? button("Remove Service", remove, "danger") : "", close));
@@ -344,6 +344,49 @@ function netDisk() {
     await call("netdrive_disk", { name: name.input.value.trim(), size: bytes.input.value });
     done.textContent = `Made. On the DOS PC: netdrive connect ${data.ip}:2002 ${name.input.value.trim().toUpperCase()}.DSK D:`;
   }); } }, name.node, bytes.node, make, done));
+}
+
+/* Save sync: this server's code, devices asking to join, and what is up to date */
+let syncCode = null, syncNow = null;
+function syncBox() {
+  const box = el("div", { class: "sync" }), code = el("div", { class: "qr" }), list = el("div", {});
+  const act = (method, params) => async () => { await call(method, params); await look(); };
+  const show = (now) => {
+    const online = now.devices.filter((device) => device.online);
+    list.replaceChildren(...[
+      now.waiting.map((device) => el("div", { class: "warn" }, icon("devices"), el("div", {}, el("strong", {}, `${device.name} wants to join`), el("p", { class: "mono" }, `${device.id.slice(0, 15)}… from ${device.address.replace(/:\d+$/, "")}`), button("Approve", act("sync_add", { device: device.id, name: device.name }))))),
+      el("h3", {}, "Your Devices"),
+      now.devices.length ? now.devices.map((device) => el("div", { class: "row" }, el("div", {}, el("strong", {}, device.name), el("small", { class: "block soft" }, device.online ? device.done < 100 ? `Copying, ${device.done}% done` : "Up to date" : device.seen ? `Last seen ${when(Date.parse(device.seen) / 1000)}` : "Not connected yet")), pill(device.online ? "running" : "stopped", device.online ? "Online" : "Offline"),
+        button("Remove", async () => { if (confirm(`Stop syncing with ${device.name}? Saves stay on both.`)) await act("sync_remove", { device: device.id })(); }, "quiet"))) : el("p", { class: "soft" }, "None yet. A device that adds this server's code appears here for you to approve."),
+      el("h3", {}, "Folders"),
+      now.folders.length ? now.folders.map((folder) => el("div", { class: "row" }, el("div", {}, el("strong", {}, folder.name), el("small", { class: `block ${folder.problem ? "bad" : "soft"}` }, folder.problem || `${folder.files} ${folder.files === 1 ? "file" : "files"}${folder.files ? `, ${size(folder.bytes)}` : ""}`)), pill(folder.problem ? "failed" : folder.missing && online.length ? "starting" : "running", folder.problem ? "Problem" : folder.state === "scanning" ? "Checking" : folder.missing ? online.length ? "Copying" : "Waiting" : "Up to Date"))) : el("p", { class: "soft" }, "Nothing is chosen. Turn on a folder in the settings below."),
+    ].flat());
+    if (!code.firstChild) code.append(el("p", {}, "This server's code:"), copyable(now.id));
+  };
+  const paint = async () => {
+    syncCode ||= await call("sync_code");
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(syncCode), (letter) => letter.charCodeAt(0))], { type: "image/png" }));
+    const canvas = el("canvas", { width: image.width, height: image.height });
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "QR code of this server's Syncthing ID");
+    canvas.getContext("2d").drawImage(image, 0, 0);
+    code.append(canvas);
+  };
+  const look = async () => {
+    syncNow = await call("sync_status");
+    show(syncNow);
+  };
+  const id = field("sync-id", "Its device ID", { autocomplete: "off", autocapitalize: "characters", required: true }), name = field("sync-name", "Name", { maxLength: 40, placeholder: "Steam Deck", required: true });
+  const submit = el("button", {}, "Add Device");
+  const form = el("details", { id: "sync-form" }, el("summary", {}, "Add a Device by Its ID"), el("form", { onsubmit: (event) => { event.preventDefault(); attempt(submit, async () => { await act("sync_add", { device: id.input.value, name: name.input.value })(); id.input.value = name.input.value = ""; }); } }, id.node, name.node, submit));
+  box.append(code, list, form);
+  if (syncNow) show(syncNow); else list.append(loading());
+  const watch = async () => {
+    try { await look(); if (!code.querySelector("canvas")) await paint(); } catch (error) { list.replaceChildren(el("p", { class: "soft" }, error.message)); }
+    setTimeout(() => { if (box.isConnected) watch(); }, 5000);
+  };
+  watch();
+  return box;
 }
 
 function dosDisk() {
@@ -476,6 +519,7 @@ const MACHINES = {
   ps2: ["PlayStation 2", "OPL or Neutrino", "playstation", "udpfs"],
   ps3: ["PlayStation 3", "webMAN MOD", "playstation", "ps3netsrv"],
   xbox360: ["Xbox 360", "NetISO plugin", "xbox", "netiso"],
+  sync: ["Save Sync", "Same saves on every device", "handheld", "syncthing", () => [el("p", {}, "Carry on playing on a handheld, phone, PC or MiSTer."), link("Add a Device", "#services/syncthing")]],
   oldweb: ["Old Web Browser", "Opens today's websites", "windows", "oldweb", () => ["In the old browser's settings, set the HTTP proxy to this address and port 8080:", copyable(data.ip), "Then type addresses with http://, not https://."]],
 };
 const picked = new Set(), leaving = new Set();
@@ -503,8 +547,9 @@ function setupPage() {
     const note = el("span", {});
     const mark = () => {
       const out = leaving.has(id);
-      note.className = out ? "bad" : done.has(id) ? "good" : "soft";
-      note.textContent = out ? "Will be uninstalled" : done.has(id) ? "Already set up" : text;
+      const asleep = done.has(id) && (!uses(id).every(running) || (id === "mister" && !data.shares.some((share) => share.id === "mister" && share.smb)));
+      note.className = out ? "bad" : done.has(id) && !asleep ? "good" : "soft";
+      note.textContent = out ? "Will be uninstalled" : asleep ? "Installed, switched off" : done.has(id) ? "Already set up" : text;
     };
     mark();
     return el("label", { class: `machine${done.has(id) ? " done" : ""}`, for: `machine-${id}` }, box, picture(kind), el("strong", {}, title), note);
@@ -543,8 +588,7 @@ function devicesPage(chosen) {
     el("div", { class: "tiles" }, tile("clients", "Online", online.length), tile("services", "Known Devices", live.devices.length), tile("traffic", "Active Transfers", moving)),
     live.devices.length ? el("div", { class: "cards" }, live.devices.map((item) => deviceCard(item, item === device))) : el("section", { class: "card" }, el("p", {}, "No device has connected yet. Install a service, then connect to it from your device. It appears here by itself.")),
     seen.length ? card("logs", "Recently Connected", table(["Device", "IP Address", "Protocol", "Last Seen"], [...seen].sort((a, b) => b.seen - a.seen).slice(0, 8).map((item) => el("tr", {}, cells(
-      el("span", { class: `dot ${item.online ? "good" : "off"} plain` }, el("a", { href: `#devices/${idOf(item)}` }, deviceName(item))), el("span", { class: "mono" }, item.ip || "None"), item.services.map((id) => data.services.find((service) => service.id === id)?.protocol || id).join(", "), el("span", { class: "mono" }, `${new Date(item.seen * 1000).toLocaleString()} (${when(item.seen)})`)))), "activity")) : "",
-    el("p", { class: "soft" }, "PlayStation 2 consoles on UDPFS and Macs on AppleTalk don't show as online, although they work.")),
+      el("span", { class: `dot ${item.online ? "good" : "off"} plain` }, el("a", { href: `#devices/${idOf(item)}` }, deviceName(item))), el("span", { class: "mono" }, item.ip || "None"), item.services.map((id) => data.services.find((service) => service.id === id)?.protocol || id).join(", "), el("span", { class: "mono" }, `${new Date(item.seen * 1000).toLocaleString()} (${when(item.seen)})`)))), "activity")) : ""),
     chosen === "add" ? devicePanel(null) : device ? devicePanel(device) : "");
 }
 
@@ -562,6 +606,8 @@ function deviceCard(device, chosen) {
       el("span", {}, !device.online ? "Not connected" : device.rate > ACTIVE ? `${speed(device.rate)} (${direction})` : total ? `Moved ${size(total)}` : "No active transfer")));
 }
 
+/* Protocols without connections, so there is nothing to see */
+const UNSEEN = { mac: "Over AppleTalk, a Mac works but shows as offline.", playstation: "With UDPFS, a PlayStation 2 works but shows as offline." };
 function devicePanel(device) {
   const address = field("device-address", "IP or hardware address", { placeholder: "192.168.1.30" });
   const name = field("device-name", "Name", { value: device?.name || "", required: !device, maxLength: 40, placeholder: "Living room Mac" });
@@ -575,6 +621,7 @@ function devicePanel(device) {
   return el("aside", { class: "card panel", id: "panel", "aria-label": device ? deviceName(device) : "Add Device" },
     el("h2", {}, icon("devices"), device ? deviceName(device) : "Add Device"), photo,
     device ? el("dl", {}, fact("IP Address", device.ip || "None"), device.key !== device.ip ? fact("Hardware Address", device.key) : "", fact("Sent to It Now", device.online ? size(device.sent) : "–"), fact("Received from It", device.online ? size(device.received) : "–")) : el("p", { class: "soft" }, "Devices add themselves when they connect. Use this to name one beforehand."),
+    device && !device.online && UNSEEN[device.kind] ? el("p", { class: "note" }, icon("info"), UNSEEN[device.kind]) : "",
     el("form", { onsubmit: (event) => {
       event.preventDefault();
       attempt(save, async () => {

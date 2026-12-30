@@ -254,3 +254,5 @@ table.logs { table-layout: fixed; } .logs th:nth-child(1) { width: 13.5rem; } .l
 .logs button.plain, .logs button.plain:hover { display: block; width: 100%; margin: 0; padding: 0; background: none; border: 0; line-height: inherit; overflow-wrap: anywhere; } .logs tbody tr:hover { background: var(--raised); }
 @media (max-width: 560px) { .logs th:nth-child(1) { width: 6.5rem; } .logs th:nth-child(2) { width: 5.5rem; } .logs td:first-child .mono { white-space: normal; } }
 .toolbar > div.buttons:last-child { flex: 0 1 auto; margin-left: auto; }
+.sync .row { flex-wrap: nowrap; } .sync .row > :first-child { flex: 1; min-width: 0; } .qr canvas { display: block; width: 11rem; height: 11rem; margin: .8rem auto; border-radius: 6px; background: #fff; padding: .4rem; image-rendering: pixelated; }
+.note { display: flex; gap: .6rem; align-items: flex-start; color: var(--soft); font-size: .92rem; } .note .icon { flex: none; width: 1.1rem; margin-top: .15rem; }

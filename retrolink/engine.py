@@ -14,7 +14,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import __version__, auth, config, discs, dosdisk, nas
+from . import __version__, auth, config, discs, dosdisk, nas, sync
 from .layouts import LAYOUTS, systems
 from .monitor import record
 from .services import SERVICES
@@ -41,6 +41,7 @@ DEVICES = {
     "ps3": {"ps3netsrv": {}},
     "xbox360": {"netiso": {}},
     "oldweb": {"oldweb": {}, "clock": {}},
+    "sync": {"syncthing": {}},
 }
 
 
@@ -838,6 +839,16 @@ class Engine:
             entry["writable"] = writable is True
             config.save_state(self.system, state)
             self.record(f"{name.capitalize()} NAS: {'devices can change files' if writable is True else 'read-only'}")
+
+    def sync_add(self, device, name):
+        with self.changing():
+            sync.add(self.system, device, name)
+            self.record(f"Save sync: {name.strip()} added")
+
+    def sync_remove(self, device):
+        with self.changing():
+            sync.remove(self.system, device)
+            self.record("Save sync: a device was removed")
 
     def clear_logs(self, cleared):
         """Hide everything logged so far, or show it again. Nothing is deleted."""

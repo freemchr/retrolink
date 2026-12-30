@@ -76,6 +76,7 @@ Leave out `--storage` to use `/srv/retrolink`. On a Debian without `sudo`, run t
 | `netdrive` | DOS PCs with mTCP: disk images and CD-ROMs as real drives | [mTCP NetDrive](https://www.brutman.com/mTCP/) |
 | `adtpro` | Apple II with an Ethernet card | [ADTPro](https://github.com/ADTPro/adtpro) |
 | `nfs` | Linux handhelds, media players, Unix workstations | Linux NFS server |
+| `syncthing` | Keeping saves the same on handhelds, phones, PCs and MiSTer | [Syncthing](https://syncthing.net) |
 | `tftp` | Network boot and homebrew loaders, read-only | tftpd-hpa |
 
 ## Command line
@@ -106,6 +107,12 @@ Under **Shares** you can share any folder, choose SMB or AFP for each one, and m
 - **Discs & Floppies** opens CD and DVD images (`.iso`) and DOS or Atari ST floppy images (`.img`, `.ima`, `.st`). What is on them appears on the DOS drive and as a share of its own, which Windows 98 can map to a drive letter. It is a shared folder, not a CD drive, so copy protection and CD music don't work with it.
 - **Files** uploads from a modern web browser. It never replaces a file.
 - **Folder Shortcuts**, under Shares, show a NAS folder inside another folder.
+
+## Save sync
+
+Install `syncthing`, or tick **Save Sync** in the Setup Guide. On the other device, install [Syncthing](https://syncthing.net/downloads/), add RetroLink with the QR code or the ID on its page, then click **Approve** in RetroLink and accept the folders on the device. Changed and deleted saves are kept for 30 days.
+
+It only works on your home network unless you turn on **Also sync away from home**. Close a game before you play it on another device, or both saves are kept and one is renamed.
 
 ## Games on another NAS
 

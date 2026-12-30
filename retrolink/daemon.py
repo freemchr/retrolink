@@ -13,7 +13,7 @@ import socketserver
 import threading
 import time
 
-from . import auth, config, dosdisk, manage, nas
+from . import auth, config, dosdisk, manage, nas, sync
 from .engine import Engine
 from .layouts import systems
 from .monitor import Monitor, record
@@ -183,6 +183,18 @@ class Api:
 
     def do_folder(self, token, path):
         return self.engine.files(path)
+
+    def do_sync_status(self, token):
+        return sync.status(self.engine.system)
+
+    def do_sync_code(self, token):
+        return sync.picture(self.engine.system)
+
+    def do_sync_add(self, token, device, name):
+        self.engine.sync_add(device, name)
+
+    def do_sync_remove(self, token, device):
+        self.engine.sync_remove(device)
 
     def do_netdrive_disk(self, token, name, size):
         self.engine.netdrive_disk(name, size)

@@ -2,6 +2,7 @@
 
 import pwd
 
+from .. import sync
 from ..fetch import Download, architecture, fetch, from_tar, unzip
 from ..system import RetroLinkError
 from .base import BIN, Networks, Service, Setting, unit
@@ -285,3 +286,39 @@ class AdtPro(Service):
 
     def units(self, ctx):
         return {"retrolink-adtpro.service": True}
+
+
+class Syncthing(Service):
+    id = "syncthing"
+    name = "Save sync (Syncthing)"
+    title, protocol = "Syncthing", "Sync"
+    summary = "Keeps your saves the same on this server, handhelds, phones, PCs and MiSTer"
+    group = "Emulation and MiSTer"
+    ports = ("22000/tcp", "22000/udp", "21027/udp")
+    packages = ("syncthing",)
+    folders = ("saves", "savestates")
+    settings = (
+        Setting("saves", "Sync saves", default=True, help="Everything in the 'saves' folder."),
+        Setting("savestates", "Sync save states", default=True,
+                help="Everything in 'savestates'. These only work with the same emulator on each device."),
+        Setting("away", "Also sync away from home", default=False,
+                help="Lets devices find this server over the internet, using Syncthing's public servers. They can't "
+                     "read your saves, but they see your internet address. It may also open a port on your router."),
+    )
+    help = ("Install Syncthing on the other device, add this server there with the code below, then approve the "
+            "device here. Changed and deleted saves are kept for 30 days in a hidden folder named .stversions.")
+
+    def files(self, ctx):
+        wanted = [name for name in self.folders if ctx.settings[name]]
+        return {"/etc/systemd/system/retrolink-syncthing.service": unit(
+            "RetroLink save sync",
+            f"/usr/bin/syncthing serve --no-browser --no-restart --no-upgrade --skip-port-probing --home={sync.HOME} "
+            f"--gui-address=unix://{sync.SOCKET}", ctx.user,
+            writable=tuple(f"{ctx.storage}/{name}" for name in self.folders),
+            extra=f"ExecStartPre=/usr/bin/python3 -P -B -m retrolink.sync {ctx.storage} {','.join(wanted) or 'none'} "
+                  f"{'yes' if ctx.settings['away'] else 'no'}\n"
+                  "StateDirectory=retrolink-syncthing\nStateDirectoryMode=0700\n"
+                  f"RuntimeDirectory=retrolink-syncthing\nRuntimeDirectoryMode=0700\nEnvironment=HOME={sync.HOME}\n" + OWN)}
+
+    def units(self, ctx):
+        return {"retrolink-syncthing.service": True}
