@@ -141,6 +141,10 @@ In the **Setup Guide**, click **Change** in a machine's box to choose what it op
 
 It is there to make things easy to find. A machine that signs in with your share password can still open the other shares.
 
+## Recognising your devices
+
+Devices appear under **Devices** when they connect. Computers that open a Windows share also show their name and system, such as Windows 98, XP or 11. DOS PCs and Macs are recognised by how they connect. For anything else you can choose a name and picture yourself, and RetroLink keeps your choice.
+
 ## Who can sign in
 
 Under **Settings → Users & Access** you can add as many sign-ins as you like, and see when each password was last changed.

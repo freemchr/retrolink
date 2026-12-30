@@ -199,7 +199,7 @@ function overviewPage() {
     el("div", { class: "split" },
       overviewServices(),
       card("devices", online.length ? "Connected Retro Devices" : "Retro Devices", devices.length ? table(["Device", "Address", "Status"], devices.slice(0, 6).map((device) => el("tr", {}, cells(
-        el("span", { class: "device" }, picture(device.kind), el("a", { href: "#devices" }, deviceName(device))), el("span", { class: "mono" }, device.ip || "No IP address"), deviceStatus(device))))) : el("p", { class: "soft" }, "No device has connected yet."))),
+        el("span", { class: "device" }, picture(looksLike(device)), el("a", { href: "#devices" }, deviceName(device))), el("span", { class: "mono" }, device.ip || "No IP address"), deviceStatus(device))))) : el("p", { class: "soft" }, "No device has connected yet."))),
     el("section", { class: "card strip" }, el("h2", {}, icon("logs"), "Recent Activity"),
       latest ? el("p", { class: "mono" }, `${clock(latest.time)}   ${latest.text}`) : el("p", { class: "soft" }, "Nothing yet"),
       el("p", { class: problems.length ? "dot amber" : "dot good" }, problems[0] || "All systems operational")),
@@ -208,7 +208,10 @@ function overviewPage() {
 
 const UNCOUNTED = { syncthing: "Its page lists each device", tnfs: "FujiNet mostly uses UDP, which has no connections to count", udpfs: "This protocol has no connections to count" };
 const clientCount = (service) => UNCOUNTED[service.id] ? el("span", { class: "soft", title: UNCOUNTED[service.id] }, "–") : String(live.clients[service.id] || 0);
-const deviceName = (device) => device.name || device.ip || device.key;
+const deviceName = (device) => device.name || device.host || device.ip || device.key;
+/* Only Windows before Vista is recognised as "windows", so that is an old PC */
+const looksLike = (device) => device.kind === "windows" && device.system ? "dos" : device.kind;
+const deviceIs = (device) => device.system || (device.kind === "other" ? "" : KINDS[device.kind]);
 const deviceStatus = (device) => device.online ? el("span", { class: "dot good" }, "Online") : el("span", { class: "dot off" }, device.seen ? `Seen ${when(device.seen)}` : "Never connected");
 
 /* A level meter made of blocks, like the graph next to it. The last blocks turn amber and red */
@@ -713,8 +716,9 @@ function deviceCard(device, chosen) {
   const total = device.sent + device.received;
   const direction = device.sent >= device.received ? "read" : "write";
   return el("a", { class: `card device-card ${chosen ? "chosen" : ""}`, href: `#devices/${idOf(device)}` },
-    el("span", { class: "photo" }, picture(device.kind)),
+    el("span", { class: "photo" }, picture(looksLike(device))),
     el("span", { class: "facts" }, el("strong", {}, deviceName(device)), pill(device.online ? "running" : "stopped", device.online ? "Online" : "Offline"),
+      deviceIs(device) ? el("span", {}, deviceIs(device)) : "",
       el("span", {}, "IP ", el("span", { class: "mono" }, device.ip || "none")),
       el("span", {}, "Protocol ", device.services.length ? protocols(device.services) : "none yet")),
     el("span", { class: "foot" }, icon(device.online ? "swap" : "clock"), device.seen ? `Last seen: ${when(device.seen)}` : "Never connected",
@@ -735,7 +739,7 @@ function devicePanel(device) {
   const fact = (title, value) => el("div", {}, el("dt", {}, title), el("dd", { class: "mono" }, value));
   return el("aside", { class: "card panel", id: "panel", "aria-label": device ? deviceName(device) : "Add Device" },
     el("h2", {}, icon("devices"), device ? deviceName(device) : "Add Device"), photo,
-    device ? el("dl", {}, fact("IP Address", device.ip || "None"), device.key !== device.ip ? fact("Hardware Address", device.key) : "", fact("Sent to It Now", device.online ? size(device.sent) : "–"), fact("Received from It", device.online ? size(device.received) : "–")) : el("p", { class: "soft" }, "Devices add themselves when they connect. Use this to name one beforehand."),
+    device ? el("dl", {}, device.system ? fact("System", device.system) : "", device.host ? fact("Computer Name", device.host) : "", fact("IP Address", device.ip || "None"), device.key !== device.ip ? fact("Hardware Address", device.key) : "", fact("Sent to It Now", device.online ? size(device.sent) : "–"), fact("Received from It", device.online ? size(device.received) : "–")) : el("p", { class: "soft" }, "Devices add themselves when they connect. Use this to name one beforehand."),
     device && !device.online && UNSEEN[device.kind] ? el("p", { class: "note" }, icon("info"), UNSEEN[device.kind]) : "",
     el("form", { onsubmit: (event) => {
       event.preventDefault();
@@ -1243,7 +1247,7 @@ function networkPage() {
         el("div", { class: "node" }, el("span", { class: "generic" }, icon("router")), el("p", {}, el("strong", {}, "Router"), el("span", { class: "mono" }, net ? net.gateway || "Not found" : "…"))),
         el("div", { class: "wire" }),
         el("div", { class: "node server" }, el("span", { class: "hub" }, el("img", { src: "/icon.svg", alt: "" })), el("p", {}, el("strong", {}, data.hostname), el("span", { class: "mono" }, data.ip), pill("running", "Online"))),
-        near.length ? el("div", { class: "branches" }, near.map((device) => el("a", { href: `#devices/${idOf(device)}`, class: device.online ? "" : "away" }, el("span", { class: "photo" }, picture(device.kind)), el("strong", {}, deviceName(device)), el("span", { class: "mono" }, device.online ? device.ip || "No IP address" : "Offline")))) : el("p", { class: "soft" }, "Devices appear here when they connect."))),
+        near.length ? el("div", { class: "branches" }, near.map((device) => el("a", { href: `#devices/${idOf(device)}`, class: device.online ? "" : "away" }, el("span", { class: "photo" }, picture(looksLike(device))), el("strong", {}, deviceName(device)), el("span", { class: "mono" }, device.online ? device.ip || "No IP address" : "Offline")))) : el("p", { class: "soft" }, "Devices appear here when they connect."))),
       card("network", "Interfaces", net ? net.interfaces.map((item) => el("div", {}, el("p", { class: `interface ${item === main_ ? "chosen" : ""}` }, el("span", { class: `dot plain ${item.up ? "good" : "off"}` }, item.name)),
         el("dl", {}, fact("Type", `${item.wireless ? "Wi-Fi" : "Ethernet"}${item.speed ? ` (${item.speed >= 1000 ? `${item.speed / 1000} Gbit/s` : `${item.speed} Mbit/s`})` : ""}`), fact("IP Address", item.addresses.join("\n") || "None"), item === main_ ? [fact("Gateway", net.gateway || "None"), fact("DNS", net.dns.join(", ") || "None")] : "", fact("Hardware Address", item.mac), el("div", {}, el("dt", {}, "Link"), el("dd", {}, item.up ? pill("running", "Up") : pill("stopped", "Down")))))) : loading())),
     el("div", { class: "split wide-left" },

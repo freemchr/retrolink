@@ -413,6 +413,6 @@ class Server(socketserver.ThreadingUnixStreamServer):
 
 def main():
     api = Api()
-    for work in (api.monitor.run, api.monitor.run_slowly):
+    for work in (api.monitor.run, api.monitor.run_slowly, api.monitor.listen):
         threading.Thread(target=work, daemon=True).start()
     Server(SOCKET, api).serve_forever()

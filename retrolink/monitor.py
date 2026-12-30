@@ -13,7 +13,7 @@ import stat
 import threading
 import time
 
-from . import config
+from . import config, whois
 from .services import SERVICES
 from .system import RetroLinkError
 from .updates import Updates
@@ -81,6 +81,7 @@ class Monitor:
         self.usage, self.drives = None, None
         self.look_again = threading.Event()
         self.updates = Updates(system)
+        self.systems, self.names, self.tries = {}, {}, collections.Counter()      # by address
         try:
             stored = json.loads(system.read(DEVICES) or b"{}")
             self.devices = stored if isinstance(stored, dict) else {}
@@ -202,6 +203,38 @@ class Monitor:
             self.traffic[key] = [sent, received, int(rate), now]
         self.traffic = {key: value for key, value in self.traffic.items() if key in totals}
 
+    def recognise(self, ip, system):
+        """Called when a computer says what it runs."""
+        with self.lock:
+            if len(self.systems) >= 500:
+                self.systems.clear()
+            self.systems[ip] = system
+
+    def listen(self):
+        try:
+            whois.listen(self.recognise)
+        except OSError as problem:
+            print(f"Can't recognise Windows versions: {problem}", flush=True)
+
+    def look_up(self, wanted):
+        """Asks Samba's log for the names and systems of these addresses."""
+        lines = self.system.run("journalctl", "-t", "smbd_audit", "--since", "-15min", "-r", "-n", "2000", "-o", "cat", "--no-pager",
+                                check=False, quiet=True)[1].splitlines()
+        for ip, name, system in filter(None, map(whois.samba, reversed(lines))):
+            if ip in wanted:
+                self.names[ip] = name or self.names.get(ip, "")
+                if system:
+                    self.systems.setdefault(ip, system)
+
+    def describe_device(self, device, ip):
+        """Fills in what a device is, unless the user chose that. Returns whether anything is new."""
+        before = dict(device)
+        device["system"] = self.systems.get(ip) or device.get("system", "")
+        device["host"] = self.names.get(ip) or device.get("host", "")
+        if device["kind"] == "other" and not device.get("chosen"):
+            device["kind"] = whois.kind(device["system"]) or "other"
+        return device != before
+
     def watch_devices(self, now):
         macs = {}
         for line in self.text("/proc/net/arp").splitlines()[1:]:
@@ -220,6 +253,13 @@ class Monitor:
             totals[mac] = [a + b for a, b in zip(totals.get(mac, (0, 0)), count, strict=True)]
             online.setdefault(mac, set()).add("etherdfs")
             where.setdefault(mac, addresses.get(mac, ""))
+        # A few tries each, as a computer can take a moment to open a share
+        new = {ip for key, ip in where.items() if "samba" in online[key] and (
+            now - self.devices.get(key, {}).get("seen", 0) > 300 or not self.names.get(ip) and self.tries[ip] < 6)}
+        if new:
+            self.tries.update(new)
+            self.look_up(new)
+        self.tries = collections.Counter({ip: n for ip, n in self.tries.items() if ip in where.values()})
         with self.lock:
             changed = False
             for key, services in online.items():
@@ -232,6 +272,7 @@ class Monitor:
                     device = self.devices[key] = {"name": "", "kind": guess, "ip": "", "seen": 0,
                                                   "services": []}
                     changed = True
+                changed |= self.describe_device(device, where[key])
                 if now - device["seen"] > 300:
                     names = " and ".join(SERVICES[s].title for s in sorted(services))
                     record(self.system, f"{self.label(key, device, where[key])} connected to {names}")
@@ -244,7 +285,7 @@ class Monitor:
 
     @staticmethod
     def label(key, device, ip=""):
-        return device["name"] or ip or device["ip"] or key
+        return device["name"] or device.get("host") or ip or device["ip"] or key
 
     def save(self, now):
         self.system.write(DEVICES, json.dumps(self.devices), 0o600)
@@ -260,7 +301,7 @@ class Monitor:
         with self.lock:
             if key not in self.devices:
                 raise RetroLinkError("That device is not in the list any more")
-            self.devices[key].update(name=name.strip(), kind=kind)
+            self.devices[key].update(name=name.strip(), kind=kind, chosen=True)
             self.save(time.time())
 
     def add_device(self, address_, name, kind):
@@ -459,6 +500,11 @@ class Monitor:
     @staticmethod
     def file_event(source, message, base):
         if source == "smbd_audit":
+            if message.startswith("+|"):        # older lines have only the address and the share
+                _, ip, _, _, _, message = message.split("|", 5)
+                message = f"{ip}|{message}"
+            if message.split("|", 3)[2] != "openat":
+                return None
             ip, share, _, result, mode, path = message.split("|", 5)
             if result != "ok" or posixpath.basename(path) in ("", ".", ".."):
                 return None

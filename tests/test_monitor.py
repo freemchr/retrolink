@@ -1,12 +1,13 @@
 import base64
 import json
 import os
+import struct
 import subprocess
 import unittest
 import unittest.mock
 from unittest import mock
 
-from retrolink import config, discs, monitor, updates
+from retrolink import config, discs, monitor, updates, whois
 from retrolink.system import RetroLinkError
 from tests.test_retrolink import Case
 
@@ -295,6 +296,35 @@ class MonitorTests(Case):
         for bad in (([], "", [], []), ([], "", ["mac"], ["mac"]), (["mac"], "", [], ["mac"]), ([], "", [], ["x"])):
             with self.assertRaises(RetroLinkError, msg=bad):
                 self.engine.quick_setup(*bad)
+
+    def test_recognises_computers(self):
+        def hello(major, minor, build, flags=0x02000000):
+            return b"E" + b"x" * 90 + b"NTLMSSP\0" + struct.pack("<II16xBBHI", 1, flags, major, minor, build, 0)
+        for version, name in (((10, 0, 26100), "Windows 11"), ((10, 0, 19045), "Windows 10"), ((6, 1, 7601), "Windows 7"),
+                              ((5, 1, 2600), "Windows XP"), ((6, 1, 0), ""), ((9, 9, 9), "")):
+            self.assertEqual(whois.windows(hello(*version)), name)
+        for junk in (b"", hello(10, 0, 26100)[:-10], hello(10, 0, 26100, 0), hello(10, 0, 26100).replace(b"\x01\0\0\0", b"\x03\0\0\0", 1)):
+            self.assertEqual(whois.windows(junk), "")
+        line = "+|::ffff:192.168.1.9|old_pc|Win95|NT1|retrolink|connect|ok|retrolink"
+        self.assertEqual(whois.samba(line), ("192.168.1.9", "OLD_PC", "Windows 95, 98 or Me"))
+        self.assertEqual(whois.samba(line.replace("old_pc", "192.168.1.9"))[1], "")
+        self.assertIsNone(whois.samba("192.168.1.9|retrolink|openat|ok|r|a+|b"))
+        self.assertEqual([whois.kind(x) for x in ("Windows 95, 98 or Me", "Windows 11", "Windows 7", "")],
+                         ["windows", "modern", "modern", ""])
+        event = monitor.Monitor.file_event
+        self.assertIsNone(event("smbd_audit", line, "/s"))
+        self.assertEqual(event("smbd_audit", "+|1.2.3.4|pc|Vista|SMB3_11|mister|openat|ok|w|games/a|b.st", "/s"),
+                         event("smbd_audit", "1.2.3.4|mister|openat|ok|w|games/a|b.st", "/s"))
+        watch = monitor.Monitor(self.system)
+        watch.recognise("192.168.1.9", "Windows 11")
+        watch.names["192.168.1.9"] = "DESK"
+        device = {"name": "", "kind": "other", "ip": "", "seen": 0, "services": []}
+        self.assertTrue(watch.describe_device(device, "192.168.1.9"))
+        self.assertEqual((device["system"], device["host"], device["kind"]), ("Windows 11", "DESK", "modern"))
+        self.assertFalse(watch.describe_device(device, "192.168.1.9"))
+        mine = {**device, "kind": "other", "chosen": True}
+        watch.describe_device(mine, "192.168.1.9")
+        self.assertEqual(mine["kind"], "other")
 
     def test_networks_and_guests(self):
         self.engine.install("samba", {"networks": "192.168.1.0/24, fd00::/64", "mac_details": True})

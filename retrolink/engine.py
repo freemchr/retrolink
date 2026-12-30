@@ -348,6 +348,17 @@ class Engine:
             self.undo_files(undo)
             raise
 
+    def renew_shares(self):
+        """After an update: give the sharing services the settings files of this version."""
+        with self.changing():
+            state = config.load_state(self.system)
+            try:
+                self.refresh_shares(state)
+            except RetroLinkError as problem:
+                self.log(f"The file sharing settings were left as they were: {problem}")
+                return
+            config.save_state(self.system, state)
+
     def set_layout(self, layout_id, enabled):
         layout = self.layout(layout_id)
         with self.changing():

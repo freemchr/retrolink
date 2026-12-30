@@ -63,8 +63,8 @@ class Samba(Service):
    deadtime = 30
 {limits}   veto files = /@eaDir/#recycle/
 {fruit}   vfs objects = full_audit{" catia fruit streams_xattr" if mac else ""}
-   full_audit:prefix = %I|%S
-   full_audit:success = openat
+   full_audit:prefix = +|%I|%m|%a|%R|%S
+   full_audit:success = connect openat
    full_audit:failure = none
    full_audit:facility = local5
    full_audit:priority = info
