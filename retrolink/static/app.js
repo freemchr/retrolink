@@ -199,7 +199,7 @@ function overviewPage() {
     el("div", { class: "split" },
       overviewServices(),
       card("devices", online.length ? "Connected Retro Devices" : "Retro Devices", devices.length ? table(["Device", "Address", "Status"], devices.slice(0, 6).map((device) => el("tr", {}, cells(
-        el("span", { class: "device" }, picture(looksLike(device)), el("a", { href: "#devices" }, deviceName(device))), el("span", { class: "mono" }, device.ip || "No IP address"), deviceStatus(device))))) : el("p", { class: "soft" }, "No device has connected yet."))),
+        el("span", { class: "device" }, picture(looksLike(device), device.kind === "windows" ? "oldwindows" : undefined), el("a", { href: "#devices" }, deviceName(device))), el("span", { class: "mono" }, device.ip || "No IP address"), deviceStatus(device))))) : el("p", { class: "soft" }, "No device has connected yet."))),
     el("section", { class: "card strip" }, el("h2", {}, icon("logs"), "Recent Activity"),
       latest ? el("p", { class: "mono" }, `${clock(latest.time)}   ${latest.text}`) : el("p", { class: "soft" }, "Nothing yet"),
       el("p", { class: problems.length ? "dot amber" : "dot good" }, problems[0] || "All systems operational")),
@@ -547,6 +547,8 @@ const protocols = (ids) => ids.map((id) => chip(data.services.find((service) => 
 
 const wholeShare = () => (data.shares.find((share) => share.smb && !share.folder) || { id: "" }).id;
 const shareFor = (id) => data.machine_folders[id] ? id : wholeShare();
+/* Which drawing stands for each machine, where its kind of device says too little */
+const DRAWINGS = { windows: "modern", oldwindows: "oldwindows", gamecube: "gamecube", sidecart: "sidecart", fujinet: "spectrum", ps2: "ps2", ps3: "ps3", xbox360: "xbox360", bbs: "terminal", dialup: "dreamcast", oldweb: "browser" };
 const MACHINES = {
   mac: ["Classic Mac", "System 7 to Mac OS X", "mac", "netatalk", () => [el("p", {}, `In the Chooser, click AppleShare and pick ${data.hostname}${data.machine_folders.mac ? ", then 'mac'" : ""}. In Mac OS X, use Go → Connect to Server:`), copyable(`afp://${data.ip}`)]],
   dos: ["DOS PC", "Appears as drive F:", "dos", "etherdfs", () => [link("Make the Setup Disk", "#services/etherdfs"), data.machine_folders.dos ? "Type CONNECT on the DOS PC. Your games are in F:\\GAMES." : "Then start it on the DOS PC by typing CONNECT."]],
@@ -661,7 +663,7 @@ function setupPage() {
       note.textContent = out ? "Removed when you save" : asleep(id) ? "Installed, switched off" : done.has(id) ? "Already set up" : text;
     };
     mark();
-    const tile = el("label", { class: `machine${done.has(id) ? " done" : ""}`, for: `machine-${id}` }, box, picture(kind), el("strong", {}, title), note);
+    const tile = el("label", { class: `machine${done.has(id) ? " done" : ""}`, for: `machine-${id}` }, box, picture(kind, DRAWINGS[id]), el("strong", {}, title), note);
     if (!done.has(id)) return tile;
     const wake = async () => {
       if (id === "mister") await call("share_change", { name: "mister", smb: true, afp: false, read_only: false });
@@ -728,8 +730,8 @@ const idOf = (device) => device.key.replace(/[^a-z0-9]/gi, "");
 function deviceCard(device, chosen) {
   const total = device.sent + device.received;
   const direction = device.sent >= device.received ? "read" : "write";
-  return el("a", { class: `card device-card ${chosen ? "chosen" : ""}`, href: `#devices/${idOf(device)}` },
-    el("span", { class: "photo" }, picture(looksLike(device))),
+  return el("a", { class: `card device-card ${chosen ? "chosen" : ""} ${device.online ? "" : "asleep"}`, href: `#devices/${idOf(device)}` },
+    el("span", { class: "photo" }, picture(looksLike(device), device.kind === "windows" ? "oldwindows" : undefined)),
     el("span", { class: "facts" }, el("strong", {}, deviceName(device)), pill(device.online ? "running" : "stopped", device.online ? "Online" : "Offline"),
       deviceIs(device) ? el("span", {}, deviceIs(device)) : "",
       el("span", { class: "pair" }, el("span", {}, "IP"), el("span", { class: "mono" }, device.ip || "none")),
@@ -1162,7 +1164,7 @@ function connectionsCard() {
   const list = store?.connections;
   const fact = (name, ...value) => el("div", {}, el("dt", {}, name), el("dd", {}, ...value));
   return card("network", "Connected Storage", !list ? loading() : !list.length ? el("p", { class: "soft" }, "Nothing yet. Connect a NAS or add a drive to use more space.") : el("div", { class: "links" }, list.map((item) => el("div", { class: "item" },
-    el("div", { class: "store" }, item.kind === "nas" ? photo("nas") : el("img", { src: "/img/ssd.webp", alt: "", width: 80, height: 59 }),
+    el("div", { class: "store" }, photo(item.kind === "nas" ? "nas" : "ssd"),
       el("div", {}, el("div", { class: "store-head" }, el("h3", {}, capital(item.name)), item.connected ? pill("running", "Connected") : pill("stopped", item.kind === "nas" ? "Connects when used" : "Unplugged")), el("p", { class: "soft mono" }, item.from),
         item.space ? [bar((item.space.total - item.space.free) / item.space.total, item.space.free / item.space.total < 0.1 ? "amber" : "teal"), el("p", { class: "soft" }, `${size(item.space.total - item.space.free)} used of ${size(item.space.total)}, ${size(item.space.free)} free`)] : "")),
     el("dl", { class: "store-facts" }, fact("Connection", item.kind === "nas" ? `${item.how} over the network` : `Drive in this server, ${item.how}`), item.kind === "nas" ? [fact("Signed In As", item.user), item.connected ? fact("Encrypted", item.encrypted ? "Yes" : "No") : ""] : "",
@@ -1210,7 +1212,7 @@ function storagePage() {
       }) : el("p", { class: "soft" }, "No games stored here yet. Games on a NAS are not counted.") : el("p", { class: "soft" }, "Measuring…"),
         usage ? el("div", { class: "row soft" }, el("span", {}, `Measured ${when(usage.time)}`), button("Measure Again", async () => { await call("measure"); await new Promise((resolve) => setTimeout(resolve, 2500)); await refresh(); }, "quiet")) : "")),
     card("drive", "Physical Drives", drives.length ? table(["Drive", "Capacity", "Mounted at", "Filesystem", "Health", "Temperature"], drives.map((drive) => el("tr", {}, cells(
-      el("span", { class: "device" }, el("img", { src: `/img/${drive.spins ? "hdd" : "ssd"}.webp`, alt: "", width: 80, height: 59 }), el("span", {}, el("strong", {}, drive.model || drive.name), el("small", {}, `${drive.spins ? "Hard disk" : "SSD or virtual disk"}, ${drive.name}`))),
+      el("span", { class: "device" }, photo(drive.spins ? "hdd" : "ssd"), el("span", {}, el("strong", {}, drive.model || drive.name), el("small", {}, `${drive.spins ? "Hard disk" : "SSD or virtual disk"}, ${drive.name}`))),
       size(drive.size), el("span", { class: "mono" }, drive.mounts.join("\n") || "Not mounted"), el("span", { class: "mono" }, drive.filesystems.join(", ") || "None"), healthPill(drive), drive.temperature ? `${drive.temperature} °C` : "–"))), "drives") : el("p", { class: "soft" }, store?.drives ? "No physical drives found." : "Looking…"), check),
     connectionsCard(),
     driveAdder(),
@@ -1236,7 +1238,6 @@ function capacity(disk, usage) {
 
 let results = null;         // of the last diagnostics
 
-const photo = (name) => el("img", { src: `/img/${name}.webp`, alt: "" });
 
 function networkPage() {
   const net = more.network;
@@ -1262,7 +1263,7 @@ function networkPage() {
         el("div", { class: "node" }, el("span", { class: "generic" }, icon("router")), el("p", {}, el("strong", {}, "Router"), el("span", { class: "mono" }, net ? net.gateway || "Not found" : "…"))),
         el("div", { class: "wire" }),
         el("div", { class: "node server" }, el("span", { class: "hub" }, el("img", { src: "/icon.svg", alt: "" })), el("p", {}, el("strong", {}, data.hostname), el("span", { class: "mono" }, data.ip), pill("running", "Online"))),
-        near.length ? el("div", { class: "branches" }, near.map((device) => el("a", { href: `#devices/${idOf(device)}`, class: device.online ? "" : "away" }, el("span", { class: "photo" }, picture(looksLike(device))), el("strong", {}, deviceName(device)), el("span", { class: "mono" }, device.online ? device.ip || "No IP address" : "Offline")))) : el("p", { class: "soft" }, "Devices appear here when they connect."))),
+        near.length ? el("div", { class: "branches" }, near.map((device) => el("a", { href: `#devices/${idOf(device)}`, class: device.online ? "" : "away asleep" }, el("span", { class: "photo" }, picture(looksLike(device), device.kind === "windows" ? "oldwindows" : undefined)), el("strong", {}, deviceName(device)), el("span", { class: "mono" }, device.online ? device.ip || "No IP address" : "Offline")))) : el("p", { class: "soft" }, "Devices appear here when they connect."))),
       card("network", "Interfaces", net ? net.interfaces.map((item) => el("div", {}, el("p", { class: `interface ${item === main_ ? "chosen" : ""}` }, el("span", { class: `dot plain ${item.up ? "good" : "off"}` }, item.name)),
         el("dl", {}, fact("Type", `${item.wireless ? "Wi-Fi" : "Ethernet"}${item.speed ? ` (${item.speed >= 1000 ? `${item.speed / 1000} Gbit/s` : `${item.speed} Mbit/s`})` : ""}`), fact("IP Address", item.addresses.join("\n") || "None"), item === main_ ? [fact("Gateway", net.gateway || "None"), fact("DNS", net.dns.join(", ") || "None")] : "", fact("Hardware Address", item.mac), el("div", {}, el("dt", {}, "Link"), el("dd", {}, item.up ? pill("running", "Up") : pill("stopped", "Down")))))) : loading())),
     el("div", { class: "split wide-left" },
@@ -1399,6 +1400,10 @@ function generalSettings() {
   zone.input.value = system.timezone;
   const port = field("set-port", "Web app port", { type: "number", min: 1024, max: 65535, value: system.port });
   const compact = el("input", { type: "checkbox", id: "set-compact", checked: document.body.classList.contains("compact"), onchange: () => { localStorage.setItem("compact", compact.checked ? "1" : ""); applyLook(); } });
+  const crt = el("input", { type: "checkbox", id: "set-crt", checked: localStorage.getItem("crt") === "1", onchange: () => { localStorage.setItem("crt", crt.checked ? "1" : ""); applyLook(); } });
+  const pictures = field("set-pictures", "Machine pictures", {}, [["pixels", "Pixel art"], ["photos", "Photos"]]);
+  pictures.input.value = pixelArt() ? "pixels" : "photos";
+  pictures.input.addEventListener("change", () => { localStorage.setItem("pictures", pictures.input.value); });
   const submit = el("button", {}, "Save Changes");
   const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const suggest = own && own !== system.timezone && more.zones.includes(own) ? button(`Use ${own.replaceAll("_", " ")}`, async () => { zone.input.value = own; }, "quiet") : "";
@@ -1417,7 +1422,7 @@ function generalSettings() {
       card("services", "System Identity", el("div", { class: "fields" }, name.node, zone.node, suggest), el("p", { class: "soft" }, "The name is what devices see on the network. Logs and file dates use the time zone.")),
       card("network", "Network Access", el("div", { class: "fields" }, port.node), el("p", { class: "soft" }, "The web app uses plain HTTP, so only use it on a network you trust.")), submit),
     card("storage", "Default Storage", el("dl", {}, el("div", {}, el("dt", {}, "Main folder"), el("dd", { class: "mono" }, data.storage)), el("div", {}, el("dt", {}, "Games folder"), el("dd", { class: "mono" }, `${data.storage}/roms`))), el("p", { class: "soft" }, "To use another drive, set it up over SSH before you install services: sudo retrolink setup --storage /mnt/games")),
-    card("devices", "Appearance", el("label", { class: "check", for: "set-compact" }, compact, el("span", {}, "Compact interface", el("small", { class: "block" }, "A denser layout, on this browser only")))),
+    card("devices", "Appearance", el("label", { class: "check", for: "set-compact" }, compact, el("span", {}, "Compact interface", el("small", { class: "block" }, "A denser layout"))), el("label", { class: "check", for: "set-crt" }, crt, el("span", {}, "CRT mode", el("small", { class: "block" }, "Scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker"))), el("div", { class: "fields" }, pictures.node), el("p", { class: "soft" }, "These apply to this browser only.")),
   ];
 }
 
@@ -1576,6 +1581,9 @@ const activityCard = (limit) => card("logs", "Recent Activity", live.activity.le
 
 function applyLook() {
   document.body.classList.toggle("compact", localStorage.getItem("compact") === "1");
+  const crt = localStorage.getItem("crt") === "1", knob = document.getElementById("crt");
+  document.documentElement.classList.toggle("crt", crt);
+  knob.setAttribute("aria-pressed", String(crt));
 }
 
 /* -- jobs ------------------------------------------------------------------- */
@@ -1730,6 +1738,14 @@ async function leave() {
   try { await call("logout"); } catch { /* signed out either way */ }
   showLogin();
 }
+const crtKnob = document.getElementById("crt");
+crtKnob.append(icon("devices"), "CRT Mode");
+crtKnob.addEventListener("click", () => {
+  localStorage.setItem("crt", localStorage.getItem("crt") === "1" ? "" : "1");
+  applyLook();
+  const box = document.getElementById("set-crt");
+  if (box) box.checked = localStorage.getItem("crt") === "1";
+});
 const help = document.getElementById("help");
 help.append(icon("info"), "Help");
 const signOut = document.getElementById("sign-out");

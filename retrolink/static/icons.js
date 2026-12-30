@@ -73,12 +73,32 @@ const icon = (name) => svg("svg", { class: "icon", viewBox: "0 0 24 24", "aria-h
 
 const PHOTOS = { mister: "mister", amiga: "amiga", atari: "atari", commodore: "commodore", spectrum: "spectrum", playstation: "playstation", dos: "dos", mac: "mac", xbox: "xbox", handheld: "handheld", windows: "modern", modern: "modern" };
 
-function picture(kind) {
+/* The pixel drawing for each kind of device. Other names are drawings themselves */
+const DRAWN = { windows: "oldwindows", playstation: "ps2" };
+const pixelArt = () => localStorage.getItem("pictures") !== "photos";
+
+function pixels(name) {
+  return svg("svg", { class: "picture pixels", viewBox: PIXELS.size, "shape-rendering": "crispEdges", "aria-hidden": "true" },
+    ...PIXELS.paths(name).map(([fill, light, d]) => svg("path", light ? { fill, d, class: "lit" } : { fill, d })));
+}
+
+/* A device as pixel art, or as a photo for those who prefer that. "drawn" names a more exact drawing than its kind */
+function picture(kind, drawn = DRAWN[kind] || kind) {
+  if (pixelArt()) return pixels(PIXELS.names.includes(drawn) ? drawn : "other");
   if (!PHOTOS[kind]) return drawing(kind);
   const node = document.createElement("img");
   node.src = `/img/${PHOTOS[kind]}.webp`;
   node.alt = "";
   node.className = "picture";
+  return node;
+}
+
+/* Storage: nas, ssd or hdd */
+function photo(name) {
+  if (pixelArt()) return pixels(name);
+  const node = document.createElement("img");
+  node.src = `/img/${name}.webp`;
+  node.alt = "";
   return node;
 }
 

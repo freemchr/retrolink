@@ -141,6 +141,14 @@ In the **Setup Guide**, click **Change** in a machine's box to choose what it op
 
 It is there to make things easy to find. A machine that signs in with your share password can still open the other shares.
 
+## Looks
+
+Every machine has its own pixel art, drawn for RetroLink. Its screen and lights are on while the machine is connected. If you prefer photos, choose them under **Settings → General → Appearance**.
+
+**CRT Mode**, in the menu, adds scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker.
+
+![CRT mode, with a pixel art machine for each device](docs/crt.webp)
+
 ## Recognising your devices
 
 Devices appear under **Devices** when they connect. Computers that open a Windows share also show their name and system, such as Windows 98, XP or 11. DOS PCs and Macs are recognised by how they connect. For anything else you can choose a name and picture yourself, and RetroLink keeps your choice.

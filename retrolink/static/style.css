@@ -298,3 +298,19 @@ dl.store-facts { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 1.2rem 
 .store-shown + .buttons { margin-top: 1.1rem; }
 .pending { margin-top: 1rem; } .pending .buttons { margin: 0; flex: none; } .pending p { margin: .15rem 0 0; }
 .pending.waiting { position: sticky; bottom: 1rem; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 1.5rem; padding: .9rem 1.1rem; background: var(--raised); border: 2px solid var(--amber); border-radius: 10px; box-shadow: 0 8px 30px #000a; } .pending.waiting > div:first-child { flex: 1 1 18rem; } .pending[hidden] { display: none; }
+
+/* Pixel art. Screens and lamps go dark when a device is off */
+.pixels { image-rendering: pixelated; } .photo svg.pixels { width: 100%; max-width: 9rem; height: auto; } .asleep .pixels { opacity: .6; } .asleep .pixels .lit { fill: #1b242e; }
+.device svg.pixels { width: 3rem; height: 2.25rem; } .drives .device svg.pixels { width: 5rem; height: 3.75rem; } .row.nas svg.pixels { width: 4.5rem; height: 3.4rem; flex: none; } .store > svg.pixels { width: 100%; height: auto; } .machine svg.pixels { width: 4.5rem; height: 3.4rem; }
+/* The switch in the menu */
+#crt { margin-top: auto; display: flex; justify-content: flex-start; gap: .9rem; padding: .6rem .9rem; background: transparent; border-color: transparent; color: var(--ink); font-weight: 400; } #crt:hover { background: var(--raised); } #crt + #help { margin-top: 0; } #crt[aria-pressed="true"] { color: var(--green); }
+@media (max-width: 900px) { #crt { display: none; } }
+/* CRT mode: nothing here moves, and nothing catches clicks */
+.crt::before, .crt::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1000; }
+.crt::before { background: repeating-linear-gradient(0deg, rgb(0 0 0 / .2) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgb(255 0 60 / .035) 0 1px, rgb(0 255 120 / .025) 1px 2px, rgb(0 90 255 / .04) 2px 3px); }
+.crt::after { border-radius: 2.2rem / 1.8rem; background: radial-gradient(ellipse at center, rgb(120 255 235 / .035) 0, transparent 60%, rgb(0 0 0 / .2) 100%); box-shadow: 0 0 0 4rem #000, inset 0 0 3rem rgb(0 0 0 / .4), inset 0 0 2px 1px rgb(255 255 255 / .1); }
+.crt h1, .crt h2, .crt h3, .crt strong, .crt .big, .crt nav a, .crt .good, .crt .pill { text-shadow: .6px 0 rgb(255 40 90 / .4), -.6px 0 rgb(0 190 255 / .4), 0 0 .55em color-mix(in srgb, currentColor 45%, transparent); }
+.crt .brand img, .crt .meter i.on, .crt .bar div, .crt .pixels { filter: drop-shadow(0 0 5px rgb(25 211 197 / .45)); } .crt body { filter: none; } .crt #page { padding-bottom: 1.5rem; } .crt #side { padding-bottom: 1.8rem; }
+.crt dialog.card { background-image: repeating-linear-gradient(0deg, rgb(0 0 0 / .22) 0 1px, transparent 1px 3px); }
+@media (max-width: 900px) { .crt::after { border-radius: 1.1rem; } }
+@media print { .crt::before, .crt::after { display: none; } }
