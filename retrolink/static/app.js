@@ -1299,7 +1299,7 @@ async function watchJob() {
 
 /* -- pages ------------------------------------------------------------------ */
 
-const PAGES = { overview: ["Overview", overviewPage], setup: ["Setup guide", setupPage], services: ["Services", servicesPage], devices: ["Devices", devicesPage], shares: ["Shares", sharesPage], files: ["Files", filesPage], discs: ["Discs & Floppies", discsPage], storage: ["Storage", storagePage], network: ["Network", networkPage], logs: ["Logs", logsPage], settings: ["Settings", settingsPage] };
+const PAGES = { overview: ["Overview", overviewPage], setup: ["Setup Guide", setupPage], services: ["Services", servicesPage], devices: ["Devices", devicesPage], shares: ["Shares", sharesPage], files: ["Files", filesPage], discs: ["Discs & Floppies", discsPage], storage: ["Storage", storagePage], network: ["Network", networkPage], logs: ["Logs", logsPage], settings: ["Settings", settingsPage] };
 const LIVE = ["overview"];
 const DETAILED = ["shares", "storage"];
 
