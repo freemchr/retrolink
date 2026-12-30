@@ -749,7 +749,7 @@ function discsPage() {
     return form;
   };
   let first = Boolean(image);
-  return el("div", { class: "whole guide" }, heading("discs", "Discs & floppies", "Open disc images here, and use them on your old computers"),
+  return el("div", { class: "whole guide" }, heading("discs", "Discs & Floppies", "Open disc images here, and use them on your old computers"),
     card("discs", "Mounted discs", data.discs.length ? data.discs.map((disc) => {
       const eject = button("Eject", () => startJob("disc_eject", { name: disc.name }), "quiet");
       return el("div", { class: "disc" }, icon("discs"), el("div", {}, el("h3", {}, disc.name), el("small", { class: "block soft" }, disc.source),
@@ -1299,7 +1299,7 @@ async function watchJob() {
 
 /* -- pages ------------------------------------------------------------------ */
 
-const PAGES = { overview: ["Overview", overviewPage], setup: ["Setup guide", setupPage], services: ["Services", servicesPage], devices: ["Devices", devicesPage], shares: ["Shares", sharesPage], files: ["Files", filesPage], discs: ["Discs", discsPage], storage: ["Storage", storagePage], network: ["Network", networkPage], logs: ["Logs", logsPage], settings: ["Settings", settingsPage] };
+const PAGES = { overview: ["Overview", overviewPage], setup: ["Setup guide", setupPage], services: ["Services", servicesPage], devices: ["Devices", devicesPage], shares: ["Shares", sharesPage], files: ["Files", filesPage], discs: ["Discs & Floppies", discsPage], storage: ["Storage", storagePage], network: ["Network", networkPage], logs: ["Logs", logsPage], settings: ["Settings", settingsPage] };
 const LIVE = ["overview"];
 const DETAILED = ["shares", "storage"];
 

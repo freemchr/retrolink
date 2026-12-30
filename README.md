@@ -58,7 +58,7 @@ Under **Shares** you can share any folder, choose SMB or AFP for each one, and m
 
 ## Discs, floppies and uploads
 
-- **Discs** opens CD and DVD images (`.iso`) and DOS or Atari ST floppy images (`.img`, `.ima`, `.st`). What is on them appears on the DOS drive and as a share of its own, which Windows 98 can map to a drive letter. It is a shared folder, not a CD drive, so copy protection and CD music don't work with it.
+- **Discs & Floppies** opens CD and DVD images (`.iso`) and DOS or Atari ST floppy images (`.img`, `.ima`, `.st`). What is on them appears on the DOS drive and as a share of its own, which Windows 98 can map to a drive letter. It is a shared folder, not a CD drive, so copy protection and CD music don't work with it.
 - **Files** uploads from a modern web browser. It never replaces a file.
 - **Folder shortcuts**, under Shares, show a NAS folder inside another folder.
 
