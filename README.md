@@ -29,7 +29,7 @@ wget -qO- https://github.com/freemchr/retrolink/releases/latest/download/get.sh 
 
 ![The Setup Guide](docs/setup.png)
 
-**To update**, run the same command again. Your games and settings stay. RetroLink never updates itself.
+**To update**, run the same command again. Your games and settings stay. The web app tells you when there is a new version, but RetroLink never updates itself. It asks GitHub for the newest version number once a day, which you can switch off in **Settings → Updates**.
 
 <details>
 <summary>Other ways to install</summary>

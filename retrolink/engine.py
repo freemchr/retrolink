@@ -918,6 +918,12 @@ class Engine:
             sync.remove(self.system, device)
             self.record("Save sync: a device was removed")
 
+    def watch_updates(self, wanted):
+        with self.changing():
+            state = config.load_state(self.system)
+            state["update_check"] = wanted is True
+            config.save_state(self.system, state)
+
     def clear_logs(self, cleared):
         """Hide everything logged so far, or show it again. Nothing is deleted."""
         with self.changing():
@@ -1459,7 +1465,7 @@ class Engine:
                         for name, e in sorted(state["nas"].items())],
                 "shares": [vars(share) for share in self.shares(state)],
                 "misters": [{"name": name, **entry} for name, entry in sorted(state["misters"].items())],
-                "logs_cleared": state["logs_cleared"],
+                "logs_cleared": state["logs_cleared"], "update_check": state["update_check"],
                 "user": current["user"], "web_user": state["web_user"], "disk": disk,
                 "services": services, "layouts": layouts,
                 "share_password_set": state["share_password_set"] and (

@@ -16,6 +16,7 @@ import time
 from . import config
 from .services import SERVICES
 from .system import RetroLinkError
+from .updates import Updates
 
 ACTIVITY = "/var/lib/retrolink/activity.log"
 DEVICES = "/var/lib/retrolink/devices.json"
@@ -79,6 +80,7 @@ class Monitor:
         self.traffic = {}       # device: [bytes sent, received, bytes per second, time]
         self.usage, self.drives = None, None
         self.look_again = threading.Event()
+        self.updates = Updates(system)
         try:
             stored = json.loads(system.read(DEVICES) or b"{}")
             self.devices = stored if isinstance(stored, dict) else {}
@@ -107,6 +109,10 @@ class Monitor:
                     setattr(self, name, measure())
                 except Exception as problem:
                     print(f"Could not measure {name}: {problem!r}", flush=True)
+            try:
+                self.updates.check_if_due()
+            except Exception as problem:
+                print(f"Could not check for a new version: {problem!r}", flush=True)
             self.look_again.wait(3600)
             self.look_again.clear()
 
@@ -328,7 +334,7 @@ class Monitor:
         return {"cpu": self.cpu, "memory": self.memory(), "temperature": self.temperature(),
                 "uptime": int(float(uptime[0])) if uptime else None, "network": self.network(),
                 "history": list(self.history), "devices": devices, "clients": dict(clients),
-                "activity": activity(self.system)}
+                "activity": activity(self.system), "update": self.updates.describe()}
 
     # -- storage -------------------------------------------------------------
 

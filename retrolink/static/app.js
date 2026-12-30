@@ -1389,7 +1389,11 @@ async function checkUpdates() {
 const updateSettings = () => card("restart", "Updates", el("h3", {}, "Debian and the Services"),
   updates === null ? el("p", { class: "soft" }, "Not checked yet.") : updates.length ? [el("p", {}, `${plural(updates.length, "update")} ready to install:`), el("p", { class: "mono" }, updates.join(", "))] : el("p", { class: "dot good" }, "Everything is up to date."),
   el("div", { class: "buttons" }, button("Check Now", checkUpdates, updates?.length ? "quiet" : ""), updates?.length ? button("Install Updates", async () => { await startJob("updates_install", {}); updates = null; }) : ""),
-  el("h3", {}, "RetroLink"), el("p", {}, `You have version ${data.version}. RetroLink never updates itself. To update, run this over SSH:`), copyable("wget -qO- https://github.com/freemchr/retrolink/releases/latest/download/get.sh | sudo sh"));
+  el("h3", {}, "RetroLink"),
+  live.update.newer ? el("p", { class: "dot good" }, el("span", {}, `Version ${live.update.newer} is available. You have ${data.version}. `, el("a", { href: "https://github.com/freemchr/retrolink/releases", target: "_blank", rel: "noopener noreferrer" }, "See What's New"))) : el("p", { class: live.update.checked && !live.update.failed ? "dot good" : "" }, `You have version ${data.version}. ${live.update.failed ? "GitHub could not be reached to look for a newer one." : live.update.checked ? `It is the newest (checked ${when(live.update.checked)}).` : "Not checked for a newer one yet."}`),
+  el("p", {}, "RetroLink never updates itself. To update, run this over SSH. Your games and settings stay."), copyable("wget -qO- https://github.com/freemchr/retrolink/releases/latest/download/get.sh | sudo sh"),
+  el("div", { class: "switch-line" }, toggle(data.update_check, "Look for new versions", async () => { await call("update_watch", { wanted: !data.update_check }); await refresh(); }), el("span", {}, "Look for new versions once a day. This only asks GitHub for the newest version number.")),
+  button("Check for a New Version", async () => { await call("update_check"); await refresh(); }, "quiet"));
 
 async function saveBackup() {
   const content = await call("backup");
@@ -1495,6 +1499,9 @@ function where() {
 function drawTop(page) {
   document.title = `${PAGES[page][0]} – RetroLink`;
   document.getElementById("version").textContent = data.version;
+  const notice = document.getElementById("update");
+  notice.hidden = !live.update.newer;
+  notice.replaceChildren(icon("restart"), el("span", {}, "Update Available"), el("b", {}, live.update.newer));
   document.getElementById("nav").replaceChildren(...Object.entries(PAGES).map(([id, [title]]) => {
     const link = el("a", { href: `#${id}` }, icon(id), title);
     if (id === page) link.setAttribute("aria-current", "page");

@@ -4,8 +4,9 @@ import os
 import subprocess
 import unittest
 import unittest.mock
+from unittest import mock
 
-from retrolink import config, discs, monitor
+from retrolink import config, discs, monitor, updates
 from retrolink.system import RetroLinkError
 from tests.test_retrolink import Case
 
@@ -18,6 +19,42 @@ TCP = """  sl  local_address rem_address   st
 TCP6 = """  sl  local_address rem_address   st
    0: 0000000000000000FFFF00003301A8C0:0224 0000000000000000FFFF00003701A8C0:C001 01 0
 """
+
+
+class UpdateTests(Case):
+    def answer(self, location):
+        connection = mock.Mock()
+        connection.getresponse.return_value.getheader.return_value = location
+        return mock.patch.object(updates.http.client, "HTTPSConnection", return_value=connection)
+
+    def test_only_a_newer_version_is_announced(self):
+        page = "https://github.com/freemchr/retrolink/releases/tag/v"
+        for latest, shown in (("0.10.0", "0.10.0"), ("0.9.9", ""), ("0.9.8", "")):
+            watcher = updates.Updates(self.system)
+            with self.answer(page + latest), mock.patch.object(updates, "__version__", "0.9.9"):
+                watcher.check()
+                self.assertEqual(watcher.describe()["newer"], shown)
+
+    def test_strange_answers_and_no_internet_are_harmless(self):
+        for location in (None, "https://example.com/releases/tag/v9.9.9", "https://github.com/x/releases/tag/v9.9.9<b>"):
+            watcher = updates.Updates(self.system)
+            with self.answer(location):
+                watcher.check()
+            self.assertEqual((watcher.describe()["newer"], watcher.failed), ("", True))
+        with mock.patch.object(updates, "ask", side_effect=OSError):
+            watcher.check()
+        self.assertTrue(watcher.failed)
+
+    def test_once_a_day_and_can_be_switched_off(self):
+        watcher = updates.Updates(self.system)
+        with mock.patch.object(updates, "ask", return_value="0.0.1") as ask:
+            self.engine.watch_updates(False)
+            watcher.check_if_due()
+            ask.assert_not_called()
+            self.engine.watch_updates(True)
+            watcher.check_if_due()
+            watcher.check_if_due()
+            ask.assert_called_once()
 
 
 class MonitorTests(Case):

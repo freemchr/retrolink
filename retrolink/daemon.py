@@ -158,6 +158,15 @@ class Api:
     def do_log_entries(self, token, hours):
         return manage.log_entries(self.engine, hours)
 
+    def do_update_check(self, token):
+        self.monitor.updates.check()
+        return self.monitor.updates.describe()
+
+    def do_update_watch(self, token, wanted):
+        self.engine.watch_updates(wanted)
+        if wanted is not True:
+            self.monitor.updates.latest = ""
+
     def do_log_clear(self, token, cleared):
         self.engine.clear_logs(cleared is True)
 
