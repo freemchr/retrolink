@@ -4,6 +4,7 @@ import hashlib
 import platform
 import shutil
 import stat
+import tarfile
 import urllib.error
 import urllib.request
 import zipfile
@@ -49,6 +50,15 @@ def fetch(download, target, log=print):
         Path(target).unlink(missing_ok=True)
         raise RetroLinkError("The download does not match its known checksum, so it was not installed")
     log("Checksum verified")
+
+
+def from_tar(archive, name):
+    """One program out of a tar.gz, without unpacking anything else."""
+    with tarfile.open(archive, "r:gz") as source:
+        for member in source:
+            if member.isfile() and member.name.rsplit("/", 1)[-1] == name and member.size <= MAX_SIZE:
+                return source.extractfile(member).read()
+    raise RetroLinkError(f"The download has no {name} in it")
 
 
 def unzip(archive, folder):

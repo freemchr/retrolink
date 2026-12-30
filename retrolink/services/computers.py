@@ -175,9 +175,9 @@ syslog_enable=YES
 class WebFiles(Service):
     id = "webfiles"
     name = "Web downloads for old browsers"
-    title, protocol, device = "Web downloads", "HTTP", "other"
+    title, protocol, device = "Web Downloads", "HTTP", "other"
     summary = "Lets any old computer with a web browser download your files"
-    group = "8-bit and other computers"
+    group = "Internet for Old Computers"
     ports = ("80/tcp",)
     insecure = "Has no password: any device on your network can read your files. Nothing can be changed."
     help = "Open http://{ip}/ in the browser of the old computer."
@@ -196,7 +196,7 @@ class Tnfs(Service):
     name = "8-bit network drive (TNFS)"
     title, protocol, device = "TNFS", "TNFS", "atari"
     summary = "Loads disk images on a FujiNet (Atari, C64, Apple II, ADAM) or ZX Spectrum"
-    group = "8-bit and other computers"
+    group = "8-bit and Other Computers"
     ports = ("16384/tcp", "16384/udp")
     packages = ("make", "gcc", "libc6-dev", "xa65", "xxd")
     settings = (Setting("writable", "Let 8-bit computers save files", default=False,

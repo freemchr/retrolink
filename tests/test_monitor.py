@@ -5,7 +5,7 @@ import subprocess
 import unittest
 import unittest.mock
 
-from retrolink import discs, monitor
+from retrolink import config, discs, monitor
 from retrolink.system import RetroLinkError
 from tests.test_retrolink import Case
 
@@ -243,6 +243,21 @@ class MonitorTests(Case):
         self.engine.old_protocols_off()
         self.assertNotIn("CORE", (self.root / "etc/samba/smb.conf").read_text())
         self.assertNotIn("uams_clrtxt", (self.root / "etc/netatalk/afp.conf").read_text())
+
+    def test_unticking_uninstalls(self):
+        def installed():
+            return set(config.load_state(self.system)["services"])
+        self.engine.quick_setup(["mister", "oldwindows", "oldweb", "mac"], "secret1")
+        self.assertIn("CORE", (self.root / "etc/samba/smb.conf").read_text())
+        self.engine.quick_setup([], "", ["mister", "mac"], ["oldwindows", "oldweb"])
+        self.assertEqual(installed(), {"samba", "netatalk"})
+        self.assertNotIn("CORE", (self.root / "etc/samba/smb.conf").read_text())
+        self.engine.quick_setup(["dos"], "", ["mac"], ["mister"])
+        self.assertEqual(installed(), {"netatalk", "etherdfs"})
+        self.assertNotIn("mister", config.load_state(self.system)["layouts"])
+        for bad in (([], "", [], []), ([], "", ["mac"], ["mac"]), (["mac"], "", [], ["mac"]), ([], "", [], ["x"])):
+            with self.assertRaises(RetroLinkError, msg=bad):
+                self.engine.quick_setup(*bad)
 
     def test_networks_and_guests(self):
         self.engine.install("samba", {"networks": "192.168.1.0/24, fd00::/64", "mac_details": True})

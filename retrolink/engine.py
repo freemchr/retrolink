@@ -18,6 +18,7 @@ from . import __version__, auth, config, discs, dosdisk, nas
 from .layouts import LAYOUTS, systems
 from .monitor import record
 from .services import SERVICES
+from .services.base import BIN
 from .services.base import Context, Share, interfaces
 from .system import RetroLinkError, System
 
@@ -26,6 +27,8 @@ POLICY = "/usr/sbin/policy-rc.d"
 
 
 # What the setup guide installs for each kind of device
+ARCHIVES = (".zip", ".7z", ".rar", ".lha", ".lzh", ".arj", ".cab", ".zoo", ".tar", ".tgz", ".tar.gz")
+CHD_SOURCES = (".cue", ".gdi", ".iso")
 DEVICES = {
     "mac": {"netatalk": {"legacy": True, "appletalk": True, "links": True}},
     "dos": {"etherdfs": {}},
@@ -37,6 +40,7 @@ DEVICES = {
     "ps2": {"udpfs": {}},
     "ps3": {"ps3netsrv": {}},
     "xbox360": {"netiso": {}},
+    "oldweb": {"oldweb": {}, "clock": {}},
 }
 
 
@@ -502,6 +506,65 @@ class Engine:
             self.as_user("rm", "-f", "--", str(part), check=False, quiet=True)
             raise RetroLinkError("The file could not be saved. The folder may be read-only")
 
+    def beside(self, path, ending=""):
+        """The full path of a file in the storage, and an unused name next to it."""
+        source = self.inside_storage(path)
+        target = source.with_name(source.stem + ending)
+        if os.path.lexists(target):
+            raise RetroLinkError(f"{target.name} is already there")
+        part = source.with_name(f".{target.name}.making")
+        self.as_user("rm", "-rf", "--", str(part), check=False, quiet=True)
+        return source, target, part
+
+    def keep(self, part, target):
+        """Give a finished file or folder its real name, unless something took it meanwhile."""
+        self.as_user("mv", "-nT", "--", str(part), str(target), check=False, quiet=True)
+        if os.path.lexists(part):
+            raise RetroLinkError(f"{target.name} could not be saved")
+
+    def unpack(self, path):
+        """Unpack an archive into a new folder next to it. The archive stays."""
+        if not isinstance(path, str) or not path.lower().endswith(ARCHIVES):
+            raise RetroLinkError("That kind of file can't be unpacked here")
+        source, target, part = self.beside(path)
+        with self.changing():
+            self.install_packages(("unar",))
+        self.log(f"Unpacking {source.name}")
+        try:
+            code, _ = self.as_user("timeout", "3600", "unar", "-quiet", "-no-directory", "-force-skip",
+                                   "-output-directory", str(part), str(source), check=False)
+            if code:
+                raise RetroLinkError(f"{source.name} could not be unpacked. It may be damaged, need a password, "
+                                     "or be in a folder that is read-only")
+            # A link in an archive could point at any file on this server
+            self.as_user("find", str(part), "-type", "l", "-delete", quiet=True)
+            self.keep(part, target)
+        finally:
+            self.as_user("rm", "-rf", "--", str(part), check=False, quiet=True)
+        self.log(f"The files are in '{target.name}'")
+        self.record(f"Unpacked {source.name}")
+
+    def squeeze(self, path):
+        """Make a CHD from a disc image. The original stays."""
+        if not isinstance(path, str) or not path.lower().endswith(CHD_SOURCES):
+            raise RetroLinkError("Choose a .cue, .gdi or .iso file")
+        source, target, part = self.beside(path, ".chd")
+        with self.changing():
+            self.install_packages(("mame-tools",))
+        dvd = source.suffix.lower() == ".iso" and source.stat().st_size > 900_000_000
+        self.log(f"Making {target.name}. A full disc can take several minutes")
+        try:
+            code, _ = self.as_user("nice", "timeout", "7200", "chdman", "createdvd" if dvd else "createcd",
+                                   "-i", str(source), "-o", str(part), check=False, quiet=True)
+            if code:
+                raise RetroLinkError(f"{source.name} could not be converted. Check that all its .bin files are next to "
+                                     "it, and that the folder is not read-only")
+            self.keep(part, target)
+        finally:
+            self.as_user("rm", "-f", "--", str(part), check=False, quiet=True)
+        self.log(f"{target.name} is ready. The original is still there")
+        self.record(f"Converted {source.name} to CHD")
+
     def upload_stop(self, path):
         target = self.inside_storage(path)
         self.as_user("rm", "-f", "--", str(target.with_name(f".{target.name}.upload")), check=False, quiet=True)
@@ -816,21 +879,28 @@ class Engine:
         user = config.load_config(self.system)["user"]
         return self.system.run("pdbedit", "-u", user, check=False, quiet=True)[0] == 0
 
-    def quick_setup(self, devices, password=""):
-        """Install everything the chosen devices need. Services that are there already keep their other settings."""
-        if not isinstance(devices, list) or not devices or not all(
-                isinstance(name, str) and name in DEVICES for name in devices):
+    def quick_setup(self, devices, password="", keep=(), remove=()):
+        """Install everything the chosen devices need, and uninstall what only the devices in 'remove' needed.
+
+        'keep' are devices that are set up already. Services that are there already keep their other settings.
+        """
+        for names in (devices, keep, remove):
+            if not isinstance(names, (list, tuple)) or not all(isinstance(n, str) and n in DEVICES for n in names):
+                raise RetroLinkError("Choose at least one device")
+        if not devices and not remove or set(remove) & {*devices, *keep}:
             raise RetroLinkError("Choose at least one device")
         before = config.load_state(self.system)
         wanted = {}
         for name in devices:
             for service, settings in DEVICES[name].items():
                 wanted.setdefault(service, {}).update(settings)
-        if not password and (not before["share_password_set"]
+        if devices and not password and (not before["share_password_set"]
                              or "samba" in wanted and "samba" not in before["services"]):
             raise RetroLinkError("Choose a share password")
         if password:
             self.check_share_password(before, password)
+        self.take_away({*devices, *keep}, remove)
+        before = config.load_state(self.system)
         both = {*wanted, *before["services"]}
         if {"samba", "netatalk"} <= both:       # keep Mac files whole when PCs use them too
             wanted.setdefault("samba", {})["mac_details"] = True
@@ -854,6 +924,40 @@ class Engine:
         if failed:
             raise RetroLinkError("Some parts did not work. " + " ".join(failed))
         self.log("Everything is ready")
+
+    def netdrive_disk(self, name, size):
+        """Make an empty, formatted disk image for NetDrive."""
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,8}", name):
+            raise RetroLinkError("Use up to 8 letters and digits for the name")
+        kinds = {"720": ("floppy",), "1440": ("floppy",), "32": ("hd", "FAT16"), "250": ("hd", "FAT16B"),
+                 "500": ("hd", "FAT16B"), "2000": ("hd", "FAT16B")}
+        if size not in kinds:
+            raise RetroLinkError("Choose one of the sizes")
+        if "netdrive" not in config.load_state(self.system)["services"]:
+            raise RetroLinkError("Install NetDrive first")
+        folder, name = f"{self.storage()}/netdrive", name.upper() + ".DSK"
+        if os.path.lexists(self.system.path(f"{folder}/{name}")):
+            raise RetroLinkError(f"{name} is already there")
+        kind, *system = kinds[size]
+        if self.as_user(f"{BIN}/netdrive", "create", kind, "-image_dir", folder, size, *system, name,
+                        check=False, quiet=True)[0]:
+            raise RetroLinkError("The disk could not be made. There may not be enough free space")
+        self.record(f"Made the NetDrive disk {name}")
+
+    def take_away(self, staying, leaving):
+        """Uninstall services that only the leaving devices used. No files are deleted."""
+        needed = {service for name in staying for service in DEVICES[name]}
+        if "mister" in leaving and "mister" in config.load_state(self.system)["layouts"]:
+            self.set_layout("mister", False)
+        for service in sorted({service for name in leaving for service in DEVICES[name]}):
+            if service not in config.load_state(self.system)["services"]:
+                continue
+            if service not in needed:
+                self.remove(service)
+            elif service == "samba" and "oldwindows" in leaving:
+                self.install("samba", {"legacy": False})
+            else:
+                self.log(f"{SERVICES[service].name} stays, as other machines use it")
 
     def old_protocols_off(self):
         """Switch off SMB1, old Mac logins and FTP. Everything stays installed."""
@@ -914,7 +1018,7 @@ class Engine:
         current, state = config.load_config(self.system), config.load_state(self.system)
         address = ip_address()
         hostname = socket.gethostname().split(".")[0]
-        words = {"host": hostname, "ip": address, "user": current["user"]}
+        words = {"host": hostname, "ip": address, "user": current["user"], "storage": current["storage"]}
         wanted = self.wanted_units(current, state)
         active = self.system.unit_states(sorted({u for units in wanted.values() for u in units}))
         services = []

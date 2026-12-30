@@ -13,7 +13,7 @@ RetroLink turns a small Debian computer, virtual machine or Raspberry Pi into a 
 ![The RetroLink overview page](docs/overview.png)
 
 > [!WARNING]
-> This is an early version (0.1). It is tested on a virtual machine, but not yet on most of the real old machines it supports. Try it on a spare machine first, and keep a backup of your games.
+> This is an early version (0.2). It is tested on a virtual machine, but not yet on most of the real old machines it supports. Try it on a spare machine first, and keep a backup of your games.
 
 ## Install
 
@@ -48,11 +48,12 @@ Leave out `--storage` to use `/srv/retrolink`. On a Debian without `sudo`, run t
 
 ## What it does
 
-- **Set up in minutes.** Tick your machines and it does the rest. Every service, share and old protocol has an on/off switch.
+- **Set up in minutes.** Tick your machines and it does the rest. Untick one to uninstall what only it used. Every service, share and old protocol has an on/off switch.
 - **Uses the NAS you have.** It finds a Synology or other NAS, works out which folder belongs to which system, and shows the games to your old machines. Nothing is copied.
 - **Discs and floppies over the network.** Mount an ISO or a floppy image in the browser and open it on DOS or Windows 98.
 - **DOS made easy.** It makes a setup floppy with the driver for your network card. Type `CONNECT`, and drive F: appears.
-- **Drag and drop.** Add games from any modern browser.
+- **Old computers back online.** Open today's websites on a 1990s browser, or see the web as it was in 1999.
+- **Drag and drop.** Add games from any modern browser, unpack archives, and convert discs to CHD.
 - **One copy of each game.** Folder layouts for MiSTer, Batocera, Recalbox, RetroArch, EmuELEC, EmuDeck, RetroDECK, Analogue Pocket, PlayStation 2, PlayStation 3 and Xbox 360 are links to the same files.
 - **See what is going on.** Connected devices, transfers, drives, network and logs on clear pages.
 
@@ -67,6 +68,15 @@ Leave out `--storage` to use `/srv/retrolink`. On a Debian without `sudo`, run t
 | `tnfs` | FujiNet (Atari 8-bit, C64, Apple II, ADAM) and ZX Spectrum | [tnfsd](https://github.com/FujiNetWIFI/tnfsd) |
 | `webfiles` | Anything with an old web browser, read-only | RetroLink's own server |
 | `netiso` | Xbox 360 with the NetISO plugin | [netiso-srv](https://github.com/tuxuser/netiso-srv) |
+| `oldweb` | Old web browsers: opens today's sites, or the web as it was in a year from 1996 to 2012 | RetroLink's own proxy and the [Internet Archive](https://web.archive.org) |
+| `wrp` | Very old web browsers: shows any site as a clickable picture | [WRP](https://github.com/tenox7/wrp) |
+| `chat` | The original AIM and ICQ programs | [Open OSCAR Server](https://github.com/mk6i/open-oscar-server) |
+| `clock` | Setting the clock of old Macs and PCs | RetroLink's own server |
+| `gopher` | Computers from before the web, read-only | RetroLink's own server |
+| `netdrive` | DOS PCs with mTCP: disk images and CD-ROMs as real drives | [mTCP NetDrive](https://www.brutman.com/mTCP/) |
+| `adtpro` | Apple II with an Ethernet card | [ADTPro](https://github.com/ADTPro/adtpro) |
+| `nfs` | Linux handhelds, media players, Unix workstations | Linux NFS server |
+| `tftp` | Network boot and homebrew loaders, read-only | tftpd-hpa |
 
 ## Command line
 
@@ -119,6 +129,7 @@ Old devices need old, weak protocols, so use RetroLink on a home network you tru
 - The console servers have no passwords. They are read-only until you allow writing. The DOS drive has no password either, and can be changed unless you make it read-only.
 - A NAS password is kept in a file only root can read.
 - The share password is separate from the web password, because old devices send it unprotected.
+- The web proxy only serves your own network, and refuses to open addresses inside it. Don't sign in to anything that matters through it or WRP.
 - The web app uses plain HTTP. Its web process has no special rights and passes requests to a small root service.
 - Programs that Debian doesn't package are pinned to an exact version and checksum.
 
@@ -134,7 +145,7 @@ A service is one small class in `retrolink/services/`: its packages, settings, c
 
 ### Planned
 
-- ADTPro for Apple II, and mTCP NetDrive for DOS
+- Serial and dial-up connections, such as DreamPi and tcpser
 - Tests on real hardware
 
 ## Help and ideas

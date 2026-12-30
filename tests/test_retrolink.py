@@ -196,12 +196,12 @@ class ServiceTests(unittest.TestCase):
             self.assertIsInstance(service, Service)
             self.assertLessEqual(set(service.layouts), set(layouts.LAYOUTS))
             settings = {s.key: s.default for s in service.settings}
-            ctx = Context("/srv/retrolink", "retro", "host", settings, ("mister",))
+            ctx = Context("/srv/retrolink", USER, "host", settings, ("mister",))
             self.assertTrue(service.units(ctx))
             for path, text in service.files(ctx).items():
                 self.assertTrue(path.startswith("/etc/"))
                 if path.endswith(".service"):
-                    self.assertIn("User=retro\n", text)
+                    self.assertRegex(text, rf"\nUser=({USER}|retrolink-\w+)\n")
 
 
 class FetchTests(unittest.TestCase):

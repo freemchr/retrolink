@@ -181,6 +181,15 @@ class Api:
     def do_folder(self, token, path):
         return self.engine.files(path)
 
+    def do_netdrive_disk(self, token, name, size):
+        self.engine.netdrive_disk(name, size)
+
+    def do_unpack(self, token, path):
+        return self.start("Unpacking", lambda engine: engine.unpack(path))
+
+    def do_squeeze(self, token, path):
+        return self.start("Converting to CHD", lambda engine: engine.squeeze(path))
+
     def do_folder_make(self, token, path):
         self.engine.folder_make(path)
 
@@ -211,8 +220,8 @@ class Api:
     def do_shortcut_remove(self, token, path):
         return self.start("Removing the shortcut", lambda engine: engine.shortcut_remove(path))
 
-    def do_quick_setup(self, token, devices, password):
-        return self.start("Setting everything up", lambda engine: engine.quick_setup(devices, password))
+    def do_quick_setup(self, token, devices, password, keep=(), remove=()):
+        return self.start("Setting everything up", lambda engine: engine.quick_setup(devices, password, keep, remove))
 
     def do_install(self, token, service, settings):
         if not isinstance(settings, dict):

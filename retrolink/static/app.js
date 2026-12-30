@@ -240,7 +240,7 @@ function servicesPage(chosen) {
   const draw = () => {
     const shown = data.services.filter((service) => (view.tab === "all" || (view.tab === "installed") === service.installed)
       && `${service.name} ${service.title} ${service.summary} ${service.protocol}`.toLowerCase().includes(view.search.toLowerCase()));
-    tabs.replaceChildren(...[["installed", `Installed (${count})`], ["available", `Available (${data.services.length - count})`], ["all", "All services"]].map(([id, text]) => {
+    tabs.replaceChildren(...[["installed", `Installed (${count})`], ["available", `Available (${data.services.length - count})`], ["all", "All Services"]].map(([id, text]) => {
       const tab = el("button", { type: "button", onclick: () => { view.tab = id; draw(); } }, text);
       tab.setAttribute("aria-pressed", String(view.tab === id));
       return tab;
@@ -253,7 +253,7 @@ function servicesPage(chosen) {
   };
   draw();
   const search = el("input", { type: "search", id: "service-search", placeholder: "Search services…", value: view.search, "aria-label": "Search services", oninput: () => { view.search = search.value; draw(); } });
-  const add = el("button", { type: "button", onclick: () => { view.tab = "available"; location.hash = "#services"; draw(); } }, icon("plus"), "Install service");
+  const add = el("button", { type: "button", onclick: () => { view.tab = "available"; location.hash = "#services"; draw(); } }, icon("plus"), "Install Service");
   const main_ = el("div", {}, el("div", { class: "toolbar" }, tabs, el("div", { class: "search" }, icon("search"), search), add), el("section", { class: "card flush" }, list), activityCard(5));
   return el("div", { class: wanted ? "with-panel" : "whole" }, main_, wanted ? servicePanel(wanted) : "");
 }
@@ -286,10 +286,10 @@ function servicePanel(service) {
   const close = el("a", { class: "close", href: "#services" }, "Close");
   return el("aside", { class: "card panel", id: "panel", "aria-label": service.title },
     el("div", { class: "panel-head" }, serviceIcon(service.id), el("div", {}, el("h2", {}, service.title), el("p", { class: "soft" }, service.name)), pill(status)),
-    service.installed ? el("div", { class: "buttons" }, status === "running" ? button("Restart", act("restart"), "quiet") : button("Start", act("start")), el("a", { class: "button quiet", href: `#logs/${service.id}` }, "Show log")) : el("p", {}, service.summary),
+    service.installed ? el("div", { class: "buttons" }, status === "running" ? button("Restart", act("restart"), "quiet") : button("Start", act("start")), el("a", { class: "button quiet", href: `#logs/${service.id}` }, "Show Log")) : el("p", {}, service.summary),
     el("dl", {}, fact("Ports", service.ports.join(", ")), service.installed ? fact("Starts by Itself", status === "stopped" ? "No" : "Yes") : "", service.installed ? fact("Connected Now", clientCount(service)) : ""),
     service.installed && service.help ? [el("h3", {}, "How to Connect"), el("p", {}, service.help)] : "",
-    service.id === "etherdfs" && service.installed ? dosDisk() : "",
+    service.id === "etherdfs" && service.installed ? dosDisk() : "", service.id === "netdrive" && service.installed ? netDisk() : "",
     service.insecure ? el("p", { class: "warn" }, icon("warning"), service.insecure) : "",
     el("h3", {}, service.installed ? "Settings" : "Set Up"), settingsForm(service) || el("p", { class: "soft" }, "This service has no settings."),
     el("div", { class: "buttons end" }, service.installed ? button("Remove Service", remove, "danger") : "", close));
@@ -334,6 +334,17 @@ function field(id, label, options = {}, choices = null) {
 }
 
 /* -- DOS setup disk --------------------------------------------------------- */
+
+function netDisk() {
+  const name = field("disk-name", "Name (up to 8 letters and digits)", { maxLength: 8, placeholder: "GAMES", pattern: "[A-Za-z0-9_\\-]{1,8}" });
+  const bytes = field("disk-size", "Size", {}, [["32", "32 MB, for any DOS from 3.31"], ["250", "250 MB, DOS 4 and later"], ["500", "500 MB, DOS 4 and later"], ["2000", "2 GB, DOS 4 and later"], ["1440", "1.44 MB floppy"], ["720", "720 KB floppy"]]);
+  const done = el("p", { class: "good" });
+  const make = el("button", {}, "Make Disk");
+  return el("details", { id: "net-disk" }, el("summary", {}, "Make a Disk"), el("form", { onsubmit: (event) => { event.preventDefault(); done.textContent = ""; attempt(make, async () => {
+    await call("netdrive_disk", { name: name.input.value.trim(), size: bytes.input.value });
+    done.textContent = `Made. On the DOS PC: netdrive connect ${data.ip}:2002 ${name.input.value.trim().toUpperCase()}.DSK D:`;
+  }); } }, name.node, bytes.node, make, done));
+}
 
 function dosDisk() {
   const box = el("div", {});
@@ -462,34 +473,54 @@ const MACHINES = {
   ps2: ["PlayStation 2", "OPL or Neutrino", "playstation", "udpfs"],
   ps3: ["PlayStation 3", "webMAN MOD", "playstation", "ps3netsrv"],
   xbox360: ["Xbox 360", "NetISO plugin", "xbox", "netiso"],
+  oldweb: ["Old Web Browser", "Opens today's websites", "windows", "oldweb", () => ["In the old browser's settings, set the HTTP proxy to this address and port 8080:", copyable(data.ip), "Then type addresses with http://, not https://."]],
 };
-const picked = new Set();
+const picked = new Set(), leaving = new Set();
+/* What each machine needs, as in engine.py */
+const NEEDS = { other: ["ftp", "webfiles"], oldweb: ["oldweb", "clock"] };
 
 function setupPage() {
-  const go = el("button", {}, "Set Everything Up");
+  const ready = Object.entries(MACHINES).filter(([id, machine]) => service(machine[3]) && (id !== "oldwindows" || service("samba").settings.some((setting) => setting.key === "legacy" && setting.value)) && (id !== "mister" || data.shares.some((share) => share.id === "mister")));
+  const done = new Set(ready.map(([id]) => id));
+  for (const id of done) picked.delete(id);
+  for (const id of leaving) if (!done.has(id)) leaving.delete(id);
+  const uses = (id) => NEEDS[id] || [MACHINES[id][3]];
+  const go = el("button", {}, done.size ? "Save Changes" : "Set Everything Up");
   const needs = () => !data.share_password_set || (!service("samba") && [...picked].some((id) => MACHINES[id][3] === "samba"));
   const password = el("input", { type: "password", id: "setup-password", autocomplete: "new-password", minlength: 6 });
   const hint = el("p", { class: "soft" });
   const update = () => {
-    go.disabled = !picked.size;
-    password.required = needs();
-    password.maxLength = picked.has("mac") ? 8 : 64;
-    hint.textContent = `${needs() ? "" : "Leave empty to keep the one you have. "}Your machines sign in as '${data.user}' with this password. ${picked.has("mac") ? "Classic Macs only accept 6 to 8 characters here." : "Use at least 6 characters, and not your web app password."}`;
+    go.disabled = !picked.size && !leaving.size;
+    password.required = picked.size > 0 && needs();
+    password.maxLength = picked.has("mac") || done.has("mac") ? 8 : 64;
+    hint.textContent = `${needs() ? "" : "Leave empty to keep the one you have. "}Your machines sign in as '${data.user}' with this password. ${picked.has("mac") || done.has("mac") ? "Classic Macs only accept 6 to 8 characters here." : "Use at least 6 characters, and not your web app password."}`;
   };
   const choices = Object.entries(MACHINES).map(([id, [title, text, kind]]) => {
-    const box = el("input", { type: "checkbox", id: `machine-${id}`, checked: picked.has(id), onchange: () => { picked[box.checked ? "add" : "delete"](id); update(); } });
-    return el("label", { class: "machine", for: `machine-${id}` }, box, picture(kind), el("strong", {}, title), el("span", { class: "soft" }, text));
+    const box = el("input", { type: "checkbox", id: `machine-${id}`, checked: picked.has(id) || (done.has(id) && !leaving.has(id)), onchange: () => { if (done.has(id)) leaving[box.checked ? "delete" : "add"](id); else picked[box.checked ? "add" : "delete"](id); mark(); update(); } });
+    const note = el("span", {});
+    const mark = () => {
+      const out = leaving.has(id);
+      note.className = out ? "bad" : done.has(id) ? "good" : "soft";
+      note.textContent = out ? "Will be uninstalled" : done.has(id) ? "Already set up" : text;
+    };
+    mark();
+    return el("label", { class: `machine${done.has(id) ? " done" : ""}`, for: `machine-${id}` }, box, picture(kind), el("strong", {}, title), note);
   });
   update();
-  const ready = Object.entries(MACHINES).filter(([id, machine]) => service(machine[3]) && (id !== "oldwindows" || service("samba").settings.some((setting) => setting.key === "legacy" && setting.value)) && (id !== "mister" || data.shares.some((share) => share.id === "mister")));
   return el("div", { class: "whole guide" },
     el("form", { class: "card", onsubmit: (event) => {
       event.preventDefault();
       attempt(go, async () => {
-        await startJob("quick_setup", { devices: [...picked], password: password.value });
+        const keep = [...done].filter((id) => !leaving.has(id));
+        const needed = new Set([...picked, ...keep].flatMap(uses));
+        const gone = [...new Set([...leaving].flatMap(uses))].filter((id) => service(id));
+        const lost = gone.filter((id) => !needed.has(id)).map((id) => service(id).title), kept = gone.filter((id) => needed.has(id)).map((id) => service(id).title);
+        if (leaving.size && !confirm(`${lost.length ? `Uninstall ${lost.join(", ")}? Settings for ${lost.length > 1 ? "them" : "it"} are lost, but your games and saves stay.` : "Save these changes?"}${kept.length ? ` ${kept.join(", ")} stays, because other machines you ticked use it.` : ""}`)) return;
+        await startJob("quick_setup", { devices: [...picked], password: password.value, keep, remove: [...leaving] });
+        leaving.clear();
         password.value = "";
       });
-    } }, el("h2", {}, el("b", {}, "1"), "What Do You Want to Connect?"), el("div", { class: "machines" }, choices),
+    } }, el("h2", {}, el("b", {}, "1"), "What Do You Want to Connect?"), el("div", { class: "machines" }, choices), done.size ? el("p", { class: "soft" }, "Tick a machine to add it, or untick it to uninstall what only that machine uses. Your games and saves always stay. To just switch something off, go to ", el("a", { href: "#services" }, "Services"), ".") : "",
       el("h2", {}, el("b", {}, "2"), "Choose a Password for Your Machines"), el("label", { for: "setup-password" }, "Share password"), password, hint, go),
     el("section", { class: "card" }, el("h2", {}, el("b", {}, "3"), "Add Your Games"),
       el("p", {}, "Already have them on a Synology or another NAS? RetroLink can use them from there without copying anything."),
@@ -688,12 +719,14 @@ function filesPage() {
       const name = prompt("Name of the new folder");
       if (name?.trim()) { await call("folder_make", { path: inside(name.trim()) }); await open(path_); }
     }, "quiet");
+    const work = (method, name) => startJob(method, { path: inside(name) });
     const mount = (name) => { more.image = inside(name); location.hash = "#discs"; };
     area.replaceChildren(el("div", { class: "crumbs" }, crumbs), problem ? el("p", { class: "bad" }, problem) : "",
       el("div", { class: "buttons" }, button([icon("plus"), "Upload Files"], () => input.click()), make, input),
       list.folders.length + list.files.length ? el("ul", { class: "listing" },
         list.folders.map((name) => el("li", {}, button([icon("shares"), name], () => open(inside(name)), "plain"))),
-        list.files.map(([name, bytes, image]) => el("li", {}, el("span", { class: "file" }, icon(image ? "discs" : "logs"), name), el("span", { class: "soft mono" }, size(bytes)), image ? button("Mount", () => mount(name), "quiet small") : ""))) : problem ? "" : el("p", { class: "soft empty" }, "This folder is empty. Drop files here to upload them."));
+        list.files.map(([name, bytes, image]) => el("li", {}, el("span", { class: "file" }, icon(image ? "discs" : "logs"), name), el("span", { class: "soft mono" }, size(bytes)), /\.(zip|7z|rar|lha|lzh|arj|cab|zoo|tar|tgz|tar\.gz)$/i.test(name) ? button("Unpack", () => work("unpack", name), "quiet small") : "",
+          /\.(cue|gdi|iso)$/i.test(name) ? button("Make CHD", () => work("squeeze", name), "quiet small") : "", image ? button("Mount", () => mount(name), "quiet small") : ""))) : problem ? "" : el("p", { class: "soft empty" }, "This folder is empty. Drop files here to upload them."));
   };
   const send = async (files) => {
     if (!files.length) return;
@@ -1146,9 +1179,9 @@ function risks() {
     has("samba") && has("netatalk") && on("netatalk", "guest") && [true, "Mac Guests", "Can open files without a password, but not change them.", "services/netatalk", ["Mac Guests", true, set("netatalk", { guest: false })]],
     has("netatalk") && [!on("netatalk", "legacy") && !on("netatalk", "appletalk"), "Old Mac Logins", on("netatalk", "legacy") || on("netatalk", "appletalk") ? "On. Old Macs send the share password unprotected." : "Off", "services/netatalk", ["Old Mac Logins", on("netatalk", "legacy") || on("netatalk", "appletalk"), set("netatalk", on("netatalk", "legacy") || on("netatalk", "appletalk") ? { legacy: false, appletalk: false } : { legacy: true, appletalk: true })]],
     has("ftp") && [!running("ftp"), "FTP", running("ftp") ? "On. It sends the share password unprotected." : "Off", "services/ftp", ["FTP", running("ftp"), () => startJob("control", { service: "ftp", action: running("ftp") ? "stop" : "start" })]],
-    has("webfiles") && [!running("webfiles"), "Web Downloads", running("webfiles") ? "On. Any device can read your files, but not change them." : "Off", "services/webfiles", ["Web Downloads", running("webfiles"), () => startJob("control", { service: "webfiles", action: running("webfiles") ? "stop" : "start" })]],
+    ...[["webfiles", "Web Downloads"], ["gopher", "Gopher"]].map(([id, name]) => has(id) && [!running(id), name, running(id) ? "On. Any device can read your files, but not change them." : "Off", `services/${id}`, [name, running(id), () => startJob("control", { service: id, action: running(id) ? "stop" : "start" })]]),
     has("etherdfs") && [on("etherdfs", "read_only"), "DOS PCs can change files", on("etherdfs", "read_only") ? "No, the DOS drive is read-only." : "Yes. The DOS drive has no password, so any device on your network could too.", "services/etherdfs", ["DOS PCs can change files", !on("etherdfs", "read_only"), set("etherdfs", { read_only: !on("etherdfs", "read_only") })]],
-    ...[["udpfs", "PS2"], ["ps3netsrv", "PS3"], ["tnfs", "8-bit computers"]].map(([id, name]) => has(id) && [!on(id, "writable"), `${name} can change files`, on(id, "writable") ? "Yes. There is no password, so any device could too." : "No, read-only.", `services/${id}`, [`${name} can change files`, on(id, "writable"), set(id, { writable: !on(id, "writable") })]]),
+    ...[["udpfs", "PS2"], ["ps3netsrv", "PS3"], ["tnfs", "8-bit computers"], ["nfs", "NFS devices"]].map(([id, name]) => has(id) && [!on(id, "writable"), `${name} can change files`, on(id, "writable") ? "Yes. There is no password, so any device could too." : "No, read-only.", `services/${id}`, [`${name} can change files`, on(id, "writable"), set(id, { writable: !on(id, "writable") })]]),
     ...data.nas.map((nas) => [!nas.writable, `NAS ${nas.name}`, nas.writable ? "Devices can change files on it." : "Read-only", "storage/nas"]),
     [false, "This Web App", "Uses plain HTTP, so others on your network could see what you do here.", "settings/access"],
   ].filter(Boolean);

@@ -1,4 +1,4 @@
 """RetroLink: a file server for retro computers and consoles."""
 
 NAME = "RetroLink"
-__version__ = "0.1.0"
+__version__ = "0.2.0"

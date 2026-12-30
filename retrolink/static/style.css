@@ -246,3 +246,4 @@ button.plain { min-height: 0; padding: .15rem .4rem; margin-left: -.4rem; backgr
 .disc-line { display: flex; gap: .5rem; align-items: center; margin: .4rem 0; } .disc-line > :first-child:not(button) { flex: 1; min-width: 0; margin: 0; } .disc-line button { margin: 0; flex: none; height: 2.5rem; min-height: 2.5rem; }
 .dot.live::before { animation: flash 1.6s ease-in-out infinite; } @keyframes flash { 50% { opacity: .2; } } @media (prefers-reduced-motion: reduce) { .dot.live::before { animation: none; } }
 .count { font-size: 1.25rem; flex-wrap: wrap; line-height: 1.7rem; padding-top: .25rem; } .count span { white-space: nowrap; }
+.machine.done { border-color: var(--teal); } .machine:has(.bad) { border-color: var(--red); }

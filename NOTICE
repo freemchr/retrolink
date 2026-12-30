@@ -26,3 +26,7 @@ SOFTWARE.
 Photos in retrolink/static/img come from Wikimedia Commons under their own licences, listed in
 retrolink/static/img/CREDITS.md. Fonts in retrolink/static/fonts are under the SIL Open Font License,
 in LICENSE.txt there. Neither is covered by the MIT licence.
+
+RetroLink downloads these programs from their own projects when you install the service that uses them. They are not part
+of RetroLink and keep their own licences: WRP (Apache 2.0), Open OSCAR Server (MIT), mTCP NetDrive (GPL 3), ADTPro (GPL 2),
+tnfsd (MIT), ps3netsrv, udpfsd and netiso-srv.
