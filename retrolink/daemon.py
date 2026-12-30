@@ -175,6 +175,9 @@ class Api:
     def do_job(self, token):
         return self.job.describe() if self.job else None
 
+    def do_quick_setup(self, token, devices, password):
+        return self.start("Setting everything up", lambda engine: engine.quick_setup(devices, password))
+
     def do_install(self, token, service, settings):
         if not isinstance(settings, dict):
             raise RetroLinkError("Bad request")

@@ -149,6 +149,37 @@ class MonitorTests(Case):
             with self.assertRaises(RetroLinkError, msg=bad):
                 self.engine.share_add("Bad", bad)
 
+    def test_quick_setup(self):
+        for bad in ([], ["toaster"], "mac", [1]):
+            with self.assertRaises(RetroLinkError):
+                self.engine.quick_setup(bad, "secret1")
+        with self.assertRaises(RetroLinkError):
+            self.engine.quick_setup(["mac"], "x")
+        self.assertEqual([s["id"] for s in self.engine.overview()["services"] if s["installed"]], [])
+        self.engine.quick_setup(["mac", "oldwindows", "mister"], "secret1")
+        smb, afp = (self.root / "etc/samba/smb.conf").read_text(), (self.root / "etc/netatalk/afp.conf").read_text()
+        self.assertIn("server min protocol = CORE", smb)
+        self.assertIn("streams_xattr", smb)
+        self.assertIn("[mister]", smb)
+        self.assertIn("uams_clrtxt.so", afp)
+        self.assertTrue(self.engine.overview()["share_password_set"])
+        self.engine.quick_setup(["windows"])        # adding more later needs no new password, and keeps SMB1 on
+        self.assertIn("server min protocol = CORE", (self.root / "etc/samba/smb.conf").read_text())
+
+    def test_networks_and_guests(self):
+        self.engine.install("samba", {"networks": "192.168.1.0/24, fd00::/64", "mac_details": True})
+        self.engine.install("netatalk", {"networks": "192.168.1.0/24", "guest": True, "links": True})
+        smb, afp = (self.root / "etc/samba/smb.conf").read_text(), (self.root / "etc/netatalk/afp.conf").read_text()
+        self.assertIn("hosts allow = 127.0.0.1 ::1 fe80::/10 192.168.1.0/24 fd00::/64\n   hosts deny = ALL", smb)
+        self.assertIn("full_audit catia fruit streams_xattr", smb)
+        for line in ("uams_guest.so", "rwlist = ", "follow symlinks = yes", "hosts allow = 127.0.0.1"):
+            self.assertIn(line, afp)
+        for bad in ("192.168.1.5/24", "x", "1.1.1.1\nx = y", 5):
+            with self.assertRaises(RetroLinkError):
+                self.engine.install("samba", {"networks": bad})
+        self.engine.share_add("all", "/")
+        self.assertIn("path = ", (self.root / "etc/samba/smb.conf").read_text().split("[all]")[1])
+
     def test_layout_share_access(self):
         self.engine.install("samba")
         self.engine.set_layout("mister", True)

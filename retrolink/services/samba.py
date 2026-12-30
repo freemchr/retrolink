@@ -1,4 +1,4 @@
-from .base import Service, Setting
+from .base import NETWORKS, Service, Setting, allowed
 
 
 class Samba(Service):
@@ -15,13 +15,17 @@ class Samba(Service):
                 help="Needed by Open PS2 Loader, Windows 9x/XP and DOS. SMB1 and its old password "
                      "types are easy to attack, so only turn this on for a trusted network."),
         Setting("workgroup", "Workgroup", "text", "WORKGROUP", pattern=r"[A-Za-z0-9_-]{1,15}"),
+        Setting("mac_details", "Keep Mac file details", default=False,
+                help="Keeps the icons and resource forks of classic Mac files, in the same way as Netatalk. "
+                     "Turn it on if both Macs and PCs use the same files."),
+        NETWORKS,
     )
-    help = "Connect to \\\\{host}\\retrolink with the user '{user}' and the share password."
+    help = "Open \\\\{host} with the user '{user}' and the share password."
 
     def files(self, ctx):
         legacy = ctx.settings["legacy"]
         protocol = ("""\
-   server min protocol = LANMAN1
+   server min protocol = CORE
    lanman auth = yes
    ntlm auth = ntlmv1-permitted
 """ if legacy else """\
@@ -29,6 +33,17 @@ class Samba(Service):
    disable netbios = yes
    smb ports = 445
 """)
+        networks = ctx.settings["networks"]
+        limits = f"   hosts allow = {allowed(networks)}\n   hosts deny = ALL\n" if networks else ""
+        mac = ctx.settings["mac_details"]
+        fruit = """\
+   fruit:metadata = netatalk
+   fruit:resource = file
+   fruit:encoding = native
+   fruit:veto_appledouble = no
+   fruit:wipe_intentionally_left_blank_rfork = yes
+   fruit:delete_empty_adfiles = yes
+""" if mac else ""
         text = f"""\
 # Written by RetroLink. Changes will be lost.
 [global]
@@ -46,7 +61,7 @@ class Samba(Service):
    log file = /var/log/samba/log.%m
    max log size = 1000
    deadtime = 30
-   vfs objects = full_audit
+{limits}{fruit}   vfs objects = full_audit{" catia fruit streams_xattr" if mac else ""}
    full_audit:prefix = %I|%S
    full_audit:success = openat
    full_audit:failure = none
@@ -59,7 +74,7 @@ class Samba(Service):
 
     @staticmethod
     def share(share, ctx):
-        # Layout links point to ../roms, outside the share, hence "wide links".
+        # Layouts are links to ../roms, and folders may link to a NAS, hence "wide links".
         # SMB clients can't create such links because unix extensions are off.
         return f"""\
 [{share.id}]
@@ -70,7 +85,8 @@ class Samba(Service):
    read only = {"yes" if share.read_only else "no"}
    create mask = 0664
    directory mask = 2775
-""" + ("   wide links = yes\n" if share.layout else "")
+   wide links = yes
+"""
 
     def units(self, ctx):
         return {"smbd.service": True, "nmbd.service": ctx.settings["legacy"]}

@@ -24,6 +24,20 @@ LOCK = "/run/lock/retrolink.lock"
 POLICY = "/usr/sbin/policy-rc.d"
 
 
+# What the setup guide installs for each kind of device
+DEVICES = {
+    "mac": {"netatalk": {"legacy": True, "appletalk": True, "links": True}},
+    "dos": {"etherdfs": {}},
+    "windows": {"samba": {}},
+    "oldwindows": {"samba": {"legacy": True}},
+    "mister": {"samba": {}},
+    "other": {"ftp": {}},
+    "ps2": {"udpfs": {}},
+    "ps3": {"ps3netsrv": {}},
+    "xbox360": {"netiso": {}},
+}
+
+
 class Engine:
     def __init__(self, system=None):
         self.system = system or System()
@@ -377,11 +391,14 @@ class Engine:
                                 *(other.lower() for other in state["shares"])}:
                 raise RetroLinkError("That name is already in use")
             new = f"shares/{name.lower().replace(' ', '-')}"
-            if folder in ("", new):
+            if folder == "/":           # all of it
+                folder = ""
+            elif folder in ("", new):
                 folder = new
                 storage = config.load_config(self.system)["storage"]
                 self.as_user("mkdir", "-p", self.system.path(f"{storage}/{folder}"), quiet=True)
-            self.shared_folder(state, folder)
+            if folder:
+                self.shared_folder(state, folder)
             state["shares"][name] = {"folder": folder, "smb": smb is True, "afp": afp is True,
                                      "read_only": read_only is True}
             self.refresh_shares(state)
@@ -558,16 +575,59 @@ class Engine:
         user = config.load_config(self.system)["user"]
         return self.system.run("pdbedit", "-u", user, check=False, quiet=True)[0] == 0
 
-    def set_share_password(self, password):
-        """Used by SMB, AFP and FTP. Never stored by RetroLink itself."""
+    def quick_setup(self, devices, password=""):
+        """Install everything the chosen devices need. Services that are there already keep their other settings."""
+        if not isinstance(devices, list) or not devices or not all(
+                isinstance(name, str) and name in DEVICES for name in devices):
+            raise RetroLinkError("Choose at least one device")
+        before = config.load_state(self.system)
+        wanted = {}
+        for name in devices:
+            for service, settings in DEVICES[name].items():
+                wanted.setdefault(service, {}).update(settings)
+        if not password and (not before["share_password_set"]
+                             or "samba" in wanted and "samba" not in before["services"]):
+            raise RetroLinkError("Choose a share password")
+        if password:
+            self.check_share_password(before, password)
+        both = {*wanted, *before["services"]}
+        if {"samba", "netatalk"} <= both:       # keep Mac files whole when PCs use them too
+            wanted.setdefault("samba", {})["mac_details"] = True
+        failed = []
+        for service, settings in wanted.items():
+            try:
+                try:
+                    self.install(service, settings)
+                except RetroLinkError as exc:
+                    if not settings.get("appletalk"):
+                        raise
+                    self.log(f"AppleTalk is not available here ({exc}). Continuing without it")
+                    self.install(service, {**settings, "appletalk": False})
+            except RetroLinkError as exc:
+                self.log(f"Error: {exc}")
+                failed.append(f"{SERVICES[service].name}: {exc}")
+        if "mister" in devices:
+            self.set_layout("mister", True)
+        if password:
+            self.set_share_password(password)
+        if failed:
+            raise RetroLinkError("Some parts did not work. " + " ".join(failed))
+        self.log("Everything is ready")
+
+    @staticmethod
+    def check_share_password(state, password):
         if not isinstance(password, str) or not 6 <= len(password) <= 64 or not password.isascii() \
                 or not password.isprintable() or ":" in password:
             raise RetroLinkError("Use 6 to 64 plain letters, digits and symbols, without ':'")
+        if auth.verify(password, state["web_password"]):
+            raise RetroLinkError("Use a different password from the web app: "
+                                 "old devices send this one unprotected")
+
+    def set_share_password(self, password):
+        """Used by SMB, AFP and FTP. Never stored by RetroLink itself."""
         with self.changing():
             state = config.load_state(self.system)
-            if auth.verify(password, state["web_password"]):
-                raise RetroLinkError("Use a different password from the web app: "
-                                     "old devices send this one unprotected")
+            self.check_share_password(state, password)
             user = config.load_config(self.system)["user"]
             self.system.run("chpasswd", input=f"{user}:{password}\n", quiet=True)
             if self.system.has("smbpasswd"):
@@ -620,6 +680,7 @@ class Engine:
                 "layouts": list(service.layouts),
                 "settings": [{"key": s.key, "label": s.label, "type": s.type, "help": s.help,
                               "choices": list(interfaces() if s.type == "interface" else s.choices),
+                              "optional": s.type == "text" and s.default == "",
                               "value": settings[s.key]}
                              for s in service.settings],
             })

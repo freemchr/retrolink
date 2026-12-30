@@ -1,7 +1,7 @@
 """File sharing for vintage Macs, DOS machines and anything with FTP."""
 
 from ..system import RetroLinkError
-from .base import Service, Setting, interfaces, unit
+from .base import NETWORKS, Service, Setting, allowed, interfaces, unit
 
 
 def interface_setting(help):
@@ -31,6 +31,11 @@ class Netatalk(Service):
             Setting("appletalk", "Support AppleTalk (System 6 to Mac OS 8)", default=False,
                     help="Makes RetroLink appear in the Chooser. Also turns on older logins."),
             interface_setting("The connection your Macs are on. Only used for AppleTalk."),
+            Setting("guest", "Let guests look", default=False,
+                    help="Guests can open files without a password, but not change them."),
+            Setting("links", "Follow links between folders", default=False,
+                    help="Needed for games on a NAS that are linked into other folders."),
+            NETWORKS,
         )
 
     def packages_for(self, ctx):
@@ -46,7 +51,11 @@ class Netatalk(Service):
     def files(self, ctx):
         appletalk = ctx.settings["appletalk"]
         old = ctx.settings["legacy"] or appletalk
-        logins = "uams_dhx2.so" + (" uams_dhx.so uams_clrtxt.so" if old else "")
+        guest, networks = ctx.settings["guest"], ctx.settings["networks"]
+        extra = (f"rwlist = {ctx.user}\n" if guest else "") + (
+            "follow symlinks = yes\n" if ctx.settings["links"] else "") + (
+            f"hosts allow = {allowed(networks)}\n" if networks else "")
+        logins = ("uams_guest.so " if guest else "") + "uams_dhx2.so" + (" uams_dhx.so uams_clrtxt.so" if old else "")
         files = {"/etc/netatalk/afp.conf": f"""\
 ; Written by RetroLink. Changes will be lost.
 [Global]
@@ -59,11 +68,11 @@ spotlight = no
 """ + "".join(f"""
 [{"RetroLink" if share.id == "retrolink" else share.id}]
 path = {ctx.storage}{share.folder and "/"}{share.folder}
-valid users = {ctx.user}
+valid users = {ctx.user}{" nobody" if guest else ""}
 read only = {"yes" if share.read_only else "no"}
 file perm = 0664
 directory perm = 2775
-""" for share in ctx.shares if share.afp)}
+{extra}""" for share in ctx.shares if share.afp)}
         if appletalk:
             # Debian starts both at once, and then the Chooser misses this server after a restart
             files["/etc/systemd/system/netatalk.service.d/retrolink.conf"] = (

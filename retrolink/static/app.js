@@ -98,14 +98,11 @@ function showLogin() {
         submit.disabled = false;
       }
     },
-  }, el("div", {}, el("h1", {}, "Sign in to RetroLink"), el("p", { class: "host soft" }, icon("devices"), location.hostname)),
-    el("div", {}, el("label", { for: "user" }, "User name"), el("div", { class: "secret" }, icon("clients"), user)),
+  }, el("div", {}, el("label", { for: "user" }, "User name"), el("div", { class: "secret" }, icon("clients"), user)),
     el("div", {}, el("label", { for: "password" }, "Password"), el("div", { class: "secret" }, icon("lock"), password, eye)),
-    el("label", { class: "check", for: "remember" }, remember, "Remember me for 30 days"), error, submit,
-    el("p", { class: "host soft line" }, icon("shield"), "For your home network only"));
+    el("label", { class: "check", for: "remember" }, remember, "Remember me for 30 days"), error, submit);
   main.replaceChildren(el("div", { class: "welcome" },
-    el("div", { class: "hero" }, brand(), el("img", { src: "/img/hero.webp", alt: "", width: 1200, height: 820 }), el("p", {}, "Your retro world, connected.")),
-    el("div", { class: "login" }, form)));
+    el("div", { class: "login" }, brand(), form)));
   user.focus();
 }
 
@@ -130,7 +127,7 @@ function when(time) {
   return new Date(time * 1000).toLocaleDateString();
 }
 
-const loading = () => el("span", { class: "loading" }, "LOADING");
+const loading = () => el("span", { class: "loading", role: "status", "aria-label": "Loading" });
 const card = (name, title, ...content) => el("section", { class: "card" }, el("h2", {}, icon(name), title), ...content);
 const bar = (part, style = "") => el("div", { class: `bar ${style}` }, el("div", { style: { width: `${Math.max(0, Math.min(100, part * 100))}%` } }));
 const table = (headings, rows, style = "") => el("table", { class: style }, el("thead", {}, el("tr", {}, headings.map((text) => el("th", { scope: "col" }, text)))), el("tbody", {}, rows));
@@ -297,7 +294,7 @@ function settingsForm(service) {
         el("label", { class: "check", for: id }, input, setting.label), el("p", { class: "soft" }, setting.help)) };
     }
     const input = setting.type === "text"
-      ? el("input", { type: "text", id, value: setting.value, required: true })
+      ? el("input", { type: "text", id, value: setting.value, required: !setting.optional })
       : el("select", { id }, setting.choices.map((choice) => el("option", { selected: choice === setting.value }, choice)));
     return { key: setting.key, read: () => input.value.trim(), node: el("div", {},
       el("label", { for: id }, setting.label), input, el("p", { class: "soft" }, setting.help)) };
@@ -436,6 +433,56 @@ const path = (text) => el("span", { class: "mono" }, text.split(/(?<=\/)/).flatM
 const chip = (text) => el("span", { class: "chip" }, text);
 const tile = (name, title, ...value) => el("section", { class: "card tile" }, icon(name), el("div", {}, el("h3", {}, title), el("p", { class: "big" }, ...value)));
 const protocols = (ids) => ids.map((id) => chip(data.services.find((service) => service.id === id)?.protocol || id));
+
+/* -- setup guide ------------------------------------------------------------ */
+
+const wholeShare = () => (data.shares.find((share) => share.smb && !share.folder) || { id: "" }).id;
+const MACHINES = {
+  mac: ["Classic Mac", "System 7 to Mac OS X", "mac", "netatalk", () => [el("p", {}, `In the Chooser, click AppleShare and pick ${data.hostname}. On Mac OS X, use Go → Connect to Server with:`), copyable(`afp://${data.ip}`)]],
+  dos: ["DOS PC", "Appears as drive F:", "dos", "etherdfs", () => [link("Make the setup disk", "#services/etherdfs"), "Then start it on the DOS PC by typing CONNECT."]],
+  windows: ["Modern computer", "Windows 10 and 11, macOS, Linux", "windows", "samba", () => ["Open this in File Explorer:", copyable(`\\\\${data.ip}\\${wholeShare()}`)]],
+  oldwindows: ["Old Windows", "Windows 95 to XP", "dos", "samba", () => ["Turns on the old SMB1 protocol. Open Network Neighborhood, or run:", copyable(`\\\\${data.hostname}\\${wholeShare()}`)]],
+  mister: ["MiSTer FPGA", "Reads games over the network", "mister", "samba", () => ["In MiSTer's cifs_mount.ini, set SERVER, SHARE, USERNAME and PASSWORD:", copyable(`SERVER="${data.ip}"`), copyable('SHARE="mister"'), copyable(`USERNAME="${data.user}"`)]],
+  other: ["Atari, Amiga and others", "Anything with an FTP program", "atari", "ftp", () => ["In your FTP program, connect to:", copyable(data.ip)]],
+  ps2: ["PlayStation 2", "OPL or Neutrino", "playstation", "udpfs"],
+  ps3: ["PlayStation 3", "webMAN MOD", "playstation", "ps3netsrv"],
+  xbox360: ["Xbox 360", "NetISO plugin", "xbox", "netiso"],
+};
+const picked = new Set();
+
+function setupPage() {
+  const go = el("button", {}, "Set everything up");
+  const needs = () => !data.share_password_set || (!service("samba") && [...picked].some((id) => MACHINES[id][3] === "samba"));
+  const password = el("input", { type: "password", id: "setup-password", autocomplete: "new-password", minlength: 6 });
+  const hint = el("p", { class: "soft" });
+  const update = () => {
+    go.disabled = !picked.size;
+    password.required = needs();
+    password.maxLength = picked.has("mac") ? 8 : 64;
+    hint.textContent = `${needs() ? "" : "Leave empty to keep the one you have. "}Your machines sign in as '${data.user}' with this password. ${picked.has("mac") ? "Classic Macs only accept 6 to 8 characters here." : "Use at least 6 characters, and not your web app password."}`;
+  };
+  const choices = Object.entries(MACHINES).map(([id, [title, text, kind]]) => {
+    const box = el("input", { type: "checkbox", id: `machine-${id}`, checked: picked.has(id), onchange: () => { picked[box.checked ? "add" : "delete"](id); update(); } });
+    return el("label", { class: "machine", for: `machine-${id}` }, box, picture(kind), el("strong", {}, title), el("span", { class: "soft" }, text));
+  });
+  update();
+  const ready = Object.entries(MACHINES).filter(([id, machine]) => service(machine[3]) && (id !== "oldwindows" || service("samba").settings.some((setting) => setting.key === "legacy" && setting.value)) && (id !== "mister" || data.shares.some((share) => share.id === "mister")));
+  return el("div", { class: "whole guide" },
+    el("form", { class: "card", onsubmit: (event) => {
+      event.preventDefault();
+      attempt(go, async () => {
+        await startJob("quick_setup", { devices: [...picked], password: password.value });
+        password.value = "";
+      });
+    } }, el("h2", {}, el("b", {}, "1"), "What do you want to connect?"), el("div", { class: "machines" }, choices),
+      el("h2", {}, el("b", {}, "2"), "Choose a password for your machines"), el("label", { for: "setup-password" }, "Share password"), password, hint, go),
+    el("section", { class: "card" }, el("h2", {}, el("b", {}, "3"), "Add your games"),
+      el("p", {}, "Already have them on a Synology or another NAS? RetroLink can use them from there without copying anything."),
+      link("Connect a NAS", "#storage/nas", "storage"),
+      el("p", { class: "soft" }, "Or copy them into the 'roms' folder from a modern computer.")),
+    ready.length ? el("section", { class: "card" }, el("h2", {}, el("b", {}, "4"), "Connect your machines"), ready.map(([, [title, , kind, id, how]]) =>
+      el("div", { class: "connect" }, picture(kind), el("div", {}, el("h3", {}, title), how ? how() : el("p", {}, service(id).help))))) : "");
+}
 
 function devicesPage(chosen) {
   const online = live.devices.filter((device) => device.online);
@@ -597,8 +644,8 @@ function newShare() {
   const afp = check("share-afp", "AFP: classic Macs", Boolean(service("netatalk")));
   const access = field("share-access", "Access", {}, [["rw", "Read/write"], ["ro", "Read-only"]]);
   const submit = el("button", {}, "Create share");
-  return el("aside", { class: "card panel", id: "panel", "aria-label": "Create share" }, el("h2", {}, icon("plus"), "Create share"), el("p", { class: "soft" }, `Share any folder inside ${data.storage}, or a connected NAS. Leave the folder empty to make a new one.`),
-    el("form", { onsubmit: (event) => { event.preventDefault(); attempt(submit, () => startJob("share_add", { name: name.input.value.trim(), folder: folder.input.value.trim().replace(/^\/+|\/+$/g, ""), smb: smb.input.checked, afp: afp.input.checked, read_only: access.input.value === "ro" })); } }, name.node, el("div", {}, folder.node, folders), smb.node, afp.node, access.node, submit), el("p", {}, el("a", { href: "#shares" }, "Close")));
+  return el("aside", { class: "card panel", id: "panel", "aria-label": "Create share" }, el("h2", {}, icon("plus"), "Create share"), el("p", { class: "soft" }, `Share any folder inside ${data.storage}, or a connected NAS. Leave the folder empty to make a new one, or enter / for everything.`),
+    el("form", { onsubmit: (event) => { event.preventDefault(); attempt(submit, () => startJob("share_add", { name: name.input.value.trim(), folder: folder.input.value.trim().replace(/(?!^)\/+$|^\/+(?=.)/g, ""), smb: smb.input.checked, afp: afp.input.checked, read_only: access.input.value === "ro" })); } }, name.node, el("div", {}, folder.node, folders), smb.node, afp.node, access.node, submit), el("p", {}, el("a", { href: "#shares" }, "Close")));
 }
 
 let fileFilter = "";
@@ -690,7 +737,7 @@ function networkPage() {
     results ? card("health", results.every((item) => item.good) ? "Diagnostics: no problems found" : "Diagnostics", el("div", { class: "checks" }, results.map((item) => el("p", {}, el("span", { class: `act ${item.good ? "written" : "failed"}` }, icon(item.good ? "check" : "cross"), el("strong", {}, item.name)), el("span", {}, item.text))))) : "",
     el("div", { class: "split wide-left" },
       card("devices", "Local network", el("div", { class: "map" },
-        el("div", { class: "node" }, photo("router"), el("p", {}, el("strong", {}, "Router"), el("span", { class: "mono" }, net ? net.gateway || "Not found" : "…"))),
+        el("div", { class: "node" }, el("span", { class: "generic" }, icon("router")), el("p", {}, el("strong", {}, "Router"), el("span", { class: "mono" }, net ? net.gateway || "Not found" : "…"))),
         el("div", { class: "wire" }),
         el("div", { class: "node server" }, el("span", { class: "hub" }, el("img", { src: "/icon.svg", alt: "" })), el("p", {}, el("strong", {}, data.hostname), el("span", { class: "mono" }, data.ip), pill("running", "Online"))),
         near.length ? el("div", { class: "branches" }, near.map((device) => el("a", { href: `#devices/${idOf(device)}`, class: device.online ? "" : "away" }, el("span", { class: "photo" }, picture(device.kind)), el("strong", {}, deviceName(device)), el("span", { class: "mono" }, device.online ? device.ip || "No IP address" : "Offline")))) : el("p", { class: "soft" }, "Devices appear here when they connect."))),
@@ -835,7 +882,7 @@ function generalSettings() {
 }
 
 const accessSettings = () => card("clients", "Users & access", el("p", {}, `Devices sign in as '${data.user}'. This web app has its own user name and password.`), data.share_password_set ? "" : el("p", { class: "warn" }, icon("warning"), "The share password isn't set yet, so devices can't sign in."), sharePassword(), webLogin(),
-  el("div", { class: "buttons end" }, button("Sign out", async () => { try { await call("logout"); } catch { /* signed out either way */ } showLogin(); }, "quiet"), button("Sign out everywhere", async () => { await call("sign_out_everyone"); showLogin(); }, "danger")));
+  el("div", { class: "buttons end" }, button("Sign out", leave, "quiet"), button("Sign out everywhere", async () => { await call("sign_out_everyone"); showLogin(); }, "danger")));
 
 function sharePassword() {
   const first = field("share-password", "New share password", { type: "password", autocomplete: "new-password", required: true });
@@ -910,7 +957,6 @@ const CREDITS = [
   ["ThinkPad X220", "Robert Kloosterhuis", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:ThinkPad_X220.jpg"],
   ["Hard disk", "Evan-Amos", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Laptop-hard-drive-exposed.jpg"],
   ["SSD", "Jacek Halicki", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:2023_Nap%C4%99d_SSD_GoodRam_CX100_120GB.jpg"],
-  ["Router", "Evan-Amos", "Public domain", "", "https://commons.wikimedia.org/wiki/File:Linksys-Wireless-G-Router.jpg"],
   ["Synology NAS", "DYVER", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Synology_Disk_Station_DS223J_-_NAS-Server.jpg"],
 ];
 
@@ -918,7 +964,7 @@ function creditSettings() {
   const out = (text, href) => el("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
   return card("info", "Credits", el("p", {}, "The photos come from Wikimedia Commons. Their backgrounds were removed, and they were made smaller. Changed photos keep their original licence."),
     table(["Photo", "By", "Licence"], CREDITS.map(([name, by, licence, terms, page]) => el("tr", {}, cells(out(name, page), by, terms ? out(licence, terms) : licence)))),
-    el("p", {}, "Fonts: Figtree, JetBrains Mono and Press Start 2P, under the SIL Open Font License."),
+    el("p", {}, "Fonts: Figtree and JetBrains Mono, under the SIL Open Font License."),
     el("p", {}, "The folder names for each system come from RetroNAS. Product names and logos belong to their owners, who have no part in RetroLink."));
 }
 
@@ -1014,7 +1060,7 @@ async function watchJob() {
 
 /* -- pages ------------------------------------------------------------------ */
 
-const PAGES = { overview: ["Overview", overviewPage], services: ["Services", servicesPage], devices: ["Devices", devicesPage], shares: ["Shares", sharesPage], storage: ["Storage", storagePage], network: ["Network", networkPage], logs: ["Logs", logsPage], settings: ["Settings", settingsPage] };
+const PAGES = { overview: ["Overview", overviewPage], setup: ["Setup guide", setupPage], services: ["Services", servicesPage], devices: ["Devices", devicesPage], shares: ["Shares", sharesPage], storage: ["Storage", storagePage], network: ["Network", networkPage], logs: ["Logs", logsPage], settings: ["Settings", settingsPage] };
 const LIVE = ["overview"];
 const DETAILED = ["shares", "storage"];
 
@@ -1087,9 +1133,18 @@ async function tick() {
 async function begin() {
   await refresh();
   signedIn = true;
+  if (!installed().length && !location.hash) location.hash = "setup";
   document.body.classList.remove("signed-out");
   watchJob();
 }
+
+async function leave() {
+  try { await call("logout"); } catch { /* signed out either way */ }
+  showLogin();
+}
+const signOut = document.getElementById("sign-out");
+signOut.append(icon("exit"), "Sign out");
+signOut.addEventListener("click", leave);
 
 function closeJob() {
   jobBox.hidden = true;
@@ -1108,23 +1163,13 @@ setInterval(tick, 5000);
 
 applyLook();
 
-/* The start screen. It plays once per browser tab, and any key or click skips it. */
 const boot = document.getElementById("boot");
-const played = new Promise((resolve) => {
-  if (sessionStorage.getItem("booted") || matchMedia("(prefers-reduced-motion: reduce)").matches) return resolve();
-  setTimeout(resolve, 1900);
-  boot.addEventListener("click", resolve, { once: true });
-  document.addEventListener("keydown", resolve, { once: true });
-});
-begin().then(() => true, (error) => {
-  if (main.querySelector(".login")) return true;
-  boot.classList.add("stopped");
-  boot.firstElementChild.replaceChildren(el("p", {}, "?DEVICE NOT PRESENT  ERROR"), el("p", {}, "READY."), el("p", {}, error.message), el("button", { type: "button", onclick: () => location.reload() }, "Try again"));
-  return false;
-}).then(async (good) => {
-  if (!good) return;
-  await played;
-  sessionStorage.setItem("booted", "1");
-  boot.remove();
-  document.getElementById("user")?.focus();
+begin().then(() => boot.remove(), (error) => {
+  if (main.querySelector(".login")) {
+    boot.remove();
+    document.getElementById("user").focus();
+    return;
+  }
+  boot.firstElementChild.lastElementChild.remove();
+  boot.firstElementChild.append(el("p", {}, error.message), el("button", { type: "button", onclick: () => location.reload() }, "Try again"));
 });

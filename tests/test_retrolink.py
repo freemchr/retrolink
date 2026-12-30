@@ -104,7 +104,7 @@ class EngineTests(Case):
         smb.write_text("original")
         self.engine.install("samba")
         self.engine.install("samba", {"legacy": "yes"})
-        self.assertIn("LANMAN1", smb.read_text())
+        self.assertIn("CORE", smb.read_text())
         self.engine.set_layout("mister", True)
         self.assertIn("[mister]", smb.read_text())
         self.engine.set_layout("mister", False)
@@ -287,7 +287,7 @@ class WebTests(Case):
                 break
             time.sleep(0.05)
         self.assertEqual((job["status"], job["error"]), ("done", ""))
-        self.assertIn("LANMAN1", (self.root / "etc/samba/smb.conf").read_text())
+        self.assertIn("CORE", (self.root / "etc/samba/smb.conf").read_text())
         for bad in (("install", {"service": "samba"}), ("control", {"service": "../x", "action": "stop"}),
                     ("call", {}), ("__init__", {}), ("overview", {"extra": 1})):
             self.assertEqual(self.post(bad[0], **bad[1])[0], 400, bad)

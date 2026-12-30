@@ -29,7 +29,7 @@ cd retrolink
 sudo ./install.sh
 ```
 
-Choose a user name and password for the web app when asked, then open `http://<address>:8480`. To keep games on another drive, use `sudo ./install.sh --storage /mnt/games/retrolink`.
+Choose a user name and password for the web app when asked, then open `http://<address>:8480`. The **setup guide** opens by itself: tick the machines you own, choose one password for them, and RetroLink installs and sets up what they need. To keep games on another drive, use `sudo ./install.sh --storage /mnt/games/retrolink`.
 
 To update, run `git pull` and `sudo ./install.sh` again. RetroLink never updates itself.
 

@@ -1,5 +1,6 @@
 """What a service is. Each module in this package defines one or more."""
 
+import ipaddress
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,6 +49,26 @@ class Setting:
         if not isinstance(value, str) or not re.fullmatch(self.pattern, value):
             raise RetroLinkError(f"{self.label} has characters that are not allowed")
         return value
+
+
+class Networks(Setting):
+    """Networks that may connect. Empty means any."""
+
+    def clean(self, value):
+        try:
+            found = [ipaddress.ip_network(word) for word in value.replace(",", " ").split()]
+        except (AttributeError, ValueError):
+            raise RetroLinkError(f"{self.label}: enter networks such as 192.168.1.0/24") from None
+        return " ".join(str(network) for network in found[:20])
+
+
+NETWORKS = Networks("networks", "Only allow these networks", "text", "",
+                    help="Such as 192.168.1.0/24. Separate several with spaces. Leave empty to allow any.")
+
+
+def allowed(networks):
+    """The server itself and link-local addresses always stay allowed."""
+    return f"127.0.0.1 ::1 fe80::/10 {networks}"
 
 
 def interfaces():

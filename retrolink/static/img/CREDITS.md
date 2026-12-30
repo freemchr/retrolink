@@ -1,6 +1,6 @@
 # Photo credits
 
-From Wikimedia Commons. Backgrounds were removed and the photos made smaller. These files are not under RetroLink's MIT licence: each keeps the licence below, and so does `hero.webp`, which combines several (CC BY-SA 3.0 or later).
+From Wikimedia Commons. Backgrounds were removed and the photos made smaller. These files are not under RetroLink's MIT licence: each keeps the licence below.
 
 | Photo | By | Licence | Source |
 |---|---|---|---|
@@ -16,5 +16,4 @@ From Wikimedia Commons. Backgrounds were removed and the photos made smaller. Th
 | ThinkPad X220 | Robert Kloosterhuis | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | https://commons.wikimedia.org/wiki/File:ThinkPad_X220.jpg |
 | Hard disk | Evan-Amos | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | https://commons.wikimedia.org/wiki/File:Laptop-hard-drive-exposed.jpg |
 | SSD | Jacek Halicki | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:2023_Nap%C4%99d_SSD_GoodRam_CX100_120GB.jpg |
-| Router | Evan-Amos | Public domain | https://commons.wikimedia.org/wiki/File:Linksys-Wireless-G-Router.jpg |
 | Synology NAS | DYVER | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | https://commons.wikimedia.org/wiki/File:Synology_Disk_Station_DS223J_-_NAS-Server.jpg |
