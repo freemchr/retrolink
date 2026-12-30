@@ -182,6 +182,9 @@ class Api:
     def do_share_add(self, token, name, folder, smb, afp, read_only):
         return self.start("Creating the share", lambda engine: engine.share_add(name, folder, smb, afp, read_only))
 
+    def do_machine_folder(self, token, machine, folders, writable):
+        return self.start("Changing the folders", lambda engine: engine.machine_folder(machine, folders, writable))
+
     def do_share_change(self, token, name, smb, afp, read_only):
         return self.start("Changing the share", lambda engine: engine.share_change(name, smb, afp, read_only))
 

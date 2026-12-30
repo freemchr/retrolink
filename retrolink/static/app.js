@@ -543,14 +543,15 @@ const protocols = (ids) => ids.map((id) => chip(data.services.find((service) => 
 /* -- setup guide ------------------------------------------------------------ */
 
 const wholeShare = () => (data.shares.find((share) => share.smb && !share.folder) || { id: "" }).id;
+const shareFor = (id) => data.machine_folders[id] ? id : wholeShare();
 const MACHINES = {
-  mac: ["Classic Mac", "System 7 to Mac OS X", "mac", "netatalk", () => [el("p", {}, `In the Chooser, click AppleShare and pick ${data.hostname}. On Mac OS X, use Go → Connect to Server with:`), copyable(`afp://${data.ip}`)]],
-  dos: ["DOS PC", "Appears as drive F:", "dos", "etherdfs", () => [link("Make the Setup Disk", "#services/etherdfs"), "Then start it on the DOS PC by typing CONNECT."]],
-  windows: ["Modern Computer", "Windows 10 and 11, macOS, Linux", "windows", "samba", () => ["Open this in File Explorer:", copyable(`\\\\${data.ip}\\${wholeShare()}`)]],
-  oldwindows: ["Old Windows", "Windows 95 to XP", "dos", "samba", () => ["Turns on the old SMB1 protocol. Open Network Neighborhood, or run:", copyable(`\\\\${data.hostname}\\${wholeShare()}`)]],
-  xbox: ["Original Xbox", "With XBMC or another dashboard", "xbox", "samba", () => ["In XBMC, add a source of type Windows Network (SMB) and enter:", copyable(`smb://${data.user}@${data.ip}/${wholeShare()}/`)]],
-  gamecube: ["GameCube & Wii", "Swiss, or the GX emulators", "other", "samba", () => ["In the SMB settings of Swiss or a GX emulator:", copyable(data.ip), `Share: ${wholeShare()}. User: ${data.user}.`]],
-  amiga: ["Amiga", "With a network card and TCP/IP", "amiga", "samba", () => ["With smbfs, type in a Shell:", copyable(`smbfs USER ${data.user} PASSWORD your-password VOLUME Retro SERVICE //${data.ip}/${wholeShare()}`)]],
+  mac: ["Classic Mac", "System 7 to Mac OS X", "mac", "netatalk", () => [el("p", {}, `In the Chooser, click AppleShare and pick ${data.hostname}${data.machine_folders.mac ? ", then 'mac'" : ""}. In Mac OS X, use Go → Connect to Server:`), copyable(`afp://${data.ip}`)]],
+  dos: ["DOS PC", "Appears as drive F:", "dos", "etherdfs", () => [link("Make the Setup Disk", "#services/etherdfs"), data.machine_folders.dos ? "Type CONNECT on the DOS PC. Your games are in F:\\GAMES." : "Then start it on the DOS PC by typing CONNECT."]],
+  windows: ["Modern Computer", "Windows 10 and 11, macOS, Linux", "windows", "samba", () => ["Open this in File Explorer:", copyable(`\\\\${data.ip}\\${shareFor("windows")}`)]],
+  oldwindows: ["Old Windows", "Windows 95 to XP", "dos", "samba", () => ["Turns on the old SMB1 protocol. Open Network Neighborhood, or run:", copyable(`\\\\${data.hostname}\\${shareFor("oldwindows")}`)]],
+  xbox: ["Original Xbox", "With XBMC or another dashboard", "xbox", "samba", () => ["In XBMC, add a source of type Windows Network (SMB) and enter:", copyable(`smb://${data.user}@${data.ip}/${shareFor("xbox")}/`)]],
+  gamecube: ["GameCube & Wii", "Swiss, or the GX emulators", "other", "samba", () => ["In the SMB settings of Swiss or a GX emulator:", copyable(data.ip), `Share: ${shareFor("gamecube")}. User: ${data.user}.`]],
+  amiga: ["Amiga", "With a network card and TCP/IP", "amiga", "samba", () => ["With smbfs, type in a Shell:", copyable(`smbfs USER ${data.user} PASSWORD your-password VOLUME Retro SERVICE //${data.ip}/${shareFor("amiga")}`)]],
   mister: ["MiSTer FPGA", "Reads games over the network", "mister", "samba", () => ["In cifs_mount.ini on the MiSTer, set your PASSWORD and:", copyable(`SERVER="${data.ip}" SHARE="mister" USERNAME="${data.user}"`)]],
   other: ["Atari ST and Others", "Anything with FTP or a web browser", "atari", "ftp", () => ["Connect an FTP program to:", copyable(data.ip)]],
   sidecart: ["SidecarTridge", "Atari ST cartridge", "atari", "webfiles", () => [el("p", {}, "In the ROM Emulator app, press S, enter this and type save:"), copyable(`put_str HTTPS_CATALOG http://${data.ip}/sidecart/roms.csv`), button("Open the Cartridge Folder", () => { place.path = "roms/atari/st/cart"; location.hash = "#files"; }, "quiet")]],
@@ -568,8 +569,55 @@ const picked = new Set(), leaving = new Set();
 const OLD_SMB = ["oldwindows", "xbox", "gamecube", "amiga"];
 const NEEDS = { other: ["ftp", "webfiles"], oldweb: ["oldweb", "clock"] };
 
+/* The machines that are set up */
+const readyMachines = () => Object.entries(MACHINES).filter(([id, machine]) => service(machine[3]) && (!OLD_SMB.includes(id) || service("samba").settings.some((setting) => setting.key === "legacy" && setting.value)) && (id !== "mister" || data.shares.some((share) => share.id === "mister")));
+
+/* Which share each of them opens */
+function usersOf(item) {
+  const opens = (id) => {
+    if (id === "dos") return "#dos";
+    if (data.machine_folders[id]) return id;
+    if (["mister", "ps2", "ps3", "xbox360"].includes(id)) return id;
+    return id === "sync" || id === "dialup" || id === "oldweb" ? "" : ["samba"].includes(MACHINES[id][3]) ? wholeShare() : "retrolink";
+  };
+  return readyMachines().filter(([id]) => opens(id) === (item.isDos ? "#dos" : item.key)).map(([, [title]]) => title);
+}
+
+/* Lets one kind of machine open in a folder of its own */
+function chooseFolder(id, title) {
+  const own = data.machine_folders[id], box = el("dialog", { class: "card" });
+  let chosen = "", list = [...(own?.folders || [])];
+  const rows = el("div", { class: "chosen-folders" }), add = el("button", { type: "button", class: "quiet" }, "Add This Folder"), save = el("button", { type: "button" }, "Save");
+  const writable = el("input", { type: "checkbox", id: "own-writable", checked: Boolean(own?.writable) }), note = el("p", { class: "soft" });
+  const nasOf = (path_) => data.nas.find((item) => `${path_}/`.startsWith(`nas/${item.name}/`));
+  const show = () => {
+    rows.replaceChildren(...(list.length ? list.map((path_) => el("div", { class: "row" }, el("span", { class: "mono" }, path_), button("Remove", () => { list = list.filter((item) => item !== path_); show(); }, "quiet small"))) : [el("p", { class: "soft" }, "None yet. Click a folder below, then add it.")]));
+    add.textContent = chosen ? `Add ${chosen.split("/").pop()}` : "Add This Folder";
+    add.disabled = !chosen || list.includes(chosen);
+    save.disabled = !list.length;
+    note.textContent = list.some((path_) => nasOf(path_) && !nasOf(path_).writable) ? "Your NAS is read-only, so files on it can't be changed either way." : "";
+  };
+  const pick = (path_) => { chosen = path_; tree.mark(path_); show(); };
+  const tree = folderTree(pick);
+  const send = async (folders) => { box.close(); await startJob("machine_folder", { machine: id, folders, writable: writable.checked }); };
+  add.addEventListener("click", () => { list.push(chosen); show(); });
+  save.addEventListener("click", (event) => attempt(event.currentTarget, () => send(list)));
+  box.append(el("h2", {}, icon("shares"), `Folders for ${title}`),
+    el("p", {}, id === "dos" ? "Shown as F:\\GAMES on your DOS PCs, next to what is there already." : `Makes a share called '${id}'. One folder opens directly, and several appear side by side.`),
+    rows, el("p", { class: "soft" }, data.nas.length ? "Your NAS is in 'nas', extra drives are in 'drives', and everything else is on this server." : "Extra drives are in 'drives', and everything else is on this server."),
+    tree.box, el("div", { class: "buttons" }, add), note,
+    id === "dos" ? "" : el("label", { class: "check", for: "own-writable" }, writable, "Let it change files in these folders"),
+    el("div", { class: "buttons end" }, save, own ? button(id === "dos" ? "Remove All" : "Back to Everything", () => send([]), "quiet") : "", button("Cancel", () => box.close(), "quiet")));
+  box.setAttribute("aria-label", `Folders for ${title}`);
+  box.addEventListener("close", () => box.remove());
+  window.addEventListener("hashchange", () => box.close(), { once: true });
+  document.body.append(box);
+  box.showModal();
+  pick(data.nas.length ? `nas/${data.nas[0].name}` : "");
+}
+
 function setupPage() {
-  const ready = Object.entries(MACHINES).filter(([id, machine]) => service(machine[3]) && (!OLD_SMB.includes(id) || service("samba").settings.some((setting) => setting.key === "legacy" && setting.value)) && (id !== "mister" || data.shares.some((share) => share.id === "mister")));
+  const ready = readyMachines();
   const done = new Set(ready.map(([id]) => id));
   for (const id of done) picked.delete(id);
   for (const id of leaving) if (!done.has(id)) leaving.delete(id);
@@ -603,7 +651,10 @@ function setupPage() {
     const how = MACHINES[id][4];
     const help = asleep(id) ? el("div", { class: "how" }, button("Switch On", wake, "quiet"))
       : el("div", { class: "how" }, el("h3", {}, "How to Connect"), how ? how() : el("p", {}, service(MACHINES[id][3]).help));
-    return el("div", { class: "machine-box" }, tile, help);
+    const own = data.machine_folders[id];
+    const folder = data.own_folder.includes(id) && !asleep(id) ? el("div", { class: "own" }, icon("shares"), el("span", { title: own?.folders.join("\n") || "" }, own ? own.folders.map((path_) => path_.split("/").pop()).join(", ") : id === "dos" ? "The dos folder" : "Everything"),
+      button("Change", () => chooseFolder(id, title), "quiet small")) : "";
+    return el("div", { class: "machine-box" }, tile, help, folder);
   });
   update();
   return el("div", { class: "whole guide" },
@@ -637,7 +688,7 @@ function misterCard() {
   const form = el("form", { onsubmit: (event) => { event.preventDefault(); attempt(save, () => startJob("mister_add", { name: name.input.value.trim().toLowerCase(), host: host.input.value.trim(), user: user.input.value.trim(), password: password.input.value || "1" })); } },
     host.node, name.node, user.node, password.node, el("p", { class: "soft" }, "Your router's list of connected devices shows the MiSTer's address."), save);
   return card("discs", "MiSTer Backups", el("p", {}, "Copies saves, save states and settings from your MiSTer once a day while it is on. RetroLink only reads from it. Games, Wi-Fi passwords and scripts are not copied."),
-    data.misters.length ? table(["MiSTer", "Address", "Last Checked", "Last Change", "Files", ""], data.misters.map((mister) => el("tr", {}, cells(el("strong", {}, mister.name), el("span", { class: "mono" }, mister.host), when(mister.last), when(mister.changed), mister.files,
+    data.misters.length ? table(["MiSTer", "Address", "Last Checked", "Last Change", "Files", ""], data.misters.map((mister) => el("tr", {}, cells(el("strong", {}, mister.name), el("span", { class: "mono" }, mister.host), mister.last ? when(mister.last) : "Not yet", mister.changed ? when(mister.changed) : "Not yet", mister.files,
       el("div", { class: "buttons" }, button("Back Up Now", () => startJob("mister_backup", { name: mister.name }), "quiet small"), button("Open", () => { place.path = `backups/mister/${mister.name}`; location.hash = "#files"; }, "quiet small"), button("Remove", () => { if (confirm(`Stop backing up ${mister.name}? The backups you have are kept.`)) return startJob("mister_remove", { name: mister.name }); }, "danger small")))))) : "",
     el("details", { id: "mister-add" }, el("summary", {}, data.misters.length ? "Add Another MiSTer" : "Add a MiSTer"), form));
 }
@@ -711,7 +762,7 @@ function allShares() {
     const layout = data.layouts.find((item) => share.layout && item.id === share.id);
     const all = share.id === "retrolink";
     return { id: `s-${share.id}`, key: share.id, name: share.title, folder: share.folder, layout, all, own: !all && !layout, on: share, readOnly: share.read_only,
-      text: all ? "All games, saves and settings folders." : layout ? `${layout.summary}.` : "A share you made.",
+      text: all ? "All games, saves and settings folders." : layout ? `${layout.summary}.` : data.machine_folders[share.id] ? `Shows ${data.machine_folders[share.id].folders.join(" and ")}. Chosen in the Setup Guide.` : "A share you made.",
       smb: share.smb && running("samba") ? `\\\\${data.hostname}\\${share.id}` : null, afp: share.afp && running("netatalk") ? `afp://${data.ip}/${all ? "RetroLink" : share.id}` : null,
       ftp: ftp(share.folder), used: all && used ? sum(Object.keys(used)) : null };
   });
@@ -745,8 +796,8 @@ function sharesPage(chosen) {
     heading("shares", "Network Shares", "Shared folders and who can open them", link("Create Share", "#shares/new")),
     el("div", { class: "tiles" }, tile("shares", "Shares", shares.length), tile("storage", "Storage in Use", used === null ? "Measuring…" : size(used)), tile("traffic", "Protocols", kinds.length, el("span", { class: "chips" }, kinds.map(([name]) => chip(name))))),
     kinds.length ? "" : el("p", { class: "warn" }, icon("warning"), el("span", {}, "Nothing can open these yet. ", el("a", { href: "#services" }, "Install a service"), " first.")),
-    el("section", { class: "card flush" }, el("h2", {}, icon("logs"), "Shared Folders"), table(["Share", "Folder Path", "Protocols", "Access", "Usage", ""], shares.map((item) => el("tr", { class: item === share ? "chosen" : "", onclick: (event) => { if (!event.target.closest("a, button")) location.hash = `#shares/${item.id}`; } }, cells(
-      el("span", { class: "device" }, icon("shares"), el("a", { href: `#shares/${item.id}` }, item.name)), path(`${data.storage}${item.folder && "/"}${item.folder}`), el("span", { class: "chips" }, switches(item), chips(item).filter((node) => !item.on || !["SMB", "AFP"].includes(node.textContent))), access(item), item.used === null ? item.layout ? el("span", { class: "soft", title: "A layout shows the same games under other names" }, "No extra space") : "–" : size(item.used), item.isDos ? "" : removeShare(item, "small")))), "services shares")),
+    el("section", { class: "card flush" }, el("h2", {}, icon("logs"), "Shared Folders"), table(["Share", "Folder Path", "Protocols", "Used By", "Access", "Usage", ""], shares.map((item) => el("tr", { class: item === share ? "chosen" : "", onclick: (event) => { if (!event.target.closest("a, button")) location.hash = `#shares/${item.id}`; } }, cells(
+      el("span", { class: "device" }, icon("shares"), el("a", { href: `#shares/${item.id}` }, item.name)), path(`${data.storage}${item.folder && "/"}${item.folder}`), el("span", { class: "chips" }, switches(item), chips(item).filter((node) => !item.on || !["SMB", "AFP"].includes(node.textContent))), usersOf(item).length ? el("a", { class: "users", href: "#setup", title: "Change this in the Setup Guide" }, usersOf(item).join(", ")) : el("span", { class: "soft" }, "–"), access(item), item.used === null ? item.layout ? el("span", { class: "soft", title: "A layout shows the same games under other names" }, "No extra space") : "–" : size(item.used), item.isDos ? "" : removeShare(item, "small")))), "services shares")),
     off.length ? card("services", "Ready-made Layouts", el("p", { class: "soft" }, "Show your games under the folder names a device expects, without using more space."), el("div", { class: "layouts" }, off.map((layout) => el("div", { class: "row" }, el("div", {}, el("strong", {}, layout.name), el("small", {}, layout.summary)), toggle(false, `${layout.name} layout`, () => startJob("layout", { layout: layout.id, enabled: true })))))) : "",
     shortcutsCard(), filesCard()), panel);
 }
@@ -1038,7 +1089,7 @@ function sharePanel(share) {
   const whole = (id) => () => startJob("control", { service: id, action: running(id) ? "stop" : "start" });
   return el("aside", { class: "card panel", id: "panel", "aria-label": share.name },
     el("div", { class: "panel-head" }, icon("shares"), el("div", {}, el("h2", {}, share.name), path(`${data.storage}${share.folder && "/"}${share.folder}`))),
-    el("p", {}, share.text), share.layout?.note ? el("p", { class: "warn" }, icon("warning"), share.layout.note) : "",
+    el("p", {}, share.text), usersOf(share).length ? el("p", {}, el("strong", {}, "Used by: "), `${usersOf(share).join(", ")}. `, el("a", { href: "#setup" }, "Change")) : "", share.layout?.note ? el("p", { class: "warn" }, icon("warning"), share.layout.note) : "",
     el("h3", {}, "Protocols"),
     share.isDos ? row("etherdfs", "EtherDFS", share.dos, whole("etherdfs"), "For DOS PCs") : [
       row("samba", "SMB", share.on.smb, () => change({ smb: !share.on.smb }), stopped("samba") || "Windows, MiSTer, modern Macs"),
@@ -1446,8 +1497,8 @@ async function saveBackup() {
 function backupSettings() {
   const file = el("input", { type: "file", id: "restore-file", accept: ".json,application/json", required: true });
   const submit = el("button", {}, "Restore");
-  return card("storage", "Backup & Restore", el("h3", {}, "Back Up"), el("p", {}, "Saves your services, settings, layouts, shares and device names to a file. Games, saves and passwords are not in it."), button("Download Backup", saveBackup),
-    el("h3", {}, "Restore"), el("p", {}, "Adds what is in a backup. Nothing you have now is removed. Set the share password and connect any NAS again afterwards."),
+  return card("storage", "Backup & Restore", el("h3", {}, "Back Up"), el("p", {}, "Saves your services, settings, layouts, shares, drives, MiSTers and device names to a file. Games, saves and passwords are not in it."), button("Download Backup", saveBackup),
+    el("h3", {}, "Restore"), el("p", {}, "Adds what is in a backup. Nothing you have now is removed. Plug in your extra drives first. Afterwards, set the share password, connect any NAS again, and add any MiSTer again that has its own password."),
     el("form", { onsubmit: (event) => {
       event.preventDefault();
       attempt(submit, async () => {

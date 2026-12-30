@@ -32,6 +32,8 @@ POLICY = "/usr/sbin/policy-rc.d"
 # What the setup guide installs for each kind of device
 ARCHIVES = (".zip", ".7z", ".rar", ".lha", ".lzh", ".arj", ".cab", ".zoo", ".tar", ".tgz", ".tar.gz")
 CHD_SOURCES = (".cue", ".gdi", ".iso")
+# Machines that can have a folder of their own, and what shows it to them
+OWN_FOLDER = {"windows": "smb", "oldwindows": "smb", "xbox": "smb", "gamecube": "smb", "amiga": "smb", "mac": "afp", "dos": "dos"}
 DEVICES = {
     "mac": {"netatalk": {"legacy": True, "appletalk": True, "links": True}},
     "dos": {"etherdfs": {}},
@@ -785,6 +787,8 @@ class Engine:
             wanted = {"smb": smb is True, "afp": afp is True, "read_only": read_only is True}
             if name in state["shares"]:
                 state["shares"][name].update(wanted)
+                if name in state["machine_folders"]:
+                    state["machine_folders"][name]["writable"] = not wanted["read_only"]
             elif name == "retrolink" or name in state["layouts"]:
                 # Layouts are made of links, which Netatalk can't follow safely
                 state["access"][name] = {**wanted, "afp": wanted["afp"] and name == "retrolink"}
@@ -796,12 +800,95 @@ class Engine:
             using = " and ".join(kind for kind, on in (("SMB", smb), ("AFP", afp)) if on)
             self.record(f"Share {title}: {using or 'off'}{', read-only' if read_only else ''}")
 
+    def real_folder(self, folder):
+        """Where a folder really is inside the storage, as the way there can lead through a link to a NAS."""
+        root = os.path.realpath(self.system.path(self.storage()))
+        code, real = self.as_user("timeout", "25", "realpath", "-e", "--", str(self.inside_storage(folder)), check=False, quiet=True)
+        if code or self.as_user("timeout", "25", "test", "-d", real, check=False, quiet=True)[0]:
+            raise RetroLinkError(f"{folder} can't be opened. If it is on a NAS, check that the NAS is on")
+        found = os.path.relpath(real, root)
+        if found == "." or found.startswith("..") or found != found.strip() \
+                or not re.fullmatch(r"[^\x00-\x1f\x7f%$;#\"\\]{1,400}", found):
+            raise RetroLinkError(f"{folder} can't be used. Its name may not contain % $ ; # \" or \\")
+        return found
+
+    def unlink_all(self, place):
+        """Removes the links in a folder RetroLink made, and the folder if nothing else is in it. Never a file."""
+        if place.is_symlink():
+            self.as_user("unlink", str(place), quiet=True)
+        elif place.is_dir():
+            for entry in list(place.iterdir()):
+                if entry.is_symlink():
+                    self.as_user("unlink", str(entry), quiet=True)
+            self.as_user("rmdir", str(place), check=False, quiet=True)
+
+    def link_all(self, place, folders):
+        """Shows several folders side by side in one."""
+        root, used = self.system.path(self.storage()), set()
+        self.as_user("mkdir", "-p", str(place), quiet=True)
+        for folder in folders:
+            parts = folder.split("/")
+            # Two with the same name get the name of the NAS or folder they are in
+            name = next(n for n in (parts[-1], f"{parts[-1]} ({parts[1] if parts[0] in ('nas', 'drives') else parts[0]})",
+                                    *(f"{parts[-1]} {number}" for number in range(2, 99)))
+                        if n.lower() not in used and not os.path.lexists(place / n))
+            used.add(name.lower())
+            self.as_user("ln", "-s", str(root / folder), str(place / name), quiet=True)
+
+    def machine_folder(self, machine, folders=(), writable=False):
+        """Give one kind of machine a share that opens in folders of its choice, or with none take it away again.
+
+        One folder opens directly, several appear side by side. On a DOS PC they are in GAMES on the network drive.
+        """
+        kind = OWN_FOLDER.get(machine) if isinstance(machine, str) else None
+        if kind is None or not isinstance(folders, (list, tuple)) or len(folders) > 20:
+            raise RetroLinkError("That machine can't have folders of its own")
+        with self.changing():
+            state = config.load_state(self.system)
+            before = state["machine_folders"].get(machine)
+            folders = list(dict.fromkeys(self.real_folder(folder) for folder in folders))
+            root = self.system.path(self.storage())
+            place = root / "dos" / "GAMES" if kind == "dos" else root / "shares" / machine
+            inside = place.relative_to(root).parts
+            if any(tuple(folder.split("/"))[:len(inside)] == inside or kind == "dos" and folder == "dos" for folder in folders):
+                raise RetroLinkError("Choose the folders themselves, not the place where they are shown together")
+            taken = next((name for name in state["shares"] if name.lower() == machine), None) if kind != "dos" else None
+            if not before and (taken or kind == "dos" and os.path.lexists(place)):
+                raise RetroLinkError("The DOS drive already has a folder GAMES. Rename that one first" if kind == "dos" else
+                                     f"You have a share called {taken} already. Remove that one first")
+            if before:
+                self.unlink_all(place)
+            if kind == "dos" and len(folders) == 1:
+                self.as_user("mkdir", "-p", str(place.parent), quiet=True)
+                self.as_user("ln", "-s", str(root / folders[0]), str(place), quiet=True)
+            elif len(folders) > 1:
+                self.link_all(place, folders)
+            if taken:
+                del state["shares"][taken]
+            if folders:
+                state["machine_folders"][machine] = {"folders": folders, "writable": writable is True}
+                if kind != "dos":
+                    state["shares"][machine] = {"folder": folders[0] if len(folders) == 1 else f"shares/{machine}",
+                                                "smb": kind == "smb", "afp": kind == "afp", "read_only": writable is not True}
+            else:
+                state["machine_folders"].pop(machine, None)
+            if kind != "dos":
+                self.refresh_shares(state, machine)
+            config.save_state(self.system, state)
+            self.record(f"Folders for {machine}: {', '.join(folders) or 'everything'}")
+            entry = state["services"].get("netatalk")
+        if kind == "afp" and len(folders) > 1 and entry and not entry["settings"].get("links"):
+            self.log("Letting Macs follow links between folders")
+            self.install("netatalk", {"links": True})
+
     def share_remove(self, name):
         """Stop sharing a folder. The files stay where they are."""
         with self.changing():
             state = config.load_state(self.system)
             if state["shares"].pop(name, None) is None:
                 raise RetroLinkError("There is no share with that name")
+            if state["machine_folders"].pop(name, None):
+                self.unlink_all(self.system.path(self.storage()) / "shares" / name)
             self.refresh_shares(state, name)
             config.save_state(self.system, state)
             self.record(f"Share {name} removed, files kept")
@@ -1086,8 +1173,8 @@ class Engine:
             raise RetroLinkError(result["error"])
         return result
 
-    def mister_add(self, name, host, user="root", password="1"):
-        """Back up a MiSTer now, and from then on every day that it is switched on."""
+    def mister_add(self, name, host, user="root", password="1", now=True):
+        """Back up a MiSTer now, and then every day that it is on. Without 'now', it starts the next time it is on."""
         if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,19}", name):
             raise RetroLinkError("The name needs up to 20 lower-case letters, digits and '-', such as arcade")
         if not isinstance(host, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,99}", host):
@@ -1095,12 +1182,14 @@ class Engine:
         if not all(isinstance(word, str) and 0 < len(word) <= 100 and word.isprintable() for word in (user, password)):
             raise RetroLinkError("Type the MiSTer's user name and password")
         login = {"user": user, "password": password}
-        self.log("Copying saves and settings. Nothing on the MiSTer is changed")
-        result = self.mister_copy(name, host, login)
+        result, moment = {"new": False, "files": 0, "copied": 0, "folder": ""}, 0
+        if now:
+            self.log("Copying saves and settings. Nothing on the MiSTer is changed")
+            result, moment = self.mister_copy(name, host, login), int(time.time())
         with self.changing():
             state = config.load_state(self.system)
             self.system.write(f"/etc/retrolink/mister-{name}", json.dumps(login), 0o600)
-            state["misters"][name] = {"host": host, "last": int(time.time()), "changed": int(time.time()), **result}
+            state["misters"][name] = {"host": host, "last": moment, "changed": moment, **result}
             config.save_state(self.system, state)
             unit = f"/etc/systemd/system/{self.MISTER_UNITS}"
             self.system.write(f"{unit}.service", "# Written by RetroLink. Changes will be lost.\n[Unit]\n"
@@ -1111,8 +1200,10 @@ class Engine:
                               "RandomizedDelaySec=60\n\n[Install]\nWantedBy=timers.target\n")
             self.system.systemctl("daemon-reload")
             self.system.systemctl("enable", "--now", f"{self.MISTER_UNITS}.timer")
-            self.record(f"MiSTer {name} backed up ({result['files']} files)")
-        self.log(f"{result['files']} files are in backups/mister/{name}/{result['folder']}")
+            if now:
+                self.record(f"MiSTer {name} backed up ({result['files']} files)")
+        self.log(f"{result['files']} files are in backups/mister/{name}/{result['folder']}" if now else
+                 f"{name} is backed up the next time it is on")
 
     def mister_backup(self, name="", due=False):
         """Back up one MiSTer, or all. With 'due', only those without a backup today, and silently if switched off."""
@@ -1298,6 +1389,9 @@ class Engine:
     def take_away(self, staying, leaving):
         """Uninstall services that only the leaving devices used. No files are deleted."""
         needed = {service for name in staying for service in DEVICES[name]}
+        for name in leaving:
+            if name in config.load_state(self.system)["machine_folders"]:
+                self.machine_folder(name)
         if "mister" in leaving and "mister" in config.load_state(self.system)["layouts"]:
             self.set_layout("mister", False)
         for service in sorted({service for name in leaving for service in DEVICES[name]}):
@@ -1468,6 +1562,7 @@ class Engine:
                 "shares": [vars(share) for share in self.shares(state)],
                 "misters": [{"name": name, **entry} for name, entry in sorted(state["misters"].items())],
                 "logs_cleared": state["logs_cleared"], "update_check": state["update_check"],
+                "machine_folders": state["machine_folders"], "own_folder": sorted(OWN_FOLDER),
                 "user": current["user"], "web_user": state["web_user"], "disk": disk,
                 "services": services, "layouts": layouts,
                 "share_password_set": state["share_password_set"] and (

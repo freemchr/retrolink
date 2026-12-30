@@ -275,3 +275,9 @@ table.logs { table-layout: fixed; } .logs th:nth-child(1) { width: 13.5rem; } .l
 .tree .plain { display: flex; flex: 1; gap: .5rem; align-items: center; justify-content: flex-start; min-width: 0; padding: .2rem .5rem; border-radius: 6px; text-align: left; } .tree .plain span { overflow-wrap: anywhere; } .tree .plain svg { flex: none; width: 1.1rem; height: 1.1rem; } .tree button:hover { background: var(--raised); } .tree .plain[aria-current] { background: var(--raised); color: var(--teal); font-weight: 600; }
 @media (max-width: 800px) { .browser { grid-template-columns: minmax(0, 1fr); } .tree { max-height: 16rem; } }
 .machine-box .machine { min-height: 6rem; }
+.machine-box { grid-template-rows: auto 1fr auto; } .own { display: flex; align-items: center; gap: .5rem; padding: .45rem .8rem; border-top: 1px solid var(--line); font-size: .9rem; } .own svg { flex: none; width: 1.1rem; height: 1.1rem; } .own span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .own button { margin: 0; }
+dialog.card { width: min(42rem, 94vw); max-height: 92vh; overflow: auto; color: var(--ink); margin: auto; } dialog::backdrop { background: rgb(0 0 0 / .65); } dialog .tree { height: 18rem; border: 1px solid var(--line); border-radius: 8px; padding: .4rem; } dialog .mono { overflow-wrap: anywhere; }
+.shares .users { display: inline-block; max-width: 15rem; font-size: .9rem; }
+@media (max-width: 900px) { .shares td:nth-child(4), .shares thead th:nth-child(4) { display: none; } }
+@media (max-width: 560px) { .shares td:nth-child(6), .shares thead th:nth-child(6) { display: none; } }
+.chosen-folders .row { display: flex; align-items: center; gap: .8rem; margin: 0; padding: .3rem 0; border-bottom: 1px solid var(--line); } .chosen-folders .row span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .9rem; } .chosen-folders .row button { margin: 0; flex: none; }

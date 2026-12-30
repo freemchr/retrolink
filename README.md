@@ -59,6 +59,35 @@ Leave out `--storage` to use `/srv/retrolink`. On a Debian without `sudo`, run t
 - **Looks after your saves.** Keep them the same on every device with Syncthing, and back up a MiSTer every day.
 - **See what is going on.** Connected devices, transfers, drives, network and logs on clear pages.
 
+## What it supports
+
+| Media and files | What you can do | Formats |
+|---|---|---|
+| **CDs and DVDs** | Open them in the browser, then use the files from DOS, Windows 98 and later | `.iso` |
+| | Shrink them for emulators | `.iso`, `.cue`, `.gdi` to `.chd` |
+| | Use them as a real CD-ROM drive on DOS, with NetDrive | `.iso` |
+| | Start games from them on PS2, PS3 and Xbox 360 | `.iso` and what the console's loader accepts |
+| **PC and Atari ST floppies** | Open them in the browser, then use the files on old computers | `.img`, `.ima`, `.vfd`, `.flp`, `.st` |
+| | Use them as drive A: on DOS, over the network | `.img` |
+| | Load them on an Atari ST with a SidecarTridge | `.st`, `.msa`, `.stx` |
+| **Other floppies** | Load Atari 8-bit, C64, Apple II and CoCo disks with a FujiNet | what your FujiNet accepts |
+| | Copy Apple II disks over Ethernet with ADTPro | what ADTPro accepts |
+| **Hard disk images** | Use them as real drive letters on DOS, with NetDrive | `.dsk` |
+| **Cartridge games** | Recognise, check, rename and sort them | Nintendo, Sega, Atari, NEC, SNK and others |
+| | Load them on an Atari ST with a SidecarTridge | `.img`, `.rom`, `.stc`, `.bin` |
+| **Archives** | Unpack them in the browser | `.zip`, `.7z`, `.rar`, `.lha`, `.lzh`, `.arj`, `.cab`, `.zoo`, `.tar`, `.tar.gz` |
+| **Any other file** | Share it, upload it, and download it on old machines | all |
+
+| Storage | How it connects |
+|---|---|
+| **The server's own disk** | Used from the start |
+| **USB drives and extra disks** | ext4, ext3, ext2, XFS, Btrfs, F2FS, exFAT, FAT and NTFS. Empty disks can be prepared for you |
+| **Synology and other NAS** | SMB, read-only unless you choose otherwise |
+
+CD music and copy protection don't work over the network. RetroLink works with disc and disk images, so it doesn't read real discs or floppies.
+
+### Services
+
 | Service | For | Based on |
 |---|---|---|
 | `samba` | MiSTer, emulators, PCs, PS2 with OPL, and the original Xbox, GameCube, Wii and Amiga with homebrew or network software | Samba |
@@ -103,6 +132,14 @@ sudo retrolink remove samba      # keeps your games
 ## Where games go
 
 Put files in `roms/<maker>/<system>` inside the storage folder, for example `roms/nintendo/superfamicom`. The layouts are links to those folders. RetroLink never replaces or deletes your files.
+
+## A folder for each machine
+
+In the **Setup Guide**, click **Change** in a machine's box to choose what it opens: one folder or several, on the server, an extra drive or a NAS. Several folders appear side by side, so a GameCube can see games from a USB drive and a NAS in one place. This works for Windows, Mac, DOS, original Xbox, GameCube, Wii and Amiga. The **Used By** column under **Shares** shows which machine opens what.
+
+![The Shares page, showing which machine uses which share](docs/shares.png)
+
+It is there to make things easy to find. A machine that signs in with your share password can still open the other shares.
 
 ## Shares
 
@@ -168,6 +205,10 @@ Install `dialup` for machines without a network. With a USB serial adapter and a
 ## AppleTalk
 
 RetroLink joins an existing AppleTalk network and never acts as a router. On a virtual machine you may need Debian's standard kernel (`linux-image-amd64`), as the cloud kernel has no AppleTalk.
+
+## Backing up your settings
+
+**Settings → Backup & Restore** saves your services, settings, shares, folders for each machine, drives, MiSTers and device names to a file. It holds no games, saves or passwords. After a restore, set the share password and connect any NAS again. Extra drives are recognised when they are plugged in, and are never formatted.
 
 ## Security
 

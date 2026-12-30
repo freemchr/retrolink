@@ -106,17 +106,32 @@ def backup(engine, devices):
     state = config.load_state(engine.system)
     return {"retrolink": __version__, "made": int(time.time()),
             "services": {name: entry["settings"] for name, entry in state["services"].items()},
-            "layouts": state["layouts"], "shares": state["shares"], "access": state["access"],
+            "layouts": state["layouts"], "machine_folders": state["machine_folders"],
+            "shares": {name: share for name, share in state["shares"].items() if name not in state["machine_folders"]}, "access": state["access"],
             "nas": {name: {key: entry[key] for key in ("host", "share", "user", "writable")}
                     for name, entry in state["nas"].items()},
+            "drives": {name: {key: entry[key] for key in ("uuid", "model", "writable")}
+                       for name, entry in state["drives"].items()},
+            "misters": {name: _mister(engine.system, name, entry) for name, entry in state["misters"].items()},
+            "update_check": state["update_check"],
             "devices": {key: {k: device[k] for k in ("name", "kind", "ip")}
                         for key, device in devices.items() if device["name"]}}
+
+
+def _mister(system, name, entry):
+    """Says whether a MiSTer has a password of its own, but not which."""
+    try:
+        login = json.loads(system.read(f"/etc/retrolink/mister-{name}") or b"{}")
+    except ValueError:
+        login = {}
+    return {"host": entry["host"], "user": login.get("user", "root"), "own_password": login.get("password") != "1"}
 
 
 def restore(engine, monitor, saved):
     """Set up what a backup describes. Adds and changes, but removes nothing."""
     if not isinstance(saved, dict) or "retrolink" not in saved or not all(
-            isinstance(saved.get(key, {}), dict) for key in ("services", "shares", "access", "nas", "devices")) \
+            isinstance(saved.get(key, {}), dict) for key in (
+                "services", "shares", "access", "nas", "drives", "misters", "devices", "machine_folders")) \
             or not isinstance(saved.get("layouts", []), list):
         raise RetroLinkError("That is not a RetroLink backup")
     problems = []
@@ -128,6 +143,17 @@ def restore(engine, monitor, saved):
             engine.log(f"{what}: {problem}")
             problems.append(what)
 
+    before, away, locked = config.load_state(engine.system), [], []
+    # Drives first, because shares can be on them. Only a drive that is recognised is used, and none is ever formatted
+    for name, drive in saved.get("drives", {}).items():
+        if name in before["drives"]:
+            continue
+        uuid = drive.get("uuid") if isinstance(drive, dict) else None
+        found = next((d for d in engine.drives_free() if uuid and d["uuid"] == uuid and d["state"] == "ready"), None)
+        if found:
+            attempt(f"Drive {str(name)[:20]}", engine.drive_add, found["device"], name, drive.get("writable") is True)
+        else:
+            away.append(str(name)[:20])
     for name, share in saved.get("shares", {}).items():
         if name not in config.load_state(engine.system)["shares"]:
             attempt(f"Share {name}", lambda n=name, s=share: engine.share_add(**{"name": n, **s}))
@@ -135,20 +161,35 @@ def restore(engine, monitor, saved):
         attempt(SERVICES[name].title if name in SERVICES else str(name)[:40], engine.install, name, settings)
     for name in saved.get("layouts", []):
         attempt(LAYOUTS[name].name if name in LAYOUTS else str(name)[:40], engine.set_layout, name, True)
+    for name, own in saved.get("machine_folders", {}).items():
+        attempt(f"Folder for {str(name)[:20]}", lambda n=name, o=own: engine.machine_folder(n, o["folders"], o["writable"]))
     for name, access in saved.get("access", {}).items():
         attempt("Share access", lambda n=name, a=access: engine.share_change(**{"name": n, **a}))
     for key, device in saved.get("devices", {}).items():
         if isinstance(device, dict) and device.get("kind") in KINDS:
             with_address = monitor.name_device if key in monitor.devices else monitor.add_device
             attempt("Device", with_address, key, device.get("name", ""), device["kind"])
+    for name, mister in saved.get("misters", {}).items():
+        if name in before["misters"]:
+            continue
+        if isinstance(mister, dict) and mister.get("own_password") is False:
+            attempt(f"MiSTer {str(name)[:20]}", lambda n=name, m=mister: engine.mister_add(n, m["host"], m["user"], now=False))
+        else:
+            locked.append(str(name)[:20])
+    if isinstance(saved.get("update_check"), bool):
+        engine.watch_updates(saved["update_check"])
     connected = config.load_state(engine.system)["nas"]
     missing = [str(name)[:20] for name in saved.get("nas", {}) if name not in connected]
     if missing:
         engine.log(f"Connect these again, as a backup holds no passwords: {', '.join(missing)}")
+    if locked:
+        engine.log(f"Add these MiSTers again, because they have a password of their own: {', '.join(locked)}")
+    if away:
+        engine.log(f"These drives are not plugged in. Plug them in and restore again: {', '.join(away)}")
     if problems:
         raise RetroLinkError(f"Restored, except for: {', '.join(problems)[:300]}")
     engine.record("Settings restored from a backup")
-    return missing
+    return missing + locked + away
 
 
 # -- network -------------------------------------------------------------------

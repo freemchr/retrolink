@@ -1,4 +1,6 @@
 import json
+import subprocess
+import os
 import unittest
 from unittest import mock
 
@@ -27,6 +29,86 @@ class ManageTests(Case):
                 manage.restore(self.engine, fresh, bad)
         with self.assertRaisesRegex(RetroLinkError, "except for: ../x"):
             manage.restore(self.engine, fresh, {"retrolink": "1", "services": {"../x": {}, "ftp": {}}})
+
+    def test_a_folder_for_one_machine(self):
+        self.engine.install("samba", {})
+        self.engine.install("netatalk", {})
+        deep = self.storage / "nas/box/Good, Old [Games]"
+        deep.mkdir(parents=True)
+        (self.storage / "way").symlink_to(self.storage / "nas/box")
+        real = self.engine.as_user
+
+        def as_user(*command, **options):
+            if command[0] == "timeout" and command[2] == "realpath":
+                path = os.path.realpath(command[-1])
+                return (0, path) if os.path.exists(path) else (1, "")
+            if command[0] in ("ln", "unlink", "rmdir"):
+                subprocess.run(command, check=command[0] != "rmdir", stderr=subprocess.DEVNULL)
+            return (0, "") if command[0] in ("ln", "unlink", "rmdir") or "test" in command else real(*command, **options)
+        with mock.patch.object(self.engine, "as_user", side_effect=as_user):
+            self.engine.machine_folder("gamecube", ["way/Good, Old [Games]"], True)
+            self.engine.machine_folder("mac", ["nas/box"])
+            smb = (self.root / "etc/samba/smb.conf").read_text()
+            self.assertIn("[gamecube]\n", smb)
+            self.assertIn("nas/box/Good, Old [Games]\n", smb)
+            self.assertNotIn("[mac]", smb)
+            self.assertIn("[mac]\n", (self.root / "etc/netatalk/afp.conf").read_text())
+            self.engine.machine_folder("dos", ["way"])
+            self.assertEqual(os.readlink(self.storage / "dos/GAMES"), str(self.storage / "nas/box"))
+            for bad in ("../x", "nothere", "nas/box/../../.."):
+                with self.assertRaises(RetroLinkError):
+                    self.engine.machine_folder("xbox", [bad])
+            with self.assertRaises(RetroLinkError):
+                self.engine.machine_folder("mister", ["way"])
+            (self.storage / "local/box").mkdir(parents=True)
+            self.engine.machine_folder("amiga", ["local/box", "nas/box", "way"], True)      # 'way' is nas/box again
+            both = self.storage / "shares/amiga"
+            self.assertEqual(sorted(os.listdir(both)), ["box", "box (box)"])
+            self.assertIn("/shares/amiga\n", (self.root / "etc/samba/smb.conf").read_text())
+            (both / "mine.txt").write_text("kept")
+            self.engine.machine_folder("amiga")
+            self.assertEqual(os.listdir(both), ["mine.txt"])
+            self.engine.machine_folder("dos", ["nas/box", "local/box"])
+            self.assertEqual(len(os.listdir(self.storage / "dos/GAMES")), 2)
+            with self.assertRaises(RetroLinkError):
+                self.engine.machine_folder("dos", ["dos"])
+            saved = manage.backup(self.engine, {})
+            self.assertEqual((saved["shares"], sorted(saved["machine_folders"])), ({}, ["dos", "gamecube", "mac"]))
+            self.engine.share_remove("mac")
+            self.engine.machine_folder("dos")
+            self.engine.take_away([], ["gamecube"])
+            state = config.load_state(self.system)
+            self.assertEqual((state["machine_folders"], state["shares"]), ({}, {}))
+            self.assertTrue(deep.is_dir() and not (self.storage / "dos/GAMES").is_symlink())
+            self.engine.install("samba", {})
+            self.engine.share_add("Xbox", "", True, False)
+            with self.assertRaisesRegex(RetroLinkError, "already"):
+                self.engine.machine_folder("xbox", ["way"])
+
+    def test_drives_and_misters_come_back(self):
+        drive = {"uuid": "1234-ABCD", "fstype": "exfat", "model": "Stick", "writable": True, "unit": "x", "files": []}
+        state = config.load_state(self.system)
+        state["drives"], state["update_check"] = {"games2": drive, "gone": {**drive, "uuid": "FFFF-0000"}}, False
+        config.save_state(self.system, state)
+        self.engine.mister_add("arcade", "192.0.2.7", now=False)
+        self.engine.mister_add("lounge", "192.0.2.8", "root", "my-secret", now=False)
+        saved = json.loads(json.dumps(manage.backup(self.engine, {})))
+        self.assertNotIn("my-secret", json.dumps(saved))
+        for path in ("mister-arcade", "mister-lounge"):
+            self.system.delete(f"/etc/retrolink/{path}")
+        config.save_state(self.system, {})
+        free = [{"device": "sdb", "uuid": "", "state": "empty"}, {"device": "sdc1", "uuid": "1234-ABCD", "state": "ready"}]
+        with mock.patch.object(self.engine, "drives_free", return_value=free), \
+                mock.patch.object(self.engine, "drive_add") as add, mock.patch.object(self.engine, "mister_copy") as copy:
+            left = manage.restore(self.engine, monitor.Monitor(self.system), saved)
+            add.assert_called_once_with("sdc1", "games2", True)     # never prepared, so never formatted
+            copy.assert_not_called()                                # the MiSTer may be off
+        self.assertEqual(left, ["lounge", "gone"])
+        state = config.load_state(self.system)
+        self.assertEqual((list(state["misters"]), state["misters"]["arcade"]["last"], state["update_check"]), (["arcade"], 0, False))
+        with mock.patch.object(self.engine, "mister_copy", return_value={"new": True, "files": 1, "copied": 1, "folder": "x"}) as copy:
+            self.engine.mister_backup(due=True)
+            copy.assert_called_once()
 
     def test_backup_holds_no_passwords(self):
         self.engine.set_web_password("correct horse")
