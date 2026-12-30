@@ -171,7 +171,7 @@ function settingsForm(service) {
 
 function layoutRow(layout) {
   const toggle = () => startJob("layout", { layout: layout.id, enabled: !layout.enabled });
-  const control = button(layout.enabled ? "Turn off" : "Turn on", toggle, layout.enabled ? "quiet" : "");
+  const control = button(layout.enabled ? "Turn off" : "Turn on", toggle, "quiet");
   control.setAttribute("aria-label", `${control.textContent} ${layout.name}`);
   return el("div", { class: "row" },
     el("div", {}, el("h3", {}, layout.name), el("p", { class: "soft" }, layout.summary),

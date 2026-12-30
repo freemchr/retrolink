@@ -52,3 +52,6 @@ pre { overflow: auto; background: #17161d; color: #e4e2ee; padding: .75rem; bord
 #job-log { max-height: 22vh; }
 .job-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 body.busy main { padding-bottom: 46vh; }
+form + .buttons { margin-top: 1rem; }
+main > .warn { margin: 1rem 0; }
+main > .soft { margin-bottom: .6rem; }
