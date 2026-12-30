@@ -5,7 +5,7 @@ import pwd
 from .. import sync
 from ..fetch import Download, architecture, fetch, from_tar, unzip
 from ..system import RetroLinkError
-from .base import BIN, Networks, Service, Setting, unit
+from .base import BIN, Networks, SerialPort, Service, Setting, serial_ports, unit
 
 OWN = "Environment=PYTHONPATH=/usr/lib/retrolink\n"
 HOME = "10.0.0.0/8 172.16.0.0/12 192.168.0.0/16"
@@ -322,3 +322,84 @@ class Syncthing(Service):
 
     def units(self, ctx):
         return {"retrolink-syncthing.service": True}
+
+
+class DialUp(Service):
+    id = "dialup"
+    name = "Dial-up for old computers and the Dreamcast"
+    title, protocol, device = "Dial-Up", "PPP", "other"
+    summary = "Puts machines online that only know a modem, over a serial cable or a USB modem"
+    group = "Internet for Old Computers"
+    ports = ("Serial cable or phone cable",)
+    packages = ("ppp", "nftables")
+    insecure = "Whatever is plugged into this serial port or modem can use your network and the internet."
+    help = ("On a serial cable, set the terminal program to the same speed and 8N1. Dial a BBS with ATDT and its address, such as "
+            "ATDTbbs.example.com:6400. Dial any phone number, such as ATDT5551234, to go online with PPP. "
+            "ATDTRETROLINK calls the BBS, if it is installed. "
+            "A Dreamcast dials by itself: use any phone number, user name and password.")
+    # The name servers that Dreamcast games need, because their own are long gone. RetroNAS and DreamPi use the same
+    GAMES = ("46.101.91.123", "209.50.50.129")
+
+    @property
+    def settings(self):
+        found = serial_ports()
+        return (Setting("kind", "What is connected", "choice", "cable", choices=("cable", "dreamcast"),
+                        help="'cable' is an old computer on a serial (null modem) cable. 'dreamcast' is a Dreamcast on a USB modem that "
+                             "can do voice. "
+                             "Most of those also need a line voltage inducer in the phone cable."),
+                SerialPort("port", "Serial port or modem", "choice", found[0] if found else "", choices=found,
+                           help="Plug it in first, then open this page again."),
+                Setting("speed", "Speed", "choice", "38400", choices=("300", "1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200"),
+                        help="Only for a cable. Must be the same on the old computer."),
+                Setting("flow", "Hardware flow control (RTS/CTS)", default=False,
+                        help="Only for a cable that has these wires. Turn it on if text goes missing at high speeds."),
+                Setting("games", "Dreamcast online games", default=True,
+                        help="Only for a Dreamcast. Looks up addresses with the servers run by the Dreamcast community, "
+                             "which online games need. They can see which addresses it looks up."))
+
+    def prepare(self, system, ctx):
+        if system.run("modprobe", "-n", "-q", "ppp_async", check=False, quiet=True)[0]:
+            raise RetroLinkError("This system's kernel has no dial-up support. On a virtual machine, "
+                                 "install Debian's standard kernel (linux-image-amd64) and restart")
+
+    def files(self, ctx):
+        chosen, run = ctx.settings, "/usr/bin/python3 -P -B -m retrolink.dialup"
+        if chosen["kind"] == "cable":
+            command = f"cable {chosen['port']} {chosen['speed']}{' flow' if chosen['flow'] else ''}"
+        else:
+            command = " ".join(("dreamcast", chosen["port"], *(self.GAMES if chosen["games"] else ())))
+        return {"/etc/systemd/system/retrolink-dialup.service": unit(
+            "RetroLink dial-up", f"{run} {command}", "root", writable=("/run",), capabilities="CAP_NET_ADMIN CAP_NET_RAW",
+            # Only the two short helper commands marked with + have full rights
+            extra=OWN + "PrivateDevices=no\nDevicePolicy=closed\n"
+                  "DeviceAllow=/dev/ppp rw\nDeviceAllow=char-ttyS rw\nDeviceAllow=char-ttyUSB rw\n"
+                  "DeviceAllow=char-ttyACM rw\nDeviceAllow=char-ttyAMA rw\n"
+                  f"ExecStartPre=+/usr/sbin/modprobe -a ppp_async\nExecStartPre=+{run} up\nExecStopPost=+{run} down\n")}
+
+    def units(self, ctx):
+        return {"retrolink-dialup.service": True}
+
+
+class Bbs(Service):
+    id = "bbs"
+    name = "BBS for terminal programs"
+    title, protocol, device = "BBS", "Telnet", "other"
+    summary = "Call this server like a BBS, look through your files and download them with ZMODEM, YMODEM or XMODEM"
+    group = "Internet for Old Computers"
+    ports = ("23/tcp",)
+    packages = ("lrzsz",)
+    folders = ("bbs", "uploads")
+    settings = (Setting("uploads", "Allow uploads", default=False,
+                        help="Callers can send files to the 'uploads' folder. They can't replace or delete anything."),)
+    insecure = "Has no password: any device on your network can read your files."
+    help = ("Dial {ip}:23 with a WiFi modem, such as ATDT{ip}:23, or use any telnet program. On a serial cable to this server, "
+            "dial ATDTRETROLINK. To greet your callers, write a file called welcome.txt in the 'bbs' folder.")
+
+    def files(self, ctx):
+        uploads = ctx.settings["uploads"]
+        return {"/etc/systemd/system/retrolink-bbs.service": unit(
+            "RetroLink BBS", f"/usr/bin/python3 -P -B -m retrolink.bbs 23 {ctx.storage} {ctx.hostname}{' uploads' if uploads else ''}",
+            ctx.user, writable=(f"{ctx.storage}/uploads",) if uploads else (), capabilities="CAP_NET_BIND_SERVICE", extra=OWN)}
+
+    def units(self, ctx):
+        return {"retrolink-bbs.service": True}

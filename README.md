@@ -73,6 +73,8 @@ Leave out `--storage` to use `/srv/retrolink`. On a Debian without `sudo`, run t
 | `netiso` | Xbox 360 with the NetISO plugin | [netiso-srv](https://github.com/tuxuser/netiso-srv) |
 | `oldweb` | Old web browsers: opens today's sites, or the web as it was in a year from 1996 to 2012 | RetroLink's own proxy and the [Internet Archive](https://web.archive.org) |
 | `wrp` | Very old web browsers: shows any site as a clickable picture | [WRP](https://github.com/tenox7/wrp) |
+| `bbs` | Terminal programs and WiFi modems on a C64, Amiga, Atari or DOS PC: browse and download like on a BBS | RetroLink's own server and lrzsz |
+| `dialup` | Old computers on a serial cable, and the Dreamcast on a USB modem | RetroLink's own modem and pppd |
 | `chat` | The original AIM and ICQ programs | [Open OSCAR Server](https://github.com/mk6i/open-oscar-server) |
 | `clock` | Setting the clock of old Macs and PCs | RetroLink's own server |
 | `gopher` | Computers from before the web, read-only | RetroLink's own server |
@@ -111,7 +113,7 @@ Under **Shares** you can share any folder, choose SMB or AFP for each one, and m
 ![The Discs & Floppies page](docs/discs.png)
 
 - **Discs & Floppies** opens CD and DVD images (`.iso`) and DOS or Atari ST floppy images (`.img`, `.ima`, `.st`). What is on them appears on the DOS drive and as a share of its own, which Windows 98 can map to a drive letter. It is a shared folder, not a CD drive, so copy protection and CD music don't work with it.
-- **Files** uploads from a modern web browser. It never replaces a file.
+- **Files** shows all your folders. Choose one, and upload to it from a modern web browser. It never replaces a file.
 - **Folder Shortcuts**, under Shares, show a NAS folder inside another folder.
 
 ## Sorting and checking games
@@ -157,6 +159,12 @@ Install `etherdfs`, then choose **Make a Setup Disk for a DOS PC**. Pick the net
 
 For a floppy drive over the network, also install `ethflop` and make a new setup disk. After `CONNECT` and `INSTALL`, type `C:\RETROLNK\FLOPPY GAME` to put the image `game.img` from the `floppies` folder in drive A:.
 
+## BBS and dial-up
+
+Install `bbs`, then dial `ATDT<address of RetroLink>:23` from a WiFi modem, or use any telnet program. It has text menus for 80 and 40 columns, speaks PETSCII to Commodore machines, and sends files with ZMODEM, YMODEM or XMODEM. Uploads are off until you allow them. A `welcome.txt` in the `bbs` folder greets your callers.
+
+Install `dialup` for machines without a network. With a USB serial adapter and a null modem cable, RetroLink acts as a Hayes modem: `ATDTbbs.example.com:6400` calls a BBS, `ATDTRETROLINK` calls its own, and any phone number starts an internet connection (PPP). With a USB modem that can do voice, it answers a Dreamcast. The Dreamcast side has only been tested with a simulated modem so far.
+
 ## AppleTalk
 
 RetroLink joins an existing AppleTalk network and never acts as a router. On a virtual machine you may need Debian's standard kernel (`linux-image-amd64`), as the cloud kernel has no AppleTalk.
@@ -167,7 +175,7 @@ Old devices need old, weak protocols, so use RetroLink on a home network you tru
 
 - SMB1 is off until you turn it on.
 - The console servers have no passwords. They are read-only until you allow writing. The DOS drive has no password either, and can be changed unless you make it read-only. Nor do the network floppies, which can always be changed.
-- Web Downloads, Gopher and TNFS have no password and let anyone on your network read the whole storage folder, including MiSTer backups. Leave them off if you don't need them.
+- Web Downloads, Gopher, TNFS and the BBS have no password and let anyone on your network read the whole storage folder, including MiSTer backups. Leave them off if you don't need them.
 - NAS and MiSTer passwords are kept in files only root can read.
 - The share password is separate from the web password, because old devices send it unprotected.
 - The web proxy only serves your own network, and refuses to open addresses inside it. Don't sign in to anything that matters through it or WRP.
@@ -186,7 +194,6 @@ A service is one small class in `retrolink/services/`: its packages, settings, c
 
 ### Planned
 
-- Serial and dial-up connections, such as DreamPi and tcpser
 - Tests on real hardware
 
 ## Help and ideas

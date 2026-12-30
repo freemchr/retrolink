@@ -83,6 +83,29 @@ def interfaces():
     return tuple(sorted(found, key=lambda name: (not name.startswith(("e", "en")), name)))
 
 
+class SerialPort(Setting):
+    """A serial port or USB modem. It may be unplugged for a while."""
+
+    def clean(self, value):
+        if not value:
+            raise RetroLinkError("Plug in the USB serial adapter or USB modem first")
+        if not isinstance(value, str) or not re.fullmatch(r"/dev/(serial/by-id/[\w.:+-]{1,200}|tty(S|USB|ACM|AMA)\d{1,3})", value):
+            raise RetroLinkError(f"{self.label} is not a serial port")
+        return value
+
+
+def serial_ports():
+    """USB ones first, by a name that stays the same. Then built-in ones that really exist."""
+    found = sorted(str(path) for path in Path("/dev/serial/by-id").glob("*"))
+    for path in sorted(Path("/sys/class/tty").glob("tty[SA]*[0-9]")):
+        try:
+            if path.name.startswith("ttyAMA") or (path / "type").read_text().strip() != "0":
+                found.append(f"/dev/{path.name}")
+        except OSError:
+            pass
+    return tuple(found)
+
+
 @dataclass(frozen=True)
 class Context:
     """Everything a service needs in order to describe itself."""

@@ -9,7 +9,11 @@ import sys
 from . import config
 from .config import WEB_GROUP
 from .engine import ip_address
+from .services import SERVICES
 from .system import RetroLinkError
+
+OWN_UNITS = {name: (f"retrolink-{name}.service",) for name in
+             ("etherdfs", "webfiles", "oldweb", "clock", "gopher", "dialup", "bbs")}
 
 DAEMON_UNIT = """\
 [Unit]
@@ -98,6 +102,10 @@ def run(engine, storage=None, user=None, port=None, web_user=None):
     for unit in ("retrolink.service", "retrolink-web.service"):
         system.systemctl("enable", unit)
         system.systemctl("restart", unit)
+    # Services that are part of RetroLink run the new version from now on. Ones that are switched off stay off
+    ours = [unit for name in state["services"] if name in SERVICES for unit in OWN_UNITS.get(name, ())]
+    if ours:
+        system.systemctl("try-restart", *ours, check=False)
     system.log(f"\nRetroLink is ready: http://{ip_address()}:{chosen['web_port']}\n"
                f"Sign in as '{config.load_state(system)['web_user']}'")
 

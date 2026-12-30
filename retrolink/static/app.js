@@ -549,17 +549,19 @@ const MACHINES = {
   windows: ["Modern Computer", "Windows 10 and 11, macOS, Linux", "windows", "samba", () => ["Open this in File Explorer:", copyable(`\\\\${data.ip}\\${wholeShare()}`)]],
   oldwindows: ["Old Windows", "Windows 95 to XP", "dos", "samba", () => ["Turns on the old SMB1 protocol. Open Network Neighborhood, or run:", copyable(`\\\\${data.hostname}\\${wholeShare()}`)]],
   xbox: ["Original Xbox", "With XBMC or another dashboard", "xbox", "samba", () => ["In XBMC, add a source of type Windows Network (SMB) and enter:", copyable(`smb://${data.user}@${data.ip}/${wholeShare()}/`)]],
-  gamecube: ["GameCube & Wii", "Swiss, or the GX emulators", "other", "samba", () => ["In the SMB settings of Swiss (needs the broadband adapter), Snes9x GX, FCE Ultra GX, VBA GX or WiiMC, enter this address:", copyable(data.ip), `Share: ${wholeShare()}. User: ${data.user}.`]],
+  gamecube: ["GameCube & Wii", "Swiss, or the GX emulators", "other", "samba", () => ["In the SMB settings of Swiss or a GX emulator:", copyable(data.ip), `Share: ${wholeShare()}. User: ${data.user}.`]],
   amiga: ["Amiga", "With a network card and TCP/IP", "amiga", "samba", () => ["With smbfs, type in a Shell:", copyable(`smbfs USER ${data.user} PASSWORD your-password VOLUME Retro SERVICE //${data.ip}/${wholeShare()}`)]],
-  mister: ["MiSTer FPGA", "Reads games over the network", "mister", "samba", () => ["In MiSTer's cifs_mount.ini, set SERVER, SHARE, USERNAME and PASSWORD:", copyable(`SERVER="${data.ip}"`), copyable('SHARE="mister"'), copyable(`USERNAME="${data.user}"`)]],
-  other: ["Atari ST and Others", "Anything with FTP or a web browser", "atari", "ftp", () => ["In an old web browser, open:", copyable(`http://${data.ip}/`), "Or connect an FTP program to:", copyable(data.ip)]],
-  sidecart: ["SidecarTridge", "Atari ST cartridge", "atari", "webfiles", () => [el("p", {}, "In the ROM Emulator app (version 2), press S for settings, enter this and then type save:"), copyable(`put_str HTTPS_CATALOG http://${data.ip}/sidecart/roms.csv`), el("p", { class: "soft" }, "On version 1, set ROMS_CSV_URL to the same address, and FLOPPY_DB_URL to it without /roms.csv."), el("p", {}, "Cartridge images up to 128 KB go in roms/atari/st/cart, floppies in roms/atari/st/flop."), button("Open the Cartridge Folder", () => { place.path = "roms/atari/st/cart"; location.hash = "#files"; }, "quiet")]],
-  fujinet: ["FujiNet, ZX Spectrum", "Atari 8-bit, C64, Apple II, CoCo", "commodore", "tnfs", () => ["On the FujiNet, add this to the host list. On a Spectranet, mount it as a TNFS server:", copyable(data.ip)]],
+  mister: ["MiSTer FPGA", "Reads games over the network", "mister", "samba", () => ["In cifs_mount.ini on the MiSTer, set your PASSWORD and:", copyable(`SERVER="${data.ip}" SHARE="mister" USERNAME="${data.user}"`)]],
+  other: ["Atari ST and Others", "Anything with FTP or a web browser", "atari", "ftp", () => ["Connect an FTP program to:", copyable(data.ip)]],
+  sidecart: ["SidecarTridge", "Atari ST cartridge", "atari", "webfiles", () => [el("p", {}, "In the ROM Emulator app, press S, enter this and type save:"), copyable(`put_str HTTPS_CATALOG http://${data.ip}/sidecart/roms.csv`), button("Open the Cartridge Folder", () => { place.path = "roms/atari/st/cart"; location.hash = "#files"; }, "quiet")]],
+  fujinet: ["FujiNet, ZX Spectrum", "Atari 8-bit, C64, Apple II, CoCo", "commodore", "tnfs", () => ["Add this to the FujiNet host list, or mount it on a Spectranet:", copyable(data.ip)]],
   ps2: ["PlayStation 2", "OPL or Neutrino", "playstation", "udpfs"],
   ps3: ["PlayStation 3", "webMAN MOD", "playstation", "ps3netsrv"],
   xbox360: ["Xbox 360", "NetISO plugin", "xbox", "netiso"],
   sync: ["Save Sync", "Same saves on every device", "handheld", "syncthing", () => [el("p", {}, "Carry on playing on a handheld, phone, PC or MiSTer."), link("Add a Device", "#services/syncthing")]],
-  oldweb: ["Old Web Browser", "Opens today's websites", "windows", "oldweb", () => ["In the old browser's settings, set the HTTP proxy to this address and port 8080:", copyable(data.ip), "Then type addresses with http://, not https://."]],
+  bbs: ["Terminal & WiFi Modem", "Call RetroLink like a BBS", "commodore", "bbs", () => ["In a terminal program, dial this to look through your files:", copyable(`ATDT${data.ip}:23`)]],
+  dialup: ["Dial-Up & Dreamcast", "Serial cable or USB modem", "other", "dialup", () => ["Dial any phone number to go online, or a BBS by its address:", copyable("ATDTbbs.example.com:23")]],
+  oldweb: ["Old Web Browser", "Opens today's websites", "windows", "oldweb", () => ["Set the browser's HTTP proxy to this, port 8080:", copyable(data.ip)]],
 };
 const picked = new Set(), leaving = new Set();
 /* What each machine needs, as in engine.py */
@@ -833,27 +835,68 @@ async function gamesCard(box, openImport) {
         found.misnamed.length + found.unknown.length ? el("details", {}, el("summary", {}, "Show"), names(found.misnamed, ([from, to]) => `${from} → ${to}`), names(found.unknown, (item) => `${item}: not recognised`)) : ""))))), el("p", { class: "soft" }, "Not recognised doesn't mean broken: hacks, translations and homebrew are often not in the lists.")] : report.time ? el("p", { class: "soft" }, "No cartridge games were found in the roms folders.") : ""].flat());
 }
 
+/* All folders as a tree. Each one is only read when it is opened */
+function folderTree(open) {
+  const nodes = new Map(), box = el("nav", { class: "tree" });
+  box.setAttribute("aria-label", "Folders");
+  const add = (path_, title) => {
+    const list = el("ul", { hidden: true }), arrow = el("button", { type: "button", class: "arrow", title: `Show what is in ${title}` }, "▸");
+    const name = el("button", { type: "button", class: "plain", onclick: () => open(path_) }, icon(path_ ? "shares" : "storage"), el("span", {}, title));
+    const node = { name, list, read: false, async show(again) {
+      if (!node.read || again) {
+        node.read = true;
+        try {
+          const names = await call("browse", { path: path_ });
+          list.replaceChildren(...names.map((child) => { const full = path_ ? `${path_}/${child}` : child; return (nodes.get(full) || add(full, child)).item; }));
+          arrow.classList.toggle("none", !names.length);
+        } catch { node.read = false; }
+      }
+      list.hidden = false;
+      arrow.textContent = "▾";
+      arrow.setAttribute("aria-expanded", "true");
+    } };
+    arrow.setAttribute("aria-expanded", "false");
+    arrow.setAttribute("aria-label", `Folders in ${title}`);
+    arrow.onclick = () => { if (list.hidden) return node.show(); list.hidden = true; arrow.textContent = "▸"; arrow.setAttribute("aria-expanded", "false"); };
+    node.item = el("li", {}, el("div", {}, arrow, name), list);
+    nodes.set(path_, node);
+    return node;
+  };
+  box.append(el("ul", {}, add("", "All Files").item));
+  /* Opens the tree down to a folder and marks it */
+  const mark = async (path_, again = false) => {
+    const parts = path_ ? path_.split("/") : [];
+    for (let at = 0; at <= parts.length; at++) await nodes.get(parts.slice(0, at).join("/"))?.show(again && at === parts.length);
+    for (const [key, node] of nodes) node.name.toggleAttribute("aria-current", key === path_);
+    nodes.get(path_)?.name.scrollIntoView({ block: "nearest" });
+  };
+  return { box, mark };
+}
+
 function filesPage() {
+  const tree = folderTree((path_) => open(path_));
   const area = el("section", { class: "card drop" });
   const status = el("div", {});
-  const open = async (path_) => {
+  const open = async (path_, fresh = false) => {
     area.replaceChildren(loading());
     let list = { folders: [], files: [] }, problem = "";
     try { list = await call("folder", { path: path_ }); } catch (error) { problem = error.message; }
     if (!area.isConnected && document.contains(status)) return;
     place.path = path_;
+    tree.mark(path_, fresh);
     const inside = (name) => path_ ? `${path_}/${name}` : name;
     const parts = path_ ? path_.split("/") : [];
     const crumbs = [el("button", { type: "button", class: "plain", onclick: () => open("") }, "All Files"), ...parts.flatMap((part, at) => [" / ", el("button", { type: "button", class: "plain", onclick: () => open(parts.slice(0, at + 1).join("/")) }, part)])];
     const input = el("input", { type: "file", id: "upload", multiple: true, hidden: true, onchange: () => send([...input.files]) });
     const make = button("New Folder", async () => {
       const name = prompt("Name of the new folder");
-      if (name?.trim()) { await call("folder_make", { path: inside(name.trim()) }); await open(path_); }
+      if (name?.trim()) { await call("folder_make", { path: inside(name.trim()) }); await open(path_, true); }
     }, "quiet");
     const work = (method, name) => startJob(method, { path: inside(name) });
     const mount = (name) => { more.image = inside(name); location.hash = "#discs"; };
     area.replaceChildren(el("div", { class: "crumbs" }, crumbs), problem ? el("p", { class: "bad" }, problem) : "",
-      el("div", { class: "buttons" }, button([icon("plus"), "Upload Files"], () => input.click()), make, input),
+      el("div", { class: "buttons" }, button([icon("plus"), "Upload Files Here"], () => input.click()), make, input),
+      el("p", { class: "soft" }, "Files you upload or drop here go to ", el("strong", {}, path_ ? place.path : "the top folder"), "."),
       list.folders.length + list.files.length ? el("ul", { class: "listing" },
         list.folders.map((name) => el("li", {}, button([icon("shares"), name], () => open(inside(name)), "plain"))),
         list.files.map(([name, bytes, image]) => el("li", {}, el("span", { class: "file" }, icon(image ? "discs" : "logs"), name), el("span", { class: "soft mono" }, size(bytes)), /\.(zip|7z|rar|lha|lzh|arj|cab|zoo|tar|tgz|tar\.gz)$/i.test(name) ? button("Unpack", () => work("unpack", name), "quiet small") : "",
@@ -873,8 +916,8 @@ function filesPage() {
   area.addEventListener("drop", (event) => send([...event.dataTransfer.files]));
   open(place.path);
   const sorter = el("section", { class: "card" });
-  gamesCard(sorter, async () => { await call("folder_make", { path: "import" }).catch(() => {}); await open("import"); area.scrollIntoView(); });
-  return el("div", { class: "whole" }, heading("files", "Files", "Drop games here from your modern computer"), status, area, sorter);
+  gamesCard(sorter, async () => { await call("folder_make", { path: "import" }).catch(() => {}); await open("import", true); area.scrollIntoView(); });
+  return el("div", { class: "whole" }, heading("files", "Files", "Choose a folder, then drop your games on it"), status, el("div", { class: "browser" }, el("section", { class: "card" }, tree.box), area), sorter);
 }
 
 /* Discs: images opened on the server */

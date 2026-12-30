@@ -86,7 +86,7 @@ const drawing = (kind) => svg("svg", { class: "picture", viewBox: "0 0 48 32", "
   ...(PICTURES[kind] || PICTURES.other).map(([fill, d]) => svg("path", { fill, d })));
 
 /* Badges that stand for a service */
-const BADGES = { syncthing: ["SYNC", "#58d957"], wrp: ["WWW", "#19d3c5"], chat: ["AIM", "#ffc83d"], netdrive: ["DOS", "#7fd0ff"], adtpro: ["A2", "#58d957"], oldweb: ["WWW", "#7fd0ff"], clock: ["TIME", "#ffc83d"], gopher: ["GO", "#58d957"], nfs: ["NFS", "#e8eef4"], tftp: ["TFTP", "#c69bff"], tnfs: ["8BIT", "#ff9d5c"], webfiles: ["WEB", "#7fd0ff"], etherdfs: ["DOS", "#e8eef4"], udpfs: ["PS2", "#4d8dff"], ps3netsrv: ["PS3", "#ffc83d"], netiso: ["360", "#58d957"], ftp: ["FTP", "#c69bff"], samba: ["SMB", "#19d3c5"] };
+const BADGES = { dialup: ["56K", "#ff9d5c"], bbs: ["BBS", "#58d957"], syncthing: ["SYNC", "#58d957"], wrp: ["WWW", "#19d3c5"], chat: ["AIM", "#ffc83d"], netdrive: ["DOS", "#7fd0ff"], adtpro: ["A2", "#58d957"], oldweb: ["WWW", "#7fd0ff"], clock: ["TIME", "#ffc83d"], gopher: ["GO", "#58d957"], nfs: ["NFS", "#e8eef4"], tftp: ["TFTP", "#c69bff"], tnfs: ["8BIT", "#ff9d5c"], webfiles: ["WEB", "#7fd0ff"], etherdfs: ["DOS", "#e8eef4"], udpfs: ["PS2", "#4d8dff"], ps3netsrv: ["PS3", "#ffc83d"], netiso: ["360", "#58d957"], ftp: ["FTP", "#c69bff"], samba: ["SMB", "#19d3c5"] };
 function serviceIcon(id) {
   if (!BADGES[id]) return picture("mac");
   const [text, colour] = BADGES[id];

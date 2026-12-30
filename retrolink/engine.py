@@ -44,6 +44,8 @@ DEVICES = {
     "other": {"ftp": {}, "webfiles": {}},
     "sidecart": {"webfiles": {}},
     "fujinet": {"tnfs": {}},
+    "dialup": {"dialup": {}},
+    "bbs": {"bbs": {}},
     "ps2": {"udpfs": {}},
     "ps3": {"ps3netsrv": {}},
     "xbox360": {"netiso": {}},

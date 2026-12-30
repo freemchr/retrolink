@@ -201,6 +201,9 @@ class ServiceTests(unittest.TestCase):
             for path, text in service.files(ctx).items():
                 self.assertTrue(path.startswith("/etc/"))
                 if path.endswith(".service"):
+                    if service.id == "dialup":      # PPP only works as root, so it gets two rights and no more
+                        self.assertIn("\nCapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW\n", text)
+                        continue
                     self.assertRegex(text, rf"\nUser=({USER}|retrolink-\w+)\n")
 
 
