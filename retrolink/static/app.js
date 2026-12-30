@@ -630,8 +630,24 @@ function setupPage() {
   const needs = () => !data.share_password_set || (!service("samba") && [...picked].some((id) => MACHINES[id][3] === "samba"));
   const password = el("input", { type: "password", id: "setup-password", autocomplete: "new-password", minlength: 6 });
   const hint = el("p", { class: "soft" });
+  /* What saving would uninstall, and what stays because another machine uses it */
+  const plan = () => {
+    const keep = [...done].filter((id) => !leaving.has(id)), needed = new Set([...picked, ...keep].flatMap(uses));
+    const gone = [...new Set([...leaving].flatMap(uses))].filter((id) => service(id)), names = (ids) => ids.map((id) => service(id).title);
+    return { keep, lost: names(gone.filter((id) => !needed.has(id))), kept: names(gone.filter((id) => needed.has(id))) };
+  };
+  const titles = (ids) => [...ids].map((id) => MACHINES[id][0]).join(", ");
+  const news = el("div", { role: "status" });
+  const undo = button("Undo", () => { picked.clear(); leaving.clear(); draw(); }, "quiet");
+  const pending = el("div", { class: "pending" }, news, el("div", { class: "buttons" }, undo, go));
   const update = () => {
-    go.disabled = !picked.size && !leaving.size;
+    const any = picked.size + leaving.size > 0, { lost, kept } = plan();
+    go.disabled = undo.hidden = !any;
+    pending.hidden = !any && done.size > 0;
+    pending.classList.toggle("waiting", any);
+    news.replaceChildren(...(!any ? [el("p", { class: "soft" }, "Tick at least one machine first.")] : [el("strong", {}, "Not saved yet"),
+      picked.size ? el("p", {}, `Set up: ${titles(picked)}.`) : "",
+      leaving.size ? el("p", {}, `Remove: ${titles(leaving)}. `, lost.length ? el("span", { class: "bad" }, `This uninstalls ${lost.join(" and ")}. `) : "", kept.length ? `${kept.join(" and ")} stays, because another machine uses it. ` : "", "Your games and saves stay.") : ""]));
     password.required = picked.size > 0 && needs();
     password.maxLength = picked.has("mac") || done.has("mac") ? 8 : 64;
     hint.textContent = `${needs() ? "" : "Leave empty to keep the one you have. "}Your machines sign in as '${data.user}' with this password. ${picked.has("mac") || done.has("mac") ? "Classic Macs only accept 6 to 8 characters here." : "Use at least 6 characters, and not your web app password."}`;
@@ -642,7 +658,7 @@ function setupPage() {
     const mark = () => {
       const out = leaving.has(id);
       note.className = out ? "bad" : done.has(id) && !asleep(id) ? "good" : "soft";
-      note.textContent = out ? "Will be uninstalled" : asleep(id) ? "Installed, switched off" : done.has(id) ? "Already set up" : text;
+      note.textContent = out ? "Removed when you save" : asleep(id) ? "Installed, switched off" : done.has(id) ? "Already set up" : text;
     };
     mark();
     const tile = el("label", { class: `machine${done.has(id) ? " done" : ""}`, for: `machine-${id}` }, box, picture(kind), el("strong", {}, title), note);
@@ -664,17 +680,14 @@ function setupPage() {
     el("form", { class: "card", onsubmit: (event) => {
       event.preventDefault();
       attempt(go, async () => {
-        const keep = [...done].filter((id) => !leaving.has(id));
-        const needed = new Set([...picked, ...keep].flatMap(uses));
-        const gone = [...new Set([...leaving].flatMap(uses))].filter((id) => service(id));
-        const lost = gone.filter((id) => !needed.has(id)).map((id) => service(id).title), kept = gone.filter((id) => needed.has(id)).map((id) => service(id).title);
+        const { keep, lost, kept } = plan();
         if (leaving.size && !confirm(`${lost.length ? `Uninstall ${lost.join(", ")}? Settings for ${lost.length > 1 ? "them" : "it"} are lost, but your games and saves stay.` : "Save these changes?"}${kept.length ? ` ${kept.join(", ")} stays, because other machines you ticked use it.` : ""}`)) return;
         await startJob("quick_setup", { devices: [...picked], password: password.value, keep, remove: [...leaving] });
         leaving.clear();
         password.value = "";
       });
-    } }, el("h2", {}, el("b", {}, "1"), "What Do You Want to Connect?"), choices.some((node) => node.matches(".machine-box")) ? [el("div", { class: "machines set-up" }, choices.filter((node) => node.matches(".machine-box"))), el("h3", {}, "Add Another")] : "", el("div", { class: "machines" }, choices.filter((node) => !node.matches(".machine-box"))), done.size ? el("p", { class: "soft" }, "Tick a machine to add it, or untick it to uninstall what only that machine uses. Your games and saves always stay. To just switch something off, go to ", el("a", { href: "#services" }, "Services"), ".") : "",
-      el("h2", {}, el("b", {}, "2"), "Choose a Password for Your Machines"), el("label", { for: "setup-password" }, "Share password"), password, hint, go),
+    } }, el("h2", {}, el("b", {}, "1"), "What Do You Want to Connect?"), choices.some((node) => node.matches(".machine-box")) ? [el("div", { class: "machines set-up" }, choices.filter((node) => node.matches(".machine-box"))), el("h3", {}, "Add Another")] : "", el("div", { class: "machines" }, choices.filter((node) => !node.matches(".machine-box"))), done.size ? el("p", { class: "soft" }, "Tick a machine to add it, or untick it to remove it. Nothing happens until you press Save Changes. To just switch something off, go to ", el("a", { href: "#services" }, "Services"), ".") : "",
+      el("h2", {}, el("b", {}, "2"), "Choose a Password for Your Machines"), el("label", { for: "setup-password" }, "Share password"), password, hint, pending),
     el("section", { class: "card" }, el("h2", {}, el("b", {}, "3"), "Add Your Games"),
       el("p", {}, "Already have them on a Synology or another NAS? RetroLink can use them from there without copying anything."),
       link("Connect a NAS", "#storage/nas", "storage"),

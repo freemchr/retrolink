@@ -296,3 +296,5 @@ dl.store-facts { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 1.2rem 
 .store-shown { display: grid; gap: .5rem; } .store-shown > .soft { font-size: .85rem; } .store-shown > span:last-child { display: flex; flex-wrap: wrap; gap: .4rem; } .store-shown .chip { margin: 0; }
 @media (max-width: 560px) { .store { grid-template-columns: 4rem minmax(0, 1fr); gap: .9rem; } }
 .store-shown + .buttons { margin-top: 1.1rem; }
+.pending { margin-top: 1rem; } .pending .buttons { margin: 0; flex: none; } .pending p { margin: .15rem 0 0; }
+.pending.waiting { position: sticky; bottom: 1rem; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 1.5rem; padding: .9rem 1.1rem; background: var(--raised); border: 2px solid var(--amber); border-radius: 10px; box-shadow: 0 8px 30px #000a; } .pending.waiting > div:first-child { flex: 1 1 18rem; } .pending[hidden] { display: none; }
