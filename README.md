@@ -1,10 +1,60 @@
-# RetroLink
+<p align="center"><img src="retrolink/static/logo.svg" alt="RetroLink" width="460"></p>
 
-Turns a small Debian computer into a file server for retro consoles, computers and emulators. You keep one copy of each game, and every device sees it under the folder names it expects.
+<p align="center"><strong>One home for all your retro games, for every old machine you own.</strong></p>
 
-> **Early version (0.1).** Try it on a spare machine or VM first.
+<p align="center">
+<a href="https://github.com/freemchr/retrolink/actions/workflows/tests.yml"><img src="https://github.com/freemchr/retrolink/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+<a href="https://github.com/freemchr/retrolink/releases/latest"><img src="https://img.shields.io/github/v/release/freemchr/retrolink" alt="Latest release"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-05877f" alt="MIT licence"></a>
+</p>
+
+RetroLink turns a small Debian computer, virtual machine or Raspberry Pi into a file server for retro computers, consoles and emulators. You keep one copy of each game, and every machine gets it in the way it understands: a DOS PC sees drive F:, a classic Mac sees a volume in the Chooser, and a MiSTer sees its usual folders.
+
+![The RetroLink overview page](docs/overview.png)
+
+> [!WARNING]
+> This is an early version (0.1). It is tested on a virtual machine, but not yet on most of the real old machines it supports. Try it on a spare machine first, and keep a backup of your games.
+
+## Install
+
+You need a machine to spare with **Debian 13** (trixie), or a 64-bit Raspberry Pi OS based on it. Run this on it:
+
+```sh
+wget -qO- https://github.com/freemchr/retrolink/releases/latest/download/get.sh | sudo sh
+```
+
+1. Choose a user name and password for the web app when asked.
+2. Open `http://<address of the machine>:8480` in a browser and sign in.
+3. The **Setup Guide** opens. Tick the machines you own, choose one password for them, and RetroLink installs and sets up what they need.
+
+![The Setup Guide](docs/setup.png)
+
+**To update**, run the same command again. Your games and settings stay. RetroLink never updates itself.
+
+<details>
+<summary>Other ways to install</summary>
+
+To read the code first, or to keep the games on another drive:
+
+```sh
+sudo apt install git
+git clone https://github.com/freemchr/retrolink.git
+cd retrolink
+sudo ./install.sh --storage /mnt/games/retrolink
+```
+
+Leave out `--storage` to use `/srv/retrolink`. On a Debian without `sudo`, run the commands as root and leave `sudo` out.
+</details>
 
 ## What it does
+
+- **Set up in minutes.** Tick your machines and it does the rest. Every service, share and old protocol has an on/off switch.
+- **Uses the NAS you have.** It finds a Synology or other NAS, works out which folder belongs to which system, and shows the games to your old machines. Nothing is copied.
+- **Discs and floppies over the network.** Mount an ISO or a floppy image in the browser and open it on DOS or Windows 98.
+- **DOS made easy.** It makes a setup floppy with the driver for your network card. Type `CONNECT`, and drive F: appears.
+- **Drag and drop.** Add games from any modern browser.
+- **One copy of each game.** Folder layouts for MiSTer, Batocera, Recalbox, RetroArch, EmuELEC, EmuDeck, RetroDECK, Analogue Pocket, PlayStation 2, PlayStation 3 and Xbox 360 are links to the same files.
+- **See what is going on.** Connected devices, transfers, drives, network and logs on clear pages.
 
 | Service | For | Based on |
 |---|---|---|
@@ -17,23 +67,6 @@ Turns a small Debian computer into a file server for retro consoles, computers a
 | `tnfs` | FujiNet (Atari 8-bit, C64, Apple II, ADAM) and ZX Spectrum | [tnfsd](https://github.com/FujiNetWIFI/tnfsd) |
 | `webfiles` | Anything with an old web browser, read-only | RetroLink's own server |
 | `netiso` | Xbox 360 with the NetISO plugin | [netiso-srv](https://github.com/tuxuser/netiso-srv) |
-
-Folder layouts: MiSTer, Batocera, Recalbox, RetroArch, EmuELEC, EmuDeck, RetroDECK, Analogue Pocket, PlayStation 2, PlayStation 3 and Xbox 360.
-
-## Install
-
-You need Debian 13 (trixie), or a 64-bit Raspberry Pi OS based on it.
-
-```sh
-sudo apt install git
-git clone https://github.com/freemchr/retrolink.git
-cd retrolink
-sudo ./install.sh
-```
-
-Choose a user name and password for the web app when asked, then open `http://<address>:8480`. The **setup guide** opens by itself: tick the machines you own, choose one password for them, and RetroLink installs and sets up what they need. To keep games on another drive, use `sudo ./install.sh --storage /mnt/games/retrolink`.
-
-To update, run `git pull` and `sudo ./install.sh` again. RetroLink never updates itself.
 
 ## Command line
 
@@ -58,19 +91,21 @@ Under **Shares** you can share any folder, choose SMB or AFP for each one, and m
 
 ## Discs, floppies and uploads
 
+![The Discs & Floppies page](docs/discs.png)
+
 - **Discs & Floppies** opens CD and DVD images (`.iso`) and DOS or Atari ST floppy images (`.img`, `.ima`, `.st`). What is on them appears on the DOS drive and as a share of its own, which Windows 98 can map to a drive letter. It is a shared folder, not a CD drive, so copy protection and CD music don't work with it.
 - **Files** uploads from a modern web browser. It never replaces a file.
-- **Folder shortcuts**, under Shares, show a NAS folder inside another folder.
+- **Folder Shortcuts**, under Shares, show a NAS folder inside another folder.
 
 ## Games on another NAS
 
-Already have a collection on a Synology or other NAS? Under **Games on another NAS**, RetroLink finds the NAS, lists its shared folders and works out which folder belongs to which system. Nothing is copied, and the NAS is read-only unless you choose otherwise. Your devices see the games in a folder named after the NAS, such as `SNES/synology`.
+Already have a collection on a Synology or other NAS? Under **Storage**, RetroLink finds the NAS, lists its shared folders and works out which folder belongs to which system. Nothing is copied, and the NAS is read-only unless you choose otherwise. Your devices see the games in a folder named after the NAS, such as `SNES/synology`.
 
 While the NAS is off, opening a folder that uses it can take up to about 20 seconds and then fail.
 
 ## DOS PCs
 
-Install `etherdfs`, then choose **Make a setup disk for a DOS PC**. Pick the network card and write the image to a floppy. On the PC, type `A:` and `CONNECT`, and drive F: appears.
+Install `etherdfs`, then choose **Make a Setup Disk for a DOS PC**. Pick the network card and write the image to a floppy. On the PC, type `A:` and `CONNECT`, and drive F: appears.
 
 ## AppleTalk
 
@@ -101,8 +136,13 @@ A service is one small class in `retrolink/services/`: its packages, settings, c
 
 - ADTPro for Apple II, and mTCP NetDrive for DOS
 - Tests on real hardware
-- Tagged releases
+
+## Help and ideas
+
+Found a fault, or got it working on a real machine? Please [open an issue](https://github.com/freemchr/retrolink/issues). Say which machine and software you used, and attach the log from the **Logs** page after removing anything private.
 
 ## Credits
 
-RetroLink is new code inspired by [RetroNAS](https://github.com/retronas/retronas), and uses its folder-name data (see [NOTICE](NOTICE)). It isn't affiliated with RetroNAS. MIT licensed.
+RetroLink is new code inspired by [RetroNAS](https://github.com/retronas/retronas), and uses its folder-name data (see [NOTICE](NOTICE)). It isn't affiliated with RetroNAS. The photos have their own licences, listed in [CREDITS.md](retrolink/static/img/CREDITS.md). The code is [MIT licensed](LICENSE).
+
+RetroLink comes with no games. Only use copies you are allowed to have.

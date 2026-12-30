@@ -5,6 +5,7 @@ set -eu
 fail() { echo "Error: $1" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || fail "run this with sudo"
+# shellcheck source=/dev/null
 . /etc/os-release
 case " $ID ${ID_LIKE:-} " in
   *" debian "*) ;;
