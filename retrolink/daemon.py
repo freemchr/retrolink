@@ -44,7 +44,8 @@ class Api:
     def __init__(self, engine_for=lambda log: Engine(System(log=log))):
         self.engine_for = engine_for
         self.engine = engine_for(lambda line: None)
-        self.sessions = auth.Sessions()
+        self.sessions = auth.Sessions(system=self.engine.system,
+                                      accounts=Engine.web_accounts(config.load_state(self.engine.system)))
         self.job, self.lock = None, threading.Lock()
         self.monitor = Monitor(self.engine.system)
 

@@ -273,6 +273,25 @@ class SessionTests(unittest.TestCase):
         self.assertTrue(sessions.login("admin", "correct horse", {"admin": stored}))
 
 
+class KeptSessionTests(Case):
+    def test_sessions_survive_a_restart(self):
+        accounts = {"admin": auth.hash_password("correct horse"), "Sam": auth.hash_password("battery staple")}
+        first = auth.Sessions(system=self.system, accounts=accounts)
+        admin, sam = first.login("admin", "correct horse", accounts), first.login("sam", "battery staple", accounts)
+        kept = self.root / "var/lib/retrolink/sessions.json"
+        self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn(admin, kept.read_text())
+        again = auth.Sessions(system=self.system, accounts=accounts)
+        self.assertEqual((again.valid(admin), again.user(sam)), (True, "Sam"))
+        changed = auth.Sessions(system=self.system, accounts={"admin": auth.hash_password("something new")})
+        self.assertFalse(changed.valid(admin) or changed.valid(sam))
+        again.logout(admin)
+        self.assertFalse(auth.Sessions(system=self.system, accounts=accounts).valid(admin))
+        self.assertFalse(auth.Sessions(lambda: 9e12, self.system, accounts).valid(sam))
+        kept.write_text("[broken")
+        self.assertFalse(auth.Sessions(system=self.system, accounts=accounts).valid(sam))
+
+
 class WebTests(Case):
     def setUp(self):
         super().setUp()

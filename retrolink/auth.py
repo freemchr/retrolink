@@ -1,13 +1,16 @@
 """Web password hashing and sessions."""
 
 import base64
+import contextlib
 import hashlib
 import hmac
+import json
 import os
 import secrets
 import threading
 import time
 
+SESSIONS = "/var/lib/retrolink/sessions.json"
 LIFETIME = 12 * 3600
 REMEMBERED = 30 * 24 * 3600
 
@@ -29,11 +32,28 @@ def verify(password, stored):
 
 
 class Sessions:
-    """Kept in the root service's memory, so a restart signs everyone out."""
+    """Who is signed in. Kept on disk, so that an update or a restart signs nobody out.
 
-    def __init__(self, clock=time.monotonic):
-        self.clock, self.lock = clock, threading.Lock()
+    The file holds no passwords, and only fingerprints of the tokens, which can't be used to sign in.
+    """
+
+    def __init__(self, clock=time.time, system=None, accounts=None):
+        self.clock, self.lock, self.system = clock, threading.Lock(), system
         self.tokens, self.failures, self.blocked_until = {}, 0, 0
+        if system:
+            with contextlib.suppress(ValueError, TypeError, AttributeError):
+                # Changing or removing a user on the command line ends their sessions here
+                self.tokens = {str(key): (float(end), user, mark)
+                               for key, (end, user, mark) in json.loads(system.read(SESSIONS) or b"{}").items()
+                               if end > clock() and user in accounts and mark == self.mark(accounts[user])}
+
+    @staticmethod
+    def mark(stored):
+        return hashlib.sha256(stored.encode()).hexdigest()[:16]
+
+    def save(self):
+        if self.system:
+            self.system.write(SESSIONS, json.dumps(self.tokens), 0o600)
 
     def login(self, user, password, accounts, remember=False):
         """'accounts' has the stored password of each user. Returns a token or None. Slows down after repeated wrong attempts."""
@@ -53,7 +73,8 @@ class Sessions:
             now = self.clock()
             self.tokens = {t: entry for t, entry in self.tokens.items() if entry[0] > now}
             token = secrets.token_urlsafe(32)
-            self.tokens[self.key(token)] = now + (REMEMBERED if remember else LIFETIME), name
+            self.tokens[self.key(token)] = now + (REMEMBERED if remember else LIFETIME), name, self.mark(accounts[name])
+            self.save()
             return token
 
     @staticmethod
@@ -62,7 +83,7 @@ class Sessions:
 
     def valid(self, token):
         with self.lock:
-            return self.tokens.get(self.key(token), (0, ""))[0] > self.clock()
+            return self.tokens.get(self.key(token), (0,))[0] > self.clock()
 
     def user(self, token):
         with self.lock:
@@ -71,6 +92,7 @@ class Sessions:
     def logout_user(self, name):
         with self.lock:
             self.tokens = {t: entry for t, entry in self.tokens.items() if entry[1] != name}
+            self.save()
 
     def logout(self, token=None):
         with self.lock:
@@ -78,3 +100,4 @@ class Sessions:
                 self.tokens.clear()
             else:
                 self.tokens.pop(self.key(token), None)
+            self.save()

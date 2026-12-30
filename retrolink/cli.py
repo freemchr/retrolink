@@ -190,9 +190,13 @@ def dispatch(args):
             engine.web_user_change(args.name, args.name, password)
         else:
             engine.web_user_add(args.name, password)
+        if args.which == "web":
+            engine.system.systemctl("try-restart", "retrolink.service")      # ends sessions with the old password
         print(f"{args.name} can sign in")
     elif args.command == "user-remove":
         (engine.share_user_remove if args.which == "share" else engine.web_user_remove)(args.name)
+        if args.which == "web":
+            engine.system.systemctl("try-restart", "retrolink.service")
         print(f"{args.name} can no longer sign in")
 
 
