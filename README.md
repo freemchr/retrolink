@@ -111,6 +111,8 @@ Under **Shares** you can share any folder, choose SMB or AFP for each one, and m
 
 ## Sorting and checking games
 
+![Sorting and checking games on the Files page](docs/files.png)
+
 Put cartridge games in the `import` folder, then choose **Sort the Import Folder** on the Files page. RetroLink
 recognises each game by its contents, gives it its proper name and moves it to its system. **Check My Games** compares
 the games you already have with the same lists. Nothing is ever deleted or replaced. The checksum lists come from the
@@ -118,6 +120,8 @@ the games you already have with the same lists. Nothing is ever deleted or repla
 first time you use them. Or type `sudo retrolink games check`, `rename` or `import`.
 
 ## Extra drives
+
+![The Storage page, showing what is connected and how](docs/storage.png)
 
 The Storage page shows every NAS and drive in use and how it is connected. Plug in a USB drive or add a disk and choose
 **Add a Drive**: it becomes a folder that you can share. RetroLink only formats disks that hold nothing at all.
