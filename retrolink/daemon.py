@@ -277,6 +277,15 @@ class Api:
     def do_nas_shares(self, token, host, user, password):
         return self.start("Looking at the NAS", lambda engine: engine.nas_shares(host, user, password))
 
+    def do_mister_add(self, token, name, host, user, password):
+        return self.start("Backing up the MiSTer", lambda engine: engine.mister_add(name, host, user, password))
+
+    def do_mister_backup(self, token, name):
+        return self.start("Backing up the MiSTer", lambda engine: engine.mister_backup(name))
+
+    def do_mister_remove(self, token, name):
+        return self.start("Removing the MiSTer", lambda engine: engine.mister_remove(name))
+
     def do_nas_add(self, token, name, host, share, user, password, writable):
         return self.start("Connecting the NAS",
                           lambda engine: engine.nas_add(name, host, share, user, password, writable is True))

@@ -132,6 +132,12 @@ Install `syncthing`, or tick **Save Sync** in the Setup Guide. On the other devi
 
 It only works on your home network unless you turn on **Also sync away from home**. Close a game before you play it on another device, or both saves are kept and one is renamed.
 
+## MiSTer backups
+
+On the Devices page, type in the address of your MiSTer. RetroLink copies its saves, save states and settings to
+`backups/mister` once a day while the MiSTer is on, and keeps the last 30 versions that differ. It only reads from the
+MiSTer, and leaves out scripts and Wi-Fi settings because those can hold passwords.
+
 ## Games on another NAS
 
 Already have a collection on a Synology or other NAS? Under **Storage**, RetroLink finds the NAS, lists its shared folders and works out which folder belongs to which system. Nothing is copied, and the NAS is read-only unless you choose otherwise. Your devices see the games in a folder named after the NAS, such as `SNES/synology`.

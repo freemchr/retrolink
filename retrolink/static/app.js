@@ -554,7 +554,7 @@ const MACHINES = {
   mister: ["MiSTer FPGA", "Reads games over the network", "mister", "samba", () => ["In MiSTer's cifs_mount.ini, set SERVER, SHARE, USERNAME and PASSWORD:", copyable(`SERVER="${data.ip}"`), copyable('SHARE="mister"'), copyable(`USERNAME="${data.user}"`)]],
   other: ["Atari ST and Others", "Anything with FTP or a web browser", "atari", "ftp", () => ["In an old web browser, open:", copyable(`http://${data.ip}/`), "Or connect an FTP program to:", copyable(data.ip)]],
   sidecart: ["SidecarTridge", "Atari ST cartridge", "atari", "webfiles", () => [el("p", {}, "In the ROM Emulator app (version 2), press S for settings, enter this and then type save:"), copyable(`put_str HTTPS_CATALOG http://${data.ip}/sidecart/roms.csv`), el("p", { class: "soft" }, "On version 1, set ROMS_CSV_URL to the same address, and FLOPPY_DB_URL to it without /roms.csv."), el("p", {}, "Cartridge images up to 128 KB go in roms/atari/st/cart, floppies in roms/atari/st/flop."), button("Open the Cartridge Folder", () => { place.path = "roms/atari/st/cart"; location.hash = "#files"; }, "quiet")]],
-  fujinet: ["FujiNet, ZX Spectrum", "Atari 8-bit, C64, Apple II", "commodore", "tnfs", () => ["On the FujiNet, add this to the host list. On a Spectranet, mount it as a TNFS server:", copyable(data.ip)]],
+  fujinet: ["FujiNet, ZX Spectrum", "Atari 8-bit, C64, Apple II, CoCo", "commodore", "tnfs", () => ["On the FujiNet, add this to the host list. On a Spectranet, mount it as a TNFS server:", copyable(data.ip)]],
   ps2: ["PlayStation 2", "OPL or Neutrino", "playstation", "udpfs"],
   ps3: ["PlayStation 3", "webMAN MOD", "playstation", "ps3netsrv"],
   xbox360: ["Xbox 360", "NetISO plugin", "xbox", "netiso"],
@@ -625,6 +625,21 @@ function setupPage() {
       el("p", { class: "soft" }, "Or copy them into the 'roms' folder from a modern computer.")));
 }
 
+/* Daily copies of the saves and settings on a MiSTer */
+function misterCard() {
+  const name = field("mister-name", "Name", { value: data.misters.length ? "" : "mister", maxLength: 20, required: true });
+  const host = field("mister-host", "MiSTer address", { placeholder: "192.168.1.30", required: true });
+  const user = field("mister-user", "User name on the MiSTer", { value: "root", autocomplete: "off", required: true });
+  const password = field("mister-password", "Password on the MiSTer", { type: "password", autocomplete: "off", placeholder: "1 unless you changed it" });
+  const save = el("button", {}, "Back Up Now and Every Day");
+  const form = el("form", { onsubmit: (event) => { event.preventDefault(); attempt(save, () => startJob("mister_add", { name: name.input.value.trim().toLowerCase(), host: host.input.value.trim(), user: user.input.value.trim(), password: password.input.value || "1" })); } },
+    host.node, name.node, user.node, password.node, el("p", { class: "soft" }, "Your router's list of connected devices shows the MiSTer's address."), save);
+  return card("discs", "MiSTer Backups", el("p", {}, "Copies saves, save states and settings from your MiSTer once a day while it is on. RetroLink only reads from it. Games, Wi-Fi passwords and scripts are not copied."),
+    data.misters.length ? table(["MiSTer", "Address", "Last Checked", "Last Change", "Files", ""], data.misters.map((mister) => el("tr", {}, cells(el("strong", {}, mister.name), el("span", { class: "mono" }, mister.host), when(mister.last), when(mister.changed), mister.files,
+      el("div", { class: "buttons" }, button("Back Up Now", () => startJob("mister_backup", { name: mister.name }), "quiet small"), button("Open", () => { place.path = `backups/mister/${mister.name}`; location.hash = "#files"; }, "quiet small"), button("Remove", () => { if (confirm(`Stop backing up ${mister.name}? The backups you have are kept.`)) return startJob("mister_remove", { name: mister.name }); }, "danger small")))))) : "",
+    el("details", { id: "mister-add" }, el("summary", {}, data.misters.length ? "Add Another MiSTer" : "Add a MiSTer"), form));
+}
+
 function devicesPage(chosen) {
   const online = live.devices.filter((device) => device.online);
   const moving = online.filter((device) => device.rate > ACTIVE).length;
@@ -635,7 +650,7 @@ function devicesPage(chosen) {
     el("div", { class: "tiles" }, tile("clients", "Online", online.length), tile("services", "Known Devices", live.devices.length), tile("traffic", "Active Transfers", moving)),
     live.devices.length ? el("div", { class: "cards" }, live.devices.map((item) => deviceCard(item, item === device))) : el("section", { class: "card" }, el("p", {}, "No device has connected yet. Install a service, then connect to it from your device. It appears here by itself.")),
     seen.length ? card("logs", "Recently Connected", table(["Device", "IP Address", "Protocol", "Last Seen"], [...seen].sort((a, b) => b.seen - a.seen).slice(0, 8).map((item) => el("tr", {}, cells(
-      el("span", { class: `dot ${item.online ? "good" : "off"} plain` }, el("a", { href: `#devices/${idOf(item)}` }, deviceName(item))), el("span", { class: "mono" }, item.ip || "None"), item.services.map((id) => data.services.find((service) => service.id === id)?.protocol || id).join(", "), el("span", { class: "mono" }, `${new Date(item.seen * 1000).toLocaleString()} (${when(item.seen)})`)))), "activity")) : ""),
+      el("span", { class: `dot ${item.online ? "good" : "off"} plain` }, el("a", { href: `#devices/${idOf(item)}` }, deviceName(item))), el("span", { class: "mono" }, item.ip || "None"), item.services.map((id) => data.services.find((service) => service.id === id)?.protocol || id).join(", "), el("span", { class: "mono" }, `${new Date(item.seen * 1000).toLocaleString()} (${when(item.seen)})`)))), "activity")) : "", misterCard()),
     chosen === "add" ? devicePanel(null) : device ? devicePanel(device) : "");
 }
 

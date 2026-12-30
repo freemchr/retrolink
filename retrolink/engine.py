@@ -1059,6 +1059,97 @@ class Engine:
             self.record(f"Drive {name} disconnected, files kept")
             self.log(f"{name} can be unplugged now. Its files were not changed.")
 
+    # -- MiSTer backups ------------------------------------------------------
+
+    MISTER_UNITS = "retrolink-mister"
+
+    def mister_copy(self, name, host, login):
+        code, output = self.as_user(
+            "timeout", "3600", "env", f"PYTHONPATH={Path(__file__).parent.parent}", "python3", "-P", "-B", "-m",
+            "retrolink.misterbackup", str(self.system.path(f"{self.storage()}/backups/mister/{name}")),
+            check=False, quiet=True, input=json.dumps({"host": host, **login}))
+        try:
+            result = json.loads(output.splitlines()[-1])
+        except (ValueError, IndexError):
+            code = 1
+        if code:
+            raise RetroLinkError("The backup stopped. The older backups are still there")
+        if "error" in result:
+            raise RetroLinkError(result["error"])
+        return result
+
+    def mister_add(self, name, host, user="root", password="1"):
+        """Back up a MiSTer now, and from then on every day that it is switched on."""
+        if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,19}", name):
+            raise RetroLinkError("The name needs up to 20 lower-case letters, digits and '-', such as arcade")
+        if not isinstance(host, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,99}", host):
+            raise RetroLinkError("Type the MiSTer's address, such as 192.168.1.30")
+        if not all(isinstance(word, str) and 0 < len(word) <= 100 and word.isprintable() for word in (user, password)):
+            raise RetroLinkError("Type the MiSTer's user name and password")
+        login = {"user": user, "password": password}
+        self.log("Copying saves and settings. Nothing on the MiSTer is changed")
+        result = self.mister_copy(name, host, login)
+        with self.changing():
+            state = config.load_state(self.system)
+            self.system.write(f"/etc/retrolink/mister-{name}", json.dumps(login), 0o600)
+            state["misters"][name] = {"host": host, "last": int(time.time()), "changed": int(time.time()), **result}
+            config.save_state(self.system, state)
+            unit = f"/etc/systemd/system/{self.MISTER_UNITS}"
+            self.system.write(f"{unit}.service", "# Written by RetroLink. Changes will be lost.\n[Unit]\n"
+                              "Description=RetroLink MiSTer backup\n\n[Service]\nType=oneshot\n"
+                              "ExecStart=/usr/bin/retrolink mister-backup --due\n")
+            self.system.write(f"{unit}.timer", "# Written by RetroLink. Changes will be lost.\n[Unit]\n"
+                              "Description=RetroLink MiSTer backup, when one is due\n\n[Timer]\nOnCalendar=*:0/20\n"
+                              "RandomizedDelaySec=60\n\n[Install]\nWantedBy=timers.target\n")
+            self.system.systemctl("daemon-reload")
+            self.system.systemctl("enable", "--now", f"{self.MISTER_UNITS}.timer")
+            self.record(f"MiSTer {name} backed up ({result['files']} files)")
+        self.log(f"{result['files']} files are in backups/mister/{name}/{result['folder']}")
+
+    def mister_backup(self, name="", due=False):
+        """Back up one MiSTer, or all. With 'due', only those without a backup today, and silently if switched off."""
+        misters = config.load_state(self.system)["misters"]
+        if name and name not in misters:
+            raise RetroLinkError("There is no MiSTer with that name")
+        problems = []
+        for each in [name] if name else sorted(misters):
+            if due and time.time() - misters[each]["last"] < 20 * 3600:
+                continue
+            try:
+                login = json.loads(self.system.read(f"/etc/retrolink/mister-{each}") or "{}")
+                result = self.mister_copy(each, misters[each]["host"], login)
+            except RetroLinkError as exc:
+                problems.append(f"{each}: {exc}")
+                continue
+            with self.changing():
+                state = config.load_state(self.system)
+                if each in state["misters"]:
+                    state["misters"][each].update(result, last=int(time.time()))
+                    if result["new"]:
+                        state["misters"][each]["changed"] = int(time.time())
+                        self.record(f"MiSTer {each} backed up ({result['copied']} changed files)")
+                    config.save_state(self.system, state)
+            self.log(f"{each}: {result['copied']} changed files copied" if result["new"] else f"{each}: nothing changed")
+        if problems and not due:
+            raise RetroLinkError(". ".join(problems))
+
+    def mister_remove(self, name):
+        """Stop backing up a MiSTer. The backups stay."""
+        with self.changing():
+            state = config.load_state(self.system)
+            if not isinstance(name, str) or name not in state["misters"]:
+                raise RetroLinkError("There is no MiSTer with that name")
+            del state["misters"][name]
+            self.system.delete(f"/etc/retrolink/mister-{name}")
+            if not state["misters"]:
+                self.system.systemctl("disable", "--now", f"{self.MISTER_UNITS}.timer", check=False)
+                for kind in ("service", "timer"):
+                    self.system.delete(f"/etc/systemd/system/{self.MISTER_UNITS}.{kind}")
+                self.system.systemctl("daemon-reload", check=False)
+            config.save_state(self.system, state)
+            self.record(f"MiSTer {name} is no longer backed up")
+            self.log(f"The backups are still in backups/mister/{name}")
+
     def nas_problem(self, name, entry, secret):
         """Why a NAS did not connect, in plain words."""
         code, output = self.system.run(
@@ -1367,6 +1458,7 @@ class Engine:
                          "connected": self.system.unit_state(f"{e['unit']}.mount") == "active"}
                         for name, e in sorted(state["nas"].items())],
                 "shares": [vars(share) for share in self.shares(state)],
+                "misters": [{"name": name, **entry} for name, entry in sorted(state["misters"].items())],
                 "logs_cleared": state["logs_cleared"],
                 "user": current["user"], "web_user": state["web_user"], "disk": disk,
                 "services": services, "layouts": layouts,
