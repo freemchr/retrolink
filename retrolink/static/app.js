@@ -719,8 +719,8 @@ function deviceCard(device, chosen) {
     el("span", { class: "photo" }, picture(looksLike(device))),
     el("span", { class: "facts" }, el("strong", {}, deviceName(device)), pill(device.online ? "running" : "stopped", device.online ? "Online" : "Offline"),
       deviceIs(device) ? el("span", {}, deviceIs(device)) : "",
-      el("span", {}, "IP ", el("span", { class: "mono" }, device.ip || "none")),
-      el("span", {}, "Protocol ", device.services.length ? protocols(device.services) : "none yet")),
+      el("span", { class: "pair" }, el("span", {}, "IP"), el("span", { class: "mono" }, device.ip || "none")),
+      el("span", { class: "pair" }, el("span", {}, "Protocol"), el("span", {}, device.services.length ? protocols(device.services) : "none yet"))),
     el("span", { class: "foot" }, icon(device.online ? "swap" : "clock"), device.seen ? `Last seen: ${when(device.seen)}` : "Never connected",
       el("span", {}, !device.online ? "Not connected" : device.rate > ACTIVE ? `${speed(device.rate)} (${direction})` : total ? `Moved ${size(total)}` : "No active transfer")));
 }
