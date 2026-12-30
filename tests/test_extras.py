@@ -13,7 +13,7 @@ from unittest import mock
 from retrolink import clock, gopher, oldweb
 from retrolink.system import RetroLinkError
 
-from .test_retrolink import Case
+from tests.test_retrolink import Case
 
 
 class Site(BaseHTTPRequestHandler):

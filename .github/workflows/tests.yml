@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     container: debian:trixie-slim
     steps:
-      - run: apt-get update -q && apt-get install -y -q --no-install-recommends python3 ca-certificates git
+      - run: apt-get update -q && apt-get install -y -q --no-install-recommends python3 python3-pil ca-certificates git
       - uses: actions/checkout@v7
       # RetroLink refuses root as the share user, so test as a normal one
       - run: useradd --create-home tester && chown -R tester .
