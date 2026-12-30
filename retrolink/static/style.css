@@ -290,3 +290,9 @@ dialog.narrow { width: min(34rem, 94vw); } .warn-text { color: var(--amber, #ffb
 @media (max-width: 560px) { .people-table td, .people-table th { padding-left: .3rem; padding-right: .3rem; } }
 @media (min-width: 900px) { .activity td .mono { overflow-wrap: normal; } .activity td:nth-child(2) .mono { white-space: nowrap; } }
 .device-card .pair { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: .3rem; align-items: center; width: 100%; } .device-card .pair .mono { margin: 0; white-space: nowrap; font-size: .85rem; } .device-card .pair .chip { margin: 0 .3rem 0 0; } .device-card .photo img, .device-card .photo svg { max-width: 100%; height: auto; }
+.store { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1.4rem; align-items: center; } .store > img { width: 100%; height: auto; } .store p { margin: .15rem 0; overflow-wrap: anywhere; } .store .bar { margin: .6rem 0 .4rem; }
+.store-head { display: flex; align-items: center; justify-content: space-between; gap: .4rem 1rem; flex-wrap: wrap; } .store-head h3 { margin: 0; }
+dl.store-facts { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 1.2rem 0; padding: 1rem 0; border: solid var(--line); border-width: 1px 0; } dl.store-facts > div { display: block; padding: 0; border: 0; } dl.store-facts dt { color: var(--soft); font-size: .85rem; } dl.store-facts dd { margin: .15rem 0 0; text-align: left; overflow-wrap: anywhere; }
+.store-shown { display: grid; gap: .5rem; } .store-shown > .soft { font-size: .85rem; } .store-shown > span:last-child { display: flex; flex-wrap: wrap; gap: .4rem; } .store-shown .chip { margin: 0; }
+@media (max-width: 560px) { .store { grid-template-columns: 4rem minmax(0, 1fr); gap: .9rem; } }
+.store-shown + .buttons { margin-top: 1.1rem; }

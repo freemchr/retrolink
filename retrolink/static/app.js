@@ -1149,10 +1149,12 @@ function connectionsCard() {
   const list = store?.connections;
   const fact = (name, ...value) => el("div", {}, el("dt", {}, name), el("dd", {}, ...value));
   return card("network", "Connected Storage", !list ? loading() : !list.length ? el("p", { class: "soft" }, "Nothing yet. Connect a NAS or add a drive to use more space.") : el("div", { class: "links" }, list.map((item) => el("div", { class: "item" },
-    el("div", { class: "row nas" }, item.kind === "nas" ? photo("nas") : el("img", { src: "/img/ssd.webp", alt: "", width: 80, height: 59 }), el("div", {}, el("h3", {}, capital(item.name)), el("p", { class: "soft mono" }, item.from)), item.connected ? pill("running", "Connected") : pill("stopped", item.kind === "nas" ? "Connects when used" : "Unplugged")),
-    item.space ? [bar((item.space.total - item.space.free) / item.space.total, "teal"), el("p", { class: "soft" }, `${size(item.space.total - item.space.free)} used of ${size(item.space.total)}, ${size(item.space.free)} free`)] : "",
-    el("dl", {}, fact("Connection", item.kind === "nas" ? `${item.how} over the network` : `Drive in this server, ${item.how}`), item.kind === "nas" ? [fact("Signed In As", item.user), item.connected ? fact("Encrypted", item.encrypted ? "Yes" : "No") : ""] : "",
-      fact("Devices Can", item.writable ? el("span", { class: "amber" }, "Read and change files") : "Only read files"), fact("Mount Point", el("span", { class: "mono" }, item.path)), fact("Shown In", item.folders.length ? item.folders.join(", ") : "Its own folder only")),
+    el("div", { class: "store" }, item.kind === "nas" ? photo("nas") : el("img", { src: "/img/ssd.webp", alt: "", width: 80, height: 59 }),
+      el("div", {}, el("div", { class: "store-head" }, el("h3", {}, capital(item.name)), item.connected ? pill("running", "Connected") : pill("stopped", item.kind === "nas" ? "Connects when used" : "Unplugged")), el("p", { class: "soft mono" }, item.from),
+        item.space ? [bar((item.space.total - item.space.free) / item.space.total, item.space.free / item.space.total < 0.1 ? "amber" : "teal"), el("p", { class: "soft" }, `${size(item.space.total - item.space.free)} used of ${size(item.space.total)}, ${size(item.space.free)} free`)] : "")),
+    el("dl", { class: "store-facts" }, fact("Connection", item.kind === "nas" ? `${item.how} over the network` : `Drive in this server, ${item.how}`), item.kind === "nas" ? [fact("Signed In As", item.user), item.connected ? fact("Encrypted", item.encrypted ? "Yes" : "No") : ""] : "",
+      fact("Devices Can", item.writable ? el("span", { class: "amber" }, "Read and change files") : "Only read files"), fact("Mount Point", el("span", { class: "mono" }, item.path))),
+    el("div", { class: "store-shown" }, el("span", { class: "soft" }, "Shown In"), el("span", {}, item.folders.length ? item.folders.map(chip) : "Its own folder only")),
     item.kind === "drive" ? el("div", { class: "buttons" }, el("a", { class: "button quiet", href: "#shares" }, "Share It"), button("Disconnect", () => { if (confirm(`Disconnect ${item.name}? Its files stay on the drive.`)) return startJob("drive_remove", { name: item.name }); }, "danger")) : ""))));
 }
 
