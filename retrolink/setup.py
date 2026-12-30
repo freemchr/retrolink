@@ -101,6 +101,8 @@ def run(engine, storage=None, user=None, port=None, web_user=None):
     system.write("/etc/systemd/system/retrolink.service", DAEMON_UNIT)
     system.write("/etc/systemd/system/retrolink-web.service", WEB_UNIT.format(port=chosen["web_port"]))
     system.systemctl("daemon-reload")
+    if "nfs" in state["services"] and system.unit_state("nfs-server.service") != "active":
+        system.systemctl("stop", "nfsdcld.service", check=False)        # see the NFS service
     for unit in ("retrolink.service", "retrolink-web.service"):
         system.systemctl("enable", unit)
         system.systemctl("restart", unit)

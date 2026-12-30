@@ -101,7 +101,10 @@ class Nfs(Service):
         options = (f"{'rw' if ctx.settings['writable'] else 'ro'},sync,no_subtree_check,insecure,all_squash,"
                    f"anonuid={uid},anongid={gid}")
         return {"/etc/exports.d/retrolink.exports": "# Written by RetroLink. Changes will be lost.\n" + "".join(
-            f"{ctx.storage} {network}({options})\n" for network in ctx.settings["networks"].split())}
+            f"{ctx.storage} {network}({options})\n" for network in ctx.settings["networks"].split()),
+            # Debian leaves this helper running when NFS stops, and then it fills the log as fast as it can
+            "/etc/systemd/system/nfsdcld.service.d/retrolink.conf":
+                "# Written by RetroLink. Changes will be lost.\n[Unit]\nPartOf=nfs-server.service\n"}
 
     def units(self, ctx):
         return {"nfs-server.service": True}

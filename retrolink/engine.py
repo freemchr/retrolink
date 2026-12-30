@@ -323,7 +323,7 @@ class Engine:
         undo = []
         try:
             for service_id, unit in (("samba", "smbd.service"), ("netatalk", "netatalk.service"),
-                                     ("ftp", "vsftpd.service")):
+                                     ("ftp", "vsftpd.service"), ("nfs", "nfs-server.service")):
                 entry = state["services"].get(service_id)
                 if not entry:
                     continue
