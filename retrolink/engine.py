@@ -96,7 +96,8 @@ class Engine:
         current = config.load_config(self.system)
         state = state or config.load_state(self.system)
         return Context(current["storage"], current["user"], socket.gethostname().split(".")[0],
-                       settings, tuple(sorted(state["layouts"])), self.shares(state))
+                       settings, tuple(sorted(state["layouts"])), self.shares(state),
+                       tuple((name, entry["writable"]) for name, entry in sorted(state["share_users"].items())))
 
     def clean(self, service, settings, saved=None):
         known = {setting.key: setting for setting in service.settings}
@@ -318,20 +319,26 @@ class Engine:
             self.record(f"{service.title} {dict(start='started', stop='stopped', restart='restarted')[action]}")
 
     def refresh_shares(self, state, changed=None):
-        """Rewrite the shares of Samba and Netatalk. Devices using the changed one are disconnected from it."""
+        """Rewrite the shares and sign-ins of file sharing. Devices using the changed one are disconnected from it."""
         undo = []
         try:
-            for service_id, unit in (("samba", "smbd.service"), ("netatalk", "netatalk.service")):
+            for service_id, unit in (("samba", "smbd.service"), ("netatalk", "netatalk.service"),
+                                     ("ftp", "vsftpd.service")):
                 entry = state["services"].get(service_id)
                 if not entry:
                     continue
                 service = self.service(service_id)
                 ctx = self.context(self.clean(service, {}, entry["settings"]), state)
-                files = {path: content for path, content in service.files(ctx).items()
-                         if self.system.read(path) != content.encode()}
+                wanted = service.files(ctx)
+                files = {path: content for path, content in wanted.items() if self.system.read(path) != content.encode()}
+                for path in [path for path in entry["files"] if path.startswith("/etc/vsftpd.retrolink.d/") and path not in wanted]:
+                    undo.append((path, self.system.read(path), 0o644))
+                    self.system.delete(path)
+                    entry["files"].remove(path)
                 if not files:
                     continue
                 undo += self.put_files(files, state)
+                entry["files"] = [*entry["files"], *(path for path in files if path not in entry["files"])]
                 service.check(self.system, ctx)
                 if self.system.unit_state(unit) == "active":
                     self.system.systemctl("reload-or-restart", unit)
@@ -1419,7 +1426,7 @@ class Engine:
         if not isinstance(password, str) or not 6 <= len(password) <= 64 or not password.isascii() \
                 or not password.isprintable() or ":" in password:
             raise RetroLinkError("Use 6 to 64 plain letters, digits and symbols, without ':'")
-        if auth.verify(password, state["web_password"]):
+        if any(auth.verify(password, stored) for stored in Engine.web_accounts(state).values()):
             raise RetroLinkError("Use a different password from the web app: "
                                  "old devices send this one unprotected")
 
@@ -1430,11 +1437,17 @@ class Engine:
             self.check_share_password(state, password)
             self.store_share_password(state, config.load_config(self.system)["user"], password)
 
-    def store_share_password(self, state, user, password):
+    def tell_password(self, user, password):
+        """Gives a user this password on the system and in Samba. Returns whether Samba has it."""
         self.system.run("chpasswd", input=f"{user}:{password}\n", quiet=True)
-        if self.system.has("smbpasswd"):
-            self.system.run("smbpasswd", "-s", "-a", user, input=f"{password}\n{password}\n", quiet=True)
-        state["share_password_set"] = True
+        if not self.system.has("smbpasswd"):
+            return False
+        self.system.run("smbpasswd", "-s", "-a", user, input=f"{password}\n{password}\n", quiet=True)
+        return True
+
+    def store_share_password(self, state, user, password):
+        self.tell_password(user, password)
+        state["share_password_set"], state["share_password_time"] = True, int(time.time())
         config.save_state(self.system, state)
         self.log("Share password changed")
         self.record("Share password changed")
@@ -1496,22 +1509,175 @@ class Engine:
                     self.system.systemctl("start", unit, check=False)
             self.confirm_running(running)
 
-    def set_web_user(self, name):
-        if not isinstance(name, str) or not config.WEB_USER_PATTERN.fullmatch(name):
-            raise RetroLinkError("The user name needs 1 to 32 letters, digits, '.', '_', '@' or '-'")
+    # -- more sign-ins for devices ---------------------------------------------
+
+    def share_user_save(self, name, password="", writable=True):
+        """Add a sign-in for devices, or change one. An empty password keeps the one it has."""
+        current = config.load_config(self.system)
+        if not isinstance(name, str) or not config.USER_PATTERN.fullmatch(name):
+            raise RetroLinkError("Use small letters, digits, '-' and '_' for the user name, starting with a letter")
+        if name == current["user"]:
+            raise RetroLinkError(f"'{name}' is the main sign-in already")
         with self.changing():
             state = config.load_state(self.system)
+            entry = state["share_users"].get(name)
+            if password or not entry:
+                self.check_share_password(state, password)
+            if not entry:
+                if len(state["share_users"]) >= 50:
+                    raise RetroLinkError("There are too many sign-ins")
+                # Never touch a user that belongs to the system
+                with contextlib.suppress(KeyError):
+                    pwd.getpwnam(name)
+                    raise RetroLinkError(f"This server already has a user called '{name}'. Choose another name")
+            changed_access = entry and entry["writable"] != (writable is True)
+            # Those who may change files are in the group that owns them. Others can only read
+            group = current["user"] if writable is True else "nogroup"
+            try:
+                if not entry:
+                    self.system.run("useradd", "--system", "--no-user-group", "--gid", group, "--no-create-home", "--home-dir",
+                                    current["storage"], "--shell", "/usr/sbin/nologin", "--comment", "RetroLink device", name,
+                                    quiet=True)
+                elif changed_access:
+                    self.system.run("usermod", "--gid", group, name, quiet=True)
+                new = {**(entry or {"samba": False, "time": 0}), "writable": writable is True}
+                if password:
+                    new.update(samba=self.tell_password(name, password), time=int(time.time()))
+                state["share_users"][name] = new
+                self.refresh_shares(state)
+            except BaseException:
+                if not entry:
+                    self.system.run("pdbedit", "-x", "-u", name, check=False, quiet=True)
+                    self.system.run("userdel", name, check=False, quiet=True)
+                elif changed_access:
+                    self.system.run("usermod", "--gid", current["user"] if entry["writable"] else "nogroup", name,
+                                    check=False, quiet=True)
+                raise
+            config.save_state(self.system, state)
+            if entry:
+                self.disconnect(name)
+            self.record(f"Sign-in changed: {name}" if entry else f"Sign-in added: {name}")
+
+    def share_user_remove(self, name):
+        """Remove a sign-in. What it put on the server stays, and belongs to the main sign-in from then on."""
+        with self.changing():
+            state, current = config.load_state(self.system), config.load_config(self.system)
+            if not isinstance(name, str) or name not in state["share_users"]:
+                raise RetroLinkError("There is no such sign-in")
+            del state["share_users"][name]
+            self.refresh_shares(state)
+            self.disconnect(name)
+            self.system.run("find", str(self.system.path(current["storage"])), "-xdev", "-user", name,
+                            "-exec", "chown", "-h", f"{current['user']}:", "{}", "+", check=False, quiet=True)
+            if self.system.has("pdbedit"):
+                self.system.run("pdbedit", "-x", "-u", name, check=False, quiet=True)
+            self.system.run("userdel", name, quiet=True)
+            config.save_state(self.system, state)
+            self.record(f"Sign-in removed: {name}")
+
+    def disconnect(self, name):
+        """Ends the connections of one extra sign-in, so that a change counts at once."""
+        if self.system.has("smbstatus"):
+            with contextlib.suppress(ValueError, AttributeError, KeyError, TypeError):
+                found = json.loads(self.system.run("smbstatus", "--json", check=False, quiet=True)[1])
+                for session in found.get("sessions", {}).values():
+                    if session["username"] == name:
+                        self.system.run("kill", str(int(session["server_id"]["pid"])), check=False, quiet=True)
+        self.system.run("pkill", "-u", name, check=False, quiet=True)      # AFP and FTP run as that user
+
+    # -- sign-ins for the web app ----------------------------------------------
+
+    @staticmethod
+    def web_accounts(state):
+        return {state["web_user"]: state["web_password"],
+                **{name: entry["password"] for name, entry in state["web_users"].items()}}
+
+    @staticmethod
+    def check_web_user(state, name, but=None):
+        if not isinstance(name, str) or not config.WEB_USER_PATTERN.fullmatch(name):
+            raise RetroLinkError("The user name needs 1 to 32 letters, digits, '.', '_', '@' or '-'")
+        if any(name.casefold() == other.casefold() for other in Engine.web_accounts(state) if other != but):
+            raise RetroLinkError(f"There is already a user called '{name}'")
+
+    @staticmethod
+    def check_web_password(password):
+        if not isinstance(password, str) or not 10 <= len(password) <= 128:
+            raise RetroLinkError("The web password must have 10 to 128 characters")
+
+    def web_user_add(self, name, password):
+        with self.changing():
+            state = config.load_state(self.system)
+            self.check_web_user(state, name)
+            self.check_web_password(password)
+            if len(state["web_users"]) >= 50:
+                raise RetroLinkError("There are too many users")
+            state["web_users"][name] = {"password": auth.hash_password(password), "time": int(time.time())}
+            config.save_state(self.system, state)
+            self.record(f"Web user added: {name}")
+
+    def web_user_change(self, name, new_name, password=""):
+        """Change the name of a web user, and the password unless it is empty."""
+        with self.changing():
+            state = config.load_state(self.system)
+            if name not in self.web_accounts(state):
+                raise RetroLinkError("There is no such user")
+            self.check_web_user(state, new_name, but=name)
+            if password:
+                self.check_web_password(password)
+            fresh = {"password": auth.hash_password(password), "time": int(time.time())} if password else {}
+            if name == state["web_user"]:
+                state["web_user"] = new_name
+                state.update({f"web_password{'_time' if key == 'time' else ''}": value for key, value in fresh.items()})
+            else:
+                state["web_users"][new_name] = {**state["web_users"].pop(name), **fresh}
+            config.save_state(self.system, state)
+            self.record(f"Web password changed: {new_name}" if password else f"Web user name changed: {new_name}")
+
+    def web_user_remove(self, name):
+        with self.changing():
+            state = config.load_state(self.system)
+            if not isinstance(name, str) or state["web_users"].pop(name, None) is None:
+                raise RetroLinkError("There is no such user, or it is the main one, which can't be removed")
+            config.save_state(self.system, state)
+            self.record(f"Web user removed: {name}")
+
+    def sign_ins(self, current, state):
+        """Who can sign in, for devices and for the web app. Holds no passwords."""
+        samba = "samba" in state["services"]
+        return {"share_users": [{"name": current["user"], "main": True, "writable": True, "time": state["share_password_time"],
+                                 "ready": state["share_password_set"]}] + [
+                    {"name": name, "main": False, "writable": entry["writable"], "time": entry["time"],
+                     "ready": bool(entry["samba"] or not samba)} for name, entry in sorted(state["share_users"].items())],
+                "web_users": [{"name": state["web_user"], "main": True, "time": state["web_password_time"]}] + [
+                    {"name": name, "main": False, "time": entry["time"]} for name, entry in sorted(state["web_users"].items())]}
+
+    def date_passwords(self):
+        """Finds out when the passwords were changed before RetroLink kept that itself."""
+        state = config.load_state(self.system)
+        for key, text in (("share_password_time", "Share password changed"), ("web_password_time", "Web password changed")):
+            if state[key]:
+                continue
+            for line in (self.system.read("/var/lib/retrolink/activity.log") or b"").decode(errors="replace").splitlines():
+                with contextlib.suppress(ValueError, KeyError, TypeError):
+                    entry = json.loads(line)
+                    if entry["text"] == text:
+                        state[key] = int(entry["time"])
+        config.save_state(self.system, state)
+
+    def set_web_user(self, name):
+        with self.changing():
+            state = config.load_state(self.system)
+            self.check_web_user(state, name, but=state["web_user"])
             if name != state["web_user"]:
                 state["web_user"] = name
                 config.save_state(self.system, state)
                 self.record("Web user name changed")
 
     def set_web_password(self, password):
-        if not isinstance(password, str) or not 10 <= len(password) <= 128:
-            raise RetroLinkError("The web password must have 10 to 128 characters")
+        self.check_web_password(password)
         with self.changing():
             state = config.load_state(self.system)
-            state["web_password"] = auth.hash_password(password)
+            state["web_password"], state["web_password_time"] = auth.hash_password(password), int(time.time())
             config.save_state(self.system, state)
             self.record("Web password changed")
 
@@ -1563,7 +1729,7 @@ class Engine:
                 "misters": [{"name": name, **entry} for name, entry in sorted(state["misters"].items())],
                 "logs_cleared": state["logs_cleared"], "update_check": state["update_check"],
                 "machine_folders": state["machine_folders"], "own_folder": sorted(OWN_FOLDER),
-                "user": current["user"], "web_user": state["web_user"], "disk": disk,
+                "user": current["user"], "web_user": state["web_user"], "disk": disk, **self.sign_ins(current, state),
                 "services": services, "layouts": layouts,
                 "share_password_set": state["share_password_set"] and (
                     "samba" not in state["services"] or self.samba_has_password())}

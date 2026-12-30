@@ -170,6 +170,33 @@ class EngineTests(Case):
             with self.assertRaises(RetroLinkError, msg=storage):
                 config.validate({"storage": storage, "user": "retro", "web_port": 8480})
 
+    def test_more_share_users(self):
+        for name in ("samba", "netatalk", "ftp"):
+            self.engine.install(name, {})
+        self.engine.set_web_password("correct horse")
+        self.engine.share_user_save("kidspc", "sekrit-pw", False)
+        self.engine.share_user_save("den", "sekrit-pw")
+        smb, afp = ((self.root / path).read_text() for path in ("etc/samba/smb.conf", "etc/netatalk/afp.conf"))
+        user = config.load_config(self.system)["user"]
+        self.assertIn(f"valid users = {user} den kidspc\n   read list = kidspc\n", smb)
+        self.assertIn("rolist = kidspc\n", afp)
+        self.assertEqual((self.root / "etc/vsftpd.retrolink-users").read_text().split(), [user, "den", "kidspc"])
+        self.assertEqual((self.root / "etc/vsftpd.retrolink.d/kidspc").read_text(), "write_enable=NO\n")
+        self.engine.share_user_save("kidspc", "", True)
+        self.assertNotIn("read list", (self.root / "etc/samba/smb.conf").read_text())
+        for bad in ("root", "Bad", "a b", user, "", None, "x\ny"):
+            with self.assertRaises(RetroLinkError):
+                self.engine.share_user_save(bad, "sekrit-pw")
+        for password in ("", "short", "correct horse"):
+            with self.assertRaises(RetroLinkError):
+                self.engine.share_user_save("new", password)
+        self.engine.share_user_remove("kidspc")
+        self.assertFalse((self.root / "etc/vsftpd.retrolink.d/kidspc").exists())
+        self.assertNotIn("kidspc", (self.root / "etc/samba/smb.conf").read_text())
+        with self.assertRaises(RetroLinkError):
+            self.engine.share_user_remove(user)
+        self.assertNotIn("sekrit-pw", json.dumps(self.engine.overview()) + json.dumps(config.load_state(self.system)))
+
     def test_share_password_goes_through_stdin_only(self):
         self.engine.set_share_password("sekrit-pw")
         self.assertFalse(any("sekrit-pw" in part for command, _ in self.system.commands for part in command))
@@ -234,16 +261,16 @@ class SessionTests(unittest.TestCase):
     def test_login_expiry_and_throttling(self):
         now = [0.0]
         sessions, stored = auth.Sessions(lambda: now[0]), auth.hash_password("correct horse")
-        token = sessions.login("admin", "correct horse", "admin", stored)
+        token = sessions.login("admin", "correct horse", {"admin": stored})
         self.assertTrue(sessions.valid(token))
         self.assertFalse(sessions.valid("") or sessions.valid(None))
         now[0] = auth.LIFETIME + 1
         self.assertFalse(sessions.valid(token))
         for _ in range(5):
-            self.assertIsNone(sessions.login("admin", "wrong", "admin", stored))
-        self.assertIsNone(sessions.login("admin", "correct horse", "admin", stored))
+            self.assertIsNone(sessions.login("admin", "wrong", {"admin": stored}))
+        self.assertIsNone(sessions.login("admin", "correct horse", {"admin": stored}))
         now[0] += 100
-        self.assertTrue(sessions.login("admin", "correct horse", "admin", stored))
+        self.assertTrue(sessions.login("admin", "correct horse", {"admin": stored}))
 
 
 class WebTests(Case):
@@ -306,6 +333,31 @@ class WebTests(Case):
         self.assertEqual(self.post("overview")[0], 401)
         self.assertEqual(self.post("login", user="admin", password="correct horse")[0], 400)
         self.assertEqual(self.post("login", user="chris", password="correct horse")[0], 200)
+
+    def test_more_web_users(self):
+        self.post("login", user="admin", password="correct horse")
+        new = {"current": "correct horse", "user": "Sam", "password": "battery staple"}
+        for bad in ({"current": "nope"}, {"user": "ADMIN"}, {"user": "a b"}, {"password": "short"}):
+            self.assertEqual(self.post("web_user_add", **{**new, **bad})[0], 400, bad)
+        self.assertEqual(self.post("web_user_add", **new)[0], 200)
+        self.assertEqual(self.post("web_user_remove", user="admin")[0], 400)
+        first = self.cookie
+        self.assertEqual(self.post("login", user="sam", password="correct horse")[0], 400)
+        self.assertEqual(self.post("login", user="sam", password="battery staple")[0], 200)
+        found = self.post("overview")[1]["result"]
+        self.assertEqual((found["signed_in"], [u["name"] for u in found["web_users"]]), ("Sam", ["admin", "Sam"]))
+        self.assertTrue(all(u["time"] for u in found["web_users"]))
+        self.assertNotIn(config.load_state(self.system)["web_users"]["Sam"]["password"], json.dumps(found))
+        self.assertEqual(self.post("web_user_remove", user="Sam")[0], 400)      # not yourself
+        self.assertEqual(self.post("web_login", current="battery staple", user="Kim", password="")[0], 200)
+        self.assertEqual(self.post("overview")[0], 401)
+        self.post("login", user="kim", password="battery staple")
+        second, self.cookie = self.cookie, first
+        self.assertEqual(self.post("overview")[0], 200)     # changing one user leaves the others signed in
+        self.assertEqual(self.post("web_user_password", current="correct horse", user="Kim", password="new password")[0], 200)
+        self.assertEqual(self.post("web_user_remove", user="Kim")[0], 200)
+        self.cookie = second
+        self.assertEqual(self.post("overview")[0], 401)
 
     def test_other_sites_are_refused(self):
         self.post("login", user="Admin", password="correct horse")

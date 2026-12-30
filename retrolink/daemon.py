@@ -73,8 +73,8 @@ class Api:
         if method == "login":
             state = config.load_state(self.engine.system)
             remember = params.get("remember") is True
-            found = self.sessions.login(params.get("user"), params.get("password"), state["web_user"],
-                                        state["web_password"], remember)
+            found = self.sessions.login(params.get("user"), params.get("password"),
+                                        Engine.web_accounts(state), remember)
             if not found:
                 raise RetroLinkError("Wrong user name or password, or too many attempts. Wait a moment and try again.")
             return {"token": found, "remember": remember}
@@ -94,7 +94,7 @@ class Api:
         self.sessions.logout(token)
 
     def do_overview(self, token):
-        return self.engine.overview()
+        return {**self.engine.overview(), "signed_in": self.sessions.user(token)}
 
     def do_live(self, token):
         return {**self.monitor.describe(), "statuses": self.engine.statuses()}
@@ -336,12 +336,38 @@ class Api:
 
     def do_web_login(self, token, current, user, password):
         """Change how to sign in here. An empty password keeps the one there is."""
-        if not auth.verify(current, config.load_state(self.engine.system)["web_password"]):
-            raise RetroLinkError("The current password is wrong")
-        self.engine.set_web_user(user)
-        if password:
-            self.engine.set_web_password(password)
-        self.sessions.logout()
+        name = self.confirm_it_is_you(token, current)
+        self.engine.web_user_change(name, user, password)
+        self.sessions.logout_user(name)
+
+    def confirm_it_is_you(self, token, current):
+        name = self.sessions.user(token)
+        if not auth.verify(current, Engine.web_accounts(config.load_state(self.engine.system)).get(name)):
+            raise RetroLinkError("Your current password is wrong")
+        return name
+
+    def do_web_user_add(self, token, current, user, password):
+        self.confirm_it_is_you(token, current)
+        self.engine.web_user_add(user, password)
+
+    def do_web_user_password(self, token, current, user, password):
+        """Give someone else a new password, when they forgot theirs."""
+        if user == self.confirm_it_is_you(token, current) or not password:
+            raise RetroLinkError("Enter a new password for someone else")
+        self.engine.web_user_change(user, user, password)
+        self.sessions.logout_user(user)
+
+    def do_web_user_remove(self, token, user):
+        if user == self.sessions.user(token):
+            raise RetroLinkError("You can't remove yourself")
+        self.engine.web_user_remove(user)
+        self.sessions.logout_user(user)
+
+    def do_share_user_save(self, token, user, password, writable):
+        self.engine.share_user_save(user, password, writable)
+
+    def do_share_user_remove(self, token, user):
+        return self.start(f"Removing {str(user)[:32]}", lambda engine: engine.share_user_remove(user))
 
 
 class Handler(socketserver.StreamRequestHandler):

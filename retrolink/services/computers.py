@@ -53,7 +53,8 @@ class Netatalk(Service):
         appletalk = ctx.settings["appletalk"]
         old = ctx.settings["legacy"] or appletalk
         guest, networks = ctx.settings["guest"], ctx.settings["networks"]
-        extra = (f"rwlist = {ctx.user}\n" if guest else "") + (
+        extra = (f"rwlist = {ctx.writers}\n" if guest else "") + (
+            f"rolist = {ctx.readers}\n" if ctx.readers else "") + (
             "follow symlinks = yes\n" if ctx.settings["links"] else "") + (
             f"hosts allow = {allowed(networks)}\n" if networks else "")
         logins = ("uams_guest.so " if guest else "") + "uams_dhx2.so" + (" uams_dhx.so uams_clrtxt.so" if old else "")
@@ -69,7 +70,7 @@ spotlight = no
 """ + "".join(f"""
 [{"RetroLink" if share.id == "retrolink" else share.id}]
 path = {ctx.storage}{share.folder and "/"}{share.folder}
-valid users = {ctx.user}{" nobody" if guest else ""}
+valid users = {ctx.everyone}{" nobody" if guest else ""}
 read only = {"yes" if share.read_only else "no"}
 file perm = 0664
 directory perm = 2775
@@ -181,6 +182,7 @@ allow_writeable_chroot=YES
 userlist_enable=YES
 userlist_deny=NO
 userlist_file=/etc/vsftpd.retrolink-users
+user_config_dir=/etc/vsftpd.retrolink.d
 pam_service_name=retrolink-ftp
 secure_chroot_dir=/var/run/vsftpd/empty
 pasv_min_port=40000
@@ -190,7 +192,9 @@ utf8_filesystem=YES
 xferlog_enable=YES
 syslog_enable=YES
 """,
-            "/etc/vsftpd.retrolink-users": ctx.user + "\n",
+            "/etc/vsftpd.retrolink-users": ctx.everyone.replace(" ", "\n") + "\n",
+            **{f"/etc/vsftpd.retrolink.d/{name}": f"write_enable={write if writable else 'NO'}\n"
+               for name, writable in ctx.users},
             # Debian's own rule refuses users without a login shell, like ours.
             "/etc/pam.d/retrolink-ftp": "auth required pam_unix.so\n"
                                         "account required pam_unix.so\n"

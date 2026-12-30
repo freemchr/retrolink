@@ -1402,40 +1402,84 @@ function generalSettings() {
   ];
 }
 
-const accessSettings = () => card("clients", "Users & Access", el("p", {}, `Devices sign in as '${data.user}'. This web app has its own user name and password.`), data.share_password_set ? "" : el("p", { class: "warn" }, icon("warning"), "The share password isn't set yet, so devices can't sign in."), sharePassword(), webLogin(),
-  el("div", { class: "buttons end" }, button("Sign Out", leave, "quiet"), button("Sign Out Everywhere", async () => { await call("sign_out_everyone"); showLogin(); }, "danger")));
+/* What was just saved, shown until the page is left */
+let saved = null;
+window.addEventListener("hashchange", () => { saved = null; });
+const changedAt = (time) => time ? el("span", { title: new Date(time * 1000).toLocaleString() }, new Date(time * 1000).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }), el("small", { class: "soft ago" }, Date.now() / 1000 - time < 86400 ? when(time) : "")) : el("span", { class: "soft" }, "Not recorded");
+const savedNote = (kind) => saved?.kind === kind ? el("p", { class: "saved", role: "status" }, icon("check"), saved.text) : "";
 
-function sharePassword() {
-  const user = field("share-user", "User name", { value: data.user, autocomplete: "off", autocapitalize: "none", maxLength: 32, required: true });
-  const first = field("share-password", "New share password", { type: "password", autocomplete: "new-password", required: true });
-  const second = field("share-again", "Type it again", { type: "password", autocomplete: "new-password", required: true });
-  const submit = el("button", {}, "Save Share Sign-in");
-  return el("form", { onsubmit: (event) => {
-    event.preventDefault();
-    attempt(submit, async () => {
-      if (first.input.value !== second.input.value) throw new Error("The passwords don't match.");
-      if (user.input.value.trim() !== data.user) return startJob("share_login", { user: user.input.value.trim(), password: first.input.value });
-      await call("share_password", { password: first.input.value });
-      await refresh();
-      showJob({ title: "Share password", status: "done", error: "", log: "" });
-    });
-  } }, el("h3", {}, "Share Sign-in"), el("p", { class: "soft" }, "For your devices. Use 8 characters or fewer if you have very old Macs."), el("div", { class: "fields" }, user.node, first.node, second.node), submit);
+function accessSettings() {
+  const you = data.signed_in;
+  const remove = (user, web) => button("Remove", async () => {
+    if (!confirm(web ? `Remove '${user.name}' from this web app?` : `Remove '${user.name}'? Devices using it are disconnected. Its files stay.`)) return;
+    saved = null;
+    if (!web) return startJob("share_user_remove", { user: user.name });
+    await call("web_user_remove", { user: user.name });
+    saved = { kind: "web", text: `'${user.name}' can no longer sign in here.` };
+    await refresh();
+  }, "danger small");
+  const name = (user, extra) => el("td", {}, el("strong", {}, user.name), extra ? el("span", { class: "chip" }, extra) : "");
+  const actions = (...items) => el("td", {}, el("div", { class: "buttons end" }, items));
+  return card("clients", "Users & Access",
+    el("section", { class: "people" }, el("div", { class: "people-head" }, el("h3", {}, "Share Sign-ins"), button("Add User", () => signIn("share"), "small")),
+      el("p", { class: "soft" }, "For your devices: Windows, Macs, FTP and consoles that ask for a name and password."), savedNote("share"),
+      table(["User", "Access", "Password Changed", ""], data.share_users.map((user) => el("tr", {}, name(user, user.main ? "Main" : ""), cells(user.writable ? "Full" : "Read only",
+        user.ready ? changedAt(user.time) : el("span", { class: "warn-text" }, "Set a password")), actions(button("Change", () => signIn("share", user), "quiet small"), user.main ? "" : remove(user, false)))), "people-table")),
+    el("section", { class: "people" }, el("div", { class: "people-head" }, el("h3", {}, "Web App Sign-ins"), button("Add User", () => signIn("web"), "small")),
+      el("p", { class: "soft" }, "For this web app. Everyone here can change everything, including these users."), savedNote("web"),
+      table(["User", "Password Changed", ""], data.web_users.map((user) => el("tr", {}, name(user, user.name === you ? "You" : user.main ? "Main" : ""), cells(changedAt(user.time)),
+        actions(button("Change", () => signIn("web", user), "quiet small"), user.main || user.name === you ? "" : remove(user, true)))), "people-table")),
+    el("div", { class: "buttons end" }, button("Sign Out", leave, "quiet"), button("Sign Out Everyone", async () => { await call("sign_out_everyone"); showLogin(); }, "danger")));
 }
 
-function webLogin() {
-  const user = field("web-user", "User name", { value: data.web_user, autocomplete: "username", autocapitalize: "none", maxLength: 32, required: true });
-  const first = field("web-password", "New password (empty to keep)", { type: "password", autocomplete: "new-password", required: false });
-  const second = field("web-again", "Type it again", { type: "password", autocomplete: "new-password", required: false });
-  const current = field("web-current", "Current password", { type: "password", autocomplete: "current-password", required: true });
-  const submit = el("button", {}, "Save Sign-in");
-  return el("form", { onsubmit: (event) => {
+/* Adds or changes one sign-in, for devices ("share") or for this web app ("web") */
+function signIn(kind, user = null) {
+  const web = kind === "web", you = web && user?.name === data.signed_in, box = el("dialog", { class: "card narrow" });
+  const keeps = user && (you || !web && !user.main);
+  const who = field("who", "User name", { value: user?.name || "", autocomplete: "off", autocapitalize: "none", maxLength: 32, readOnly: Boolean(user) && !you && !(user.main && !web) });
+  const access = field("may", "Access", {}, [["yes", "Full: open and change files"], ["no", "Read only: open files"]]);
+  access.input.value = user && !user.writable ? "no" : "yes";
+  const first = field("new-one", keeps ? "New password (empty to keep)" : "New password", { type: "password", autocomplete: "new-password", required: !keeps });
+  const second = field("new-again", "Type it again", { type: "password", autocomplete: "new-password", required: !keeps });
+  const current = field("current", "Your current password", { type: "password", autocomplete: "current-password" });
+  const problem = el("p", { class: "error", role: "alert", hidden: true }), save = el("button", {}, user ? "Save" : "Add User");
+  const send = async () => {
+    const name = who.input.value.trim(), password = first.input.value;
+    if (password !== second.input.value) throw new Error("The passwords don't match.");
+    if (you) {
+      await call("web_login", { current: current.input.value, user: name, password });
+      box.close();
+      return showLogin();
+    }
+    if (web) await call(user ? "web_user_password" : "web_user_add", { current: current.input.value, user: name, password });
+    else if (!user?.main) await call("share_user_save", { user: name, password, writable: access.input.value === "yes" });
+    else if (name === user.name) await call("share_password", { password });
+    else {
+      box.close();
+      saved = null;
+      return startJob("share_login", { user: name, password });
+    }
+    const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    saved = { kind, text: !user ? `'${name}' was added at ${time} and can sign in now.` : password ? `The new password for '${name}' was saved at ${time}. ${web ? "They need it the next time they sign in." : "Enter it on your devices the next time they connect."}` : `'${name}' was saved at ${time}.` };
+    box.close();
+    await refresh();
+  };
+  const title = user ? `Change ${user.name}` : web ? "Add a Web App User" : "Add a Share User";
+  box.append(el("form", { onsubmit: async (event) => {
     event.preventDefault();
-    attempt(submit, async () => {
-      if (first.input.value !== second.input.value) throw new Error("The new passwords don't match.");
-      await call("web_login", { current: current.input.value, user: user.input.value.trim(), password: first.input.value });
-      showLogin();
-    });
-  } }, el("h3", {}, "Web App Sign-in"), el("p", { class: "soft" }, "Saving signs you out, so you can sign in with the new details."), el("div", { class: "fields" }, user.node, current.node, first.node, second.node), submit);
+    save.disabled = true;
+    problem.hidden = true;
+    try { await send(); } catch (error) { problem.textContent = error.message; problem.hidden = false; }
+    save.disabled = false;
+  } }, el("h2", {}, icon("clients"), title),
+  el("p", { class: "soft" }, web ? `Use 10 characters or more. ${you ? "Saving signs you out, so you can sign in with the new details." : "Everyone here can change everything."}` : "Use 6 characters or more, but 8 or fewer if you have very old Macs. Don't use one of your web app passwords."),
+  el("div", { class: "fields" }, who.node, web || user?.main ? "" : access.node, first.node, second.node, web ? current.node : ""),
+  problem, el("div", { class: "buttons end" }, save, button("Cancel", () => box.close(), "quiet"))));
+  box.setAttribute("aria-label", title);
+  box.addEventListener("close", () => box.remove());
+  window.addEventListener("hashchange", () => box.close(), { once: true });
+  document.body.append(box);
+  box.showModal();
 }
 
 /* Everything that is less protected, each with its own switch: [safe, name, text, link, [label, on, action]] */

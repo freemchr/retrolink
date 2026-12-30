@@ -4,6 +4,7 @@ import argparse
 import getpass
 import json
 import sys
+import time
 
 from . import NAME, __version__, config, setup
 from .dosdisk import CARDS, SIZES
@@ -72,6 +73,10 @@ def parser():
     add("nas-remove", "disconnect a NAS (changes nothing on it)", name)
     add("password", "change a password", ("which", {"choices": ("share", "web")}),
         ("--user", {"help": "also change the user name"}))
+    add("users", "list who can sign in")
+    add("user-add", "add a sign-in, or change its password and access", ("which", {"choices": ("share", "web")}), name,
+        ("--read-only", {"action": "store_true", "help": "it can open files but not change them (share only)"}))
+    add("user-remove", "remove a sign-in, keeping its files", ("which", {"choices": ("share", "web")}), name)
     add("daemon", "run the background service (used by systemd)")
     add("web", "run the web app (used by systemd)", ("--port", {"type": int, "default": 8480}))
     return top
@@ -170,6 +175,25 @@ def dispatch(args):
             engine.set_web_password(setup.ask_password("New web password"))
             engine.system.systemctl("try-restart", "retrolink.service")
             print("Web password changed")
+    elif args.command == "users":
+        found = engine.overview()
+        for title, key in (("Devices", "share_users"), ("Web app", "web_users")):
+            print(title)
+            for user in found[key]:
+                changed = time.strftime("%Y-%m-%d %H:%M", time.localtime(user["time"])) if user["time"] else "unknown"
+                print(f"  {user['name']:<24}{'' if user.get('writable', True) else 'read only, '}password changed {changed}")
+    elif args.command == "user-add":
+        password = setup.ask_password(f"Password for {args.name}")
+        if args.which == "share":
+            engine.share_user_save(args.name, password, not args.read_only)
+        elif args.name in engine.web_accounts(config.load_state(engine.system)):
+            engine.web_user_change(args.name, args.name, password)
+        else:
+            engine.web_user_add(args.name, password)
+        print(f"{args.name} can sign in")
+    elif args.command == "user-remove":
+        (engine.share_user_remove if args.which == "share" else engine.web_user_remove)(args.name)
+        print(f"{args.name} can no longer sign in")
 
 
 def main(argv=None):

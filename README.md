@@ -141,6 +141,17 @@ In the **Setup Guide**, click **Change** in a machine's box to choose what it op
 
 It is there to make things easy to find. A machine that signs in with your share password can still open the other shares.
 
+## Who can sign in
+
+Under **Settings → Users & Access** you can add as many sign-ins as you like, and see when each password was last changed.
+
+![Users & Access, with the date each password was changed](docs/users.png)
+
+- **Share sign-ins** are for your devices. Each one can change files, or only read them. They work for Windows, Mac and FTP. Services without a password, such as the DOS network drive, stay open to everyone on your network.
+- **Web app sign-ins** are for RetroLink itself. Everyone there can change everything.
+
+On the command line, use `retrolink users`, `retrolink user-add` and `retrolink user-remove`. A backup holds the names, but never the passwords.
+
 ## Shares
 
 Under **Shares** you can share any folder, choose SMB or AFP for each one, and make it read-only or read/write. FTP always opens the whole storage folder, so it has one switch for all shares. Removing a share never deletes files.

@@ -281,3 +281,10 @@ dialog.card { width: min(42rem, 94vw); max-height: 92vh; overflow: auto; color: 
 @media (max-width: 900px) { .shares td:nth-child(4), .shares thead th:nth-child(4) { display: none; } }
 @media (max-width: 560px) { .shares td:nth-child(6), .shares thead th:nth-child(6) { display: none; } }
 .chosen-folders .row { display: flex; align-items: center; gap: .8rem; margin: 0; padding: .3rem 0; border-bottom: 1px solid var(--line); } .chosen-folders .row span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .9rem; } .chosen-folders .row button { margin: 0; flex: none; }
+.people { margin-bottom: 1.6rem; } .people-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; } .people-head h3, .people-head button { margin: 0; }
+.people-table .chip { margin-left: .5rem; } .people-table .buttons { margin: 0; flex-wrap: nowrap; } .people-table td { vertical-align: middle; } .people-table .ago { display: block; }
+.saved { display: flex; align-items: center; gap: .6rem; padding: .6rem .8rem; border: 1px solid var(--green); border-radius: 8px; color: var(--green); } .saved svg { flex: none; width: 1.2rem; height: 1.2rem; }
+dialog.narrow { width: min(34rem, 94vw); } .warn-text { color: var(--amber, #ffb454); }
+@media (max-width: 560px) { .people-table .buttons { flex-direction: column; gap: .4rem; } }
+.people-table { table-layout: auto; } .people-table button { white-space: nowrap; overflow-wrap: normal; flex: none; } .people-table td:last-child { width: 1%; } .people-table .chip { margin-left: 0; margin-right: .4rem; }
+@media (max-width: 560px) { .people-table td, .people-table th { padding-left: .3rem; padding-right: .3rem; } }

@@ -81,8 +81,8 @@ class Samba(Service):
 [{share.id}]
    comment = {share.title}
    path = {ctx.storage}{share.folder and "/"}{share.folder}
-   valid users = {ctx.user}
-   force user = {ctx.user}
+   valid users = {ctx.everyone}
+{f"   read list = {ctx.readers}{chr(10)}" if ctx.readers else ""}   force user = {ctx.user}
    read only = {"yes" if share.read_only else "no"}
    create mask = 0664
    directory mask = 2775

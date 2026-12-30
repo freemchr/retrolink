@@ -115,6 +115,19 @@ class Context:
     settings: dict
     layouts: tuple = ()
     shares: tuple = ()       # of Share
+    users: tuple = ()        # more sign-ins for devices: (name, whether they may change files)
+
+    @property
+    def everyone(self):
+        return " ".join((self.user, *(name for name, _ in self.users)))
+
+    @property
+    def readers(self):
+        return " ".join(name for name, writable in self.users if not writable)
+
+    @property
+    def writers(self):
+        return " ".join((self.user, *(name for name, writable in self.users if writable)))
 
 
 class Service:

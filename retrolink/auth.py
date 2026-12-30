@@ -35,22 +35,25 @@ class Sessions:
         self.clock, self.lock = clock, threading.Lock()
         self.tokens, self.failures, self.blocked_until = {}, 0, 0
 
-    def login(self, user, password, stored_user, stored, remember=False):
-        """Returns a token or None. Slows down after repeated wrong attempts."""
+    def login(self, user, password, accounts, remember=False):
+        """'accounts' has the stored password of each user. Returns a token or None. Slows down after repeated wrong attempts."""
         with self.lock:     # also stops parallel guesses
             if self.clock() < self.blocked_until:
                 return None
-            right = verify(password, stored)        # always checked, so the time taken says nothing
-            if not (isinstance(user, str) and user.strip().casefold() == stored_user.casefold() and right):
+            wanted = user.strip().casefold() if isinstance(user, str) else None
+            name = next((name for name in accounts if name.casefold() == wanted), None)
+            # Always checked against something, so the time taken doesn't tell which users exist
+            right = verify(password, accounts[name] if name else next(iter(accounts.values())))
+            if not (name and right):
                 self.failures += 1
                 if self.failures >= 5:
                     self.blocked_until = self.clock() + min(60, 2 ** (self.failures - 4))
                 return None
             self.failures = 0
             now = self.clock()
-            self.tokens = {t: end for t, end in self.tokens.items() if end > now}
+            self.tokens = {t: entry for t, entry in self.tokens.items() if entry[0] > now}
             token = secrets.token_urlsafe(32)
-            self.tokens[self.key(token)] = now + (REMEMBERED if remember else LIFETIME)
+            self.tokens[self.key(token)] = now + (REMEMBERED if remember else LIFETIME), name
             return token
 
     @staticmethod
@@ -59,7 +62,15 @@ class Sessions:
 
     def valid(self, token):
         with self.lock:
-            return self.tokens.get(self.key(token), 0) > self.clock()
+            return self.tokens.get(self.key(token), (0, ""))[0] > self.clock()
+
+    def user(self, token):
+        with self.lock:
+            return self.tokens.get(self.key(token), (0, ""))[1]
+
+    def logout_user(self, name):
+        with self.lock:
+            self.tokens = {t: entry for t, entry in self.tokens.items() if entry[1] != name}
 
     def logout(self, token=None):
         with self.lock:

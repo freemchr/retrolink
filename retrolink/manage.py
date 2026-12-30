@@ -107,7 +107,9 @@ def backup(engine, devices):
     return {"retrolink": __version__, "made": int(time.time()),
             "services": {name: entry["settings"] for name, entry in state["services"].items()},
             "layouts": state["layouts"], "machine_folders": state["machine_folders"],
-            "shares": {name: share for name, share in state["shares"].items() if name not in state["machine_folders"]}, "access": state["access"],
+            "sign_ins": {"devices": sorted(state["share_users"]), "web": sorted(state["web_users"])},
+            "shares": {name: share for name, share in state["shares"].items() if name not in state["machine_folders"]},
+            "access": state["access"],
             "nas": {name: {key: entry[key] for key in ("host", "share", "user", "writable")}
                     for name, entry in state["nas"].items()},
             "drives": {name: {key: entry[key] for key in ("uuid", "model", "writable")}
@@ -131,7 +133,7 @@ def restore(engine, monitor, saved):
     """Set up what a backup describes. Adds and changes, but removes nothing."""
     if not isinstance(saved, dict) or "retrolink" not in saved or not all(
             isinstance(saved.get(key, {}), dict) for key in (
-                "services", "shares", "access", "nas", "drives", "misters", "devices", "machine_folders")) \
+                "services", "shares", "access", "nas", "drives", "misters", "devices", "machine_folders", "sign_ins")) \
             or not isinstance(saved.get("layouts", []), list):
         raise RetroLinkError("That is not a RetroLink backup")
     problems = []
@@ -182,6 +184,11 @@ def restore(engine, monitor, saved):
     missing = [str(name)[:20] for name in saved.get("nas", {}) if name not in connected]
     if missing:
         engine.log(f"Connect these again, as a backup holds no passwords: {', '.join(missing)}")
+    now = config.load_state(engine.system)
+    people = [str(name)[:32] for kind, there in (("devices", now["share_users"]), ("web", now["web_users"]))
+              for name in (saved.get("sign_ins", {}).get(kind) or ()) if name not in there]
+    if people:
+        engine.log(f"Add these users again, as a backup holds no passwords: {', '.join(people)[:300]}")
     if locked:
         engine.log(f"Add these MiSTers again, because they have a password of their own: {', '.join(locked)}")
     if away:
@@ -189,7 +196,7 @@ def restore(engine, monitor, saved):
     if problems:
         raise RetroLinkError(f"Restored, except for: {', '.join(problems)[:300]}")
     engine.record("Settings restored from a backup")
-    return missing + locked + away
+    return missing + people + locked + away
 
 
 # -- network -------------------------------------------------------------------

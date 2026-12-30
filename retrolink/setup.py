@@ -96,6 +96,7 @@ def run(engine, storage=None, user=None, port=None, web_user=None):
         engine.set_web_user(web_user or state["web_user"])
         engine.set_web_password(ask_password("Choose a password for the web app (10 or more characters)"))
 
+    engine.date_passwords()
     system.write("/etc/systemd/system/retrolink.service", DAEMON_UNIT)
     system.write("/etc/systemd/system/retrolink-web.service", WEB_UNIT.format(port=chosen["web_port"]))
     system.systemctl("daemon-reload")
