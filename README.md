@@ -145,7 +145,11 @@ It is there to make things easy to find. A machine that signs in with your share
 
 Every machine has its own pixel art, drawn for RetroLink. Its screen and lights are on while the machine is connected. If you prefer photos, choose them under **Settings → General → Appearance**.
 
-**CRT Mode**, in the menu, adds scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker.
+When you open RetroLink, a **start-up screen** counts the memory and checks your real drives, NAS and services, like an old PC. Any key skips it, and you can switch it off under **Appearance**.
+
+![The start-up screen](docs/startup.webp)
+
+**CRT Mode**, in the top right corner, adds scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker.
 
 ![CRT mode, with a pixel art machine for each device](docs/crt.webp)
 

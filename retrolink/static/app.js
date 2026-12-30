@@ -1401,6 +1401,7 @@ function generalSettings() {
   const port = field("set-port", "Web app port", { type: "number", min: 1024, max: 65535, value: system.port });
   const compact = el("input", { type: "checkbox", id: "set-compact", checked: document.body.classList.contains("compact"), onchange: () => { localStorage.setItem("compact", compact.checked ? "1" : ""); applyLook(); } });
   const crt = el("input", { type: "checkbox", id: "set-crt", checked: localStorage.getItem("crt") === "1", onchange: () => { localStorage.setItem("crt", crt.checked ? "1" : ""); applyLook(); } });
+  const intro = el("input", { type: "checkbox", id: "set-startup", checked: startUpOn(), onchange: () => localStorage.setItem("startup", intro.checked ? "" : "off") });
   const pictures = field("set-pictures", "Machine pictures", {}, [["pixels", "Pixel art"], ["photos", "Photos"]]);
   pictures.input.value = pixelArt() ? "pixels" : "photos";
   pictures.input.addEventListener("change", () => { localStorage.setItem("pictures", pictures.input.value); });
@@ -1422,7 +1423,7 @@ function generalSettings() {
       card("services", "System Identity", el("div", { class: "fields" }, name.node, zone.node, suggest), el("p", { class: "soft" }, "The name is what devices see on the network. Logs and file dates use the time zone.")),
       card("network", "Network Access", el("div", { class: "fields" }, port.node), el("p", { class: "soft" }, "The web app uses plain HTTP, so only use it on a network you trust.")), submit),
     card("storage", "Default Storage", el("dl", {}, el("div", {}, el("dt", {}, "Main folder"), el("dd", { class: "mono" }, data.storage)), el("div", {}, el("dt", {}, "Games folder"), el("dd", { class: "mono" }, `${data.storage}/roms`))), el("p", { class: "soft" }, "To use another drive, set it up over SSH before you install services: sudo retrolink setup --storage /mnt/games")),
-    card("devices", "Appearance", el("label", { class: "check", for: "set-compact" }, compact, el("span", {}, "Compact interface", el("small", { class: "block" }, "A denser layout"))), el("label", { class: "check", for: "set-crt" }, crt, el("span", {}, "CRT mode", el("small", { class: "block" }, "Scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker"))), el("div", { class: "fields" }, pictures.node), el("p", { class: "soft" }, "These apply to this browser only.")),
+    card("devices", "Appearance", el("label", { class: "check", for: "set-compact" }, compact, el("span", {}, "Compact interface", el("small", { class: "block" }, "A denser layout"))), el("label", { class: "check", for: "set-crt" }, crt, el("span", {}, "CRT mode", el("small", { class: "block" }, "Scanlines, a soft glow and the rounded corners of an old monitor. It doesn't flicker"))), el("label", { class: "check", for: "set-startup" }, intro, el("span", {}, "Start-up screen", el("small", { class: "block" }, "An old PC's memory count and checks, once each time you open RetroLink"))), el("div", { class: "fields looks" }, pictures.node), el("div", { class: "buttons" }, button("Play the Start-up Screen", () => startUp(true), "quiet", "play")), el("p", { class: "soft" }, "These apply to this browser only.")),
   ];
 }
 
@@ -1731,6 +1732,7 @@ async function begin() {
   signedIn = true;
   if (!installed().length && !location.hash) location.hash = "setup";
   document.body.classList.remove("signed-out");
+  startUp();
   watchJob();
 }
 
