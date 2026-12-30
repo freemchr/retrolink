@@ -1,15 +1,37 @@
+import contextlib
+import io
 import json
 import subprocess
 import os
 import unittest
 from unittest import mock
 
-from retrolink import config, manage, monitor
+from retrolink import cli, config, manage, monitor
 from retrolink.system import RetroLinkError
 from tests.test_retrolink import Case
 
 
 class ManageTests(Case):
+    def test_url_needs_no_rights(self):
+        out = io.StringIO()
+        with mock.patch.object(cli, "System", lambda: self.system), mock.patch.object(cli, "ip_address", lambda: "192.0.2.7"), \
+                mock.patch.object(cli.setup, "require_root", side_effect=AssertionError), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(out):
+            self.assertEqual(cli.main(["url"]), 1)
+            self.assertIn("isn't set up yet", out.getvalue())
+            self.system.write("/etc/systemd/system/retrolink-web.service", "ExecStart=/usr/bin/retrolink web --port 9000\n")
+            self.assertEqual((cli.main(["url"]), cli.main([])), (0, 0))
+        self.assertEqual(out.getvalue().count("http://192.0.2.7:9000\n"), 2)
+
+    def test_an_update_renews_our_own_units(self):
+        self.engine.install("bbs", {"uploads": True})
+        path = "/etc/systemd/system/retrolink-bbs.service"
+        good = self.system.read(path)
+        self.assertIn(b"StateDirectory=retrolink-bbs", good)
+        self.system.write(path, "old")
+        self.engine.renew_units(("bbs", "gopher"))
+        self.assertEqual(self.system.read(path), good)
+
     def test_backup_and_restore(self):
         self.engine.install("ftp", {"read_only": True})
         self.engine.set_layout("mister", True)

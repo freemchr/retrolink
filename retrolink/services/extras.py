@@ -402,7 +402,8 @@ class Bbs(Service):
         uploads = ctx.settings["uploads"]
         return {"/etc/systemd/system/retrolink-bbs.service": unit(
             "RetroLink BBS", f"/usr/bin/python3 -P -B -m retrolink.bbs 23 {ctx.storage} {ctx.hostname}{' uploads' if uploads else ''}",
-            ctx.user, writable=(f"{ctx.storage}/uploads",) if uploads else (), capabilities="CAP_NET_BIND_SERVICE", extra=OWN)}
+            ctx.user, writable=(f"{ctx.storage}/uploads",) if uploads else (), capabilities="CAP_NET_BIND_SERVICE",
+            extra=OWN + "StateDirectory=retrolink-bbs\n")}
 
     def units(self, ctx):
         return {"retrolink-bbs.service": True}

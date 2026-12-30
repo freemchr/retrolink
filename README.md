@@ -116,9 +116,10 @@ CD music and copy protection don't work over the network. RetroLink works with d
 
 ## Command line
 
-The main functions also work over SSH:
+Forgot the address of the web app? Log in to the server and type `retrolink url`. The main functions also work over SSH:
 
 ```sh
+retrolink url                    # the address of the web app
 sudo retrolink status
 sudo retrolink install samba legacy=yes
 sudo retrolink password share
@@ -241,7 +242,9 @@ For a floppy drive over the network, also install `ethflop` and make a new setup
 
 ## BBS and dial-up
 
-Install `bbs`, then dial `ATDT<address of RetroLink>:23` from a WiFi modem, or use any telnet program. It has text menus for 80 and 40 columns, speaks PETSCII to Commodore machines, and sends files with ZMODEM, YMODEM or XMODEM. Uploads are off until you allow them. A `welcome.txt` in the `bbs` folder greets your callers.
+Install `bbs`, then dial `ATDT<address of RetroLink>:23` from a WiFi modem, or use any telnet program. It looks like a board from the 1990s: an ANSI logo, a handle prompt, last callers and framed menus. DOS and Amiga terminals get the old block graphics, a C64 gets its own colours, and plain text for 80 or 40 columns works everywhere. The handle is only for fun, there is no password. It sends files with ZMODEM, YMODEM or XMODEM. Uploads are off until you allow them. A `welcome.txt` in the `bbs` folder greets your callers.
+
+![Logging in to the BBS](docs/bbs.png)
 
 Install `dialup` for machines without a network. With a USB serial adapter and a null modem cable, RetroLink acts as a Hayes modem: `ATDTbbs.example.com:6400` calls a BBS, `ATDTRETROLINK` calls its own, and any phone number starts an internet connection (PPP). With a USB modem that can do voice, it answers a Dreamcast. The Dreamcast side has only been tested with a simulated modem so far.
 

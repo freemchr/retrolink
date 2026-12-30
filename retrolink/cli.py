@@ -3,23 +3,25 @@
 import argparse
 import getpass
 import json
+import re
+import socket
 import sys
 import time
 
 from . import NAME, __version__, config, setup
 from .dosdisk import CARDS, SIZES
-from .engine import Engine
+from .engine import Engine, ip_address
 from .layouts import LAYOUTS
 from .nas import find
 from .services import SERVICES
-from .system import RetroLinkError
+from .system import RetroLinkError, System
 
 
 def parser():
     top = argparse.ArgumentParser(prog="retrolink", description=f"{NAME} {__version__}: "
                                   "a file server for retro computers and consoles")
     top.add_argument("--version", action="version", version=__version__)
-    commands = top.add_subparsers(dest="command", required=True, metavar="command")
+    commands = top.add_subparsers(dest="command", metavar="command")
 
     def add(name, text, *arguments):
         command = commands.add_parser(name, help=text, description=text)
@@ -27,6 +29,7 @@ def parser():
             command.add_argument(argument, **options)
 
     service = ("service", {"choices": sorted(SERVICES), "metavar": "service"})
+    add("url", "show the address of the web app (no sudo needed)")
     add("status", "show services, layouts and storage",
         ("--json", {"action": "store_true", "help": "print as JSON"}))
     add("setup", "first-time setup, or change the web port",
@@ -107,10 +110,27 @@ def show(overview):
         print(f"  {layout['id']:<10} {'on' if layout['enabled'] else 'off':<14} {layout['name']}")
 
 
+def show_url(hint=False):
+    """Works for every user, so it reads the port from the web app's unit instead of the private settings."""
+    system = System()
+    port = re.search(r"--port (\d+)", (system.read("/etc/systemd/system/retrolink-web.service") or b"").decode())
+    if not port:
+        raise RetroLinkError("RetroLink isn't set up yet. Run: sudo retrolink setup")
+    print(f"{NAME} {__version__}\n\n  Web app:  http://{ip_address()}:{port[1]}")
+    if system.path("/run/avahi-daemon/pid").exists():
+        print(f"       or:  http://{socket.gethostname().lower()}.local:{port[1]}")
+    if system.unit_state("retrolink-web.service") != "active":
+        print("\n  The web app isn't running. Start it with: sudo systemctl start retrolink retrolink-web")
+    if hint:
+        print("\nFor all commands, type: retrolink --help")
+
+
 def dispatch(args):
     if args.command == "web":
         from .web import serve
         return serve(args.port).serve_forever()
+    if args.command in (None, "url"):
+        return show_url(args.command is None)
     setup.require_root()
     engine = Engine()
     if args.command == "daemon":

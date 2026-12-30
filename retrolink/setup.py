@@ -98,6 +98,7 @@ def run(engine, storage=None, user=None, port=None, web_user=None):
 
     engine.date_passwords()
     engine.renew_shares()
+    engine.renew_units(OWN_UNITS)
     system.write("/etc/systemd/system/retrolink.service", DAEMON_UNIT)
     system.write("/etc/systemd/system/retrolink-web.service", WEB_UNIT.format(port=chosen["web_port"]))
     system.systemctl("daemon-reload")

@@ -1880,6 +1880,17 @@ class Engine:
                 "share_password_set": state["share_password_set"] and (
                     "samba" not in state["services"] or self.samba_has_password())}
 
+    def renew_units(self, names):
+        """After an update: the units of RetroLink's own services, as this version writes them."""
+        state = config.load_state(self.system)
+        for name in names:
+            if name in state["services"] and name in SERVICES:
+                service, entry = SERVICES[name], state["services"][name]
+                ctx = self.context(self.saved_settings(service, entry), state)
+                for path, content in service.files(ctx).items():
+                    if path.endswith(".service") and path in entry["files"] and self.system.read(path) != content.encode():
+                        self.system.write(path, content)
+
     def wanted_units(self, current, state):
         """The systemd units each installed service should have running."""
         found = {}

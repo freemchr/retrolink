@@ -6,7 +6,9 @@ The transfers themselves are done by Debian's lrzsz.
 """
 
 import contextlib
+import json
 import os
+import re
 import select
 import shutil
 import signal
@@ -21,12 +23,47 @@ import time
 
 from .dialup import BINARY, DO, ECHO, GO_AHEAD, IAC, WILL, Telnet
 
-BUSY = threading.BoundedSemaphore(16)
+NODES = 16
 IDLE, LIMIT, PAGE, LARGEST = 600, 5000, 16, 256 << 20
 TEXT = (".txt", ".nfo", ".diz", ".me", ".asc", ".doc", ".1st")
 SEND = {"Z": ("ZMODEM", ("sz", "-b")), "Y": ("YMODEM", ("sb", "-b")), "K": ("XMODEM-1K", ("sx", "-b", "-k")), "X": ("XMODEM", ("sx", "-b"))}
 RECEIVE = {"Z": ("ZMODEM", ("rz", "-b")), "Y": ("YMODEM", ("rb", "-b")), "X": ("XMODEM", ("rx", "-b"))}
 UNSAFE = set('/\\:*?"<>|')
+
+# Colours are marked inside the text and become codes for the caller's screen, or nothing. File names can't contain the mark
+MARK = re.compile("\x01(.)")
+GREY, WHITE, RED, GREEN, YELLOW, BLUE, CYAN, TEAL, SOLID, HOLLOW = (f"\x01{letter}" for letter in "awrgybctSH")
+ANSI = {"a": b"0;37", "w": b"1;37", "r": b"1;31", "g": b"1;32", "y": b"1;33", "b": b"1;34", "c": b"1;36", "t": b"0;36"}
+PETSCII = {"a": 155, "w": 5, "r": 150, "g": 153, "y": 158, "b": 154, "c": 159, "t": 154, "S": 18, "H": 146}
+
+# Frames and shading for screens that have them: DOS and SyncTERM in their own code page, today's terminals in UTF-8
+SIMPLE = str.maketrans("╔╗╚╝═║╡╞░▒▓█", "++++-|[]:=##")
+PETSCII_FRAME = dict(zip("╔╗╚╝═║╡╞░▒▓█|_", (176, 174, 173, 189, 192, 221, 32, 32, 166, 166, 166, 166, 221, 45), strict=True))
+SHADOW = """
+██████╗ ███████╗████████╗██████╗  ██████╗ ██╗     ██╗███╗   ██╗██╗  ██╗
+██╔══██╗██╔════╝╚══██╔══╝██╔══██╗██╔═══██╗██║     ██║████╗  ██║██║ ██╔╝
+██████╔╝█████╗     ██║   ██████╔╝██║   ██║██║     ██║██╔██╗ ██║█████╔╝
+██╔══██╗██╔══╝     ██║   ██╔══██╗██║   ██║██║     ██║██║╚██╗██║██╔═██╗
+██║  ██║███████╗   ██║   ██║  ██║╚██████╔╝███████╗██║██║ ╚████║██║  ██╗
+╚═╝  ╚═╝╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝╚═╝  ╚═╝""".splitlines()[1:]
+WIDE = r"""
+    ____       __             __    _       __
+   / __ \___  / /__________  / /   (_)___  / /__
+  / /_/ / _ \/ __/ ___/ __ \/ /   / / __ \/ //_/
+ / _, _/  __/ /_/ /  / /_/ / /___/ / / / / ,<
+/_/ |_|\___/\__/_/   \____/_____/_/_/ /_/_/|_|""".splitlines()[1:]
+NARROW = r"""
+ ___     _           _    _      _
+| _ \___| |_ _ _ ___| |  (_)_ _ | |__
+|   / -_)  _| '_/ _ \ |__| | ' \| / /
+|_|_\___|\__|_| \___/____|_|_||_|_\_\
+""".splitlines()[1:]
+BLOCKS = """
+### ### ### ### ### #   ### #  # # #
+# # #    #  # # # # #    #  ## # # #
+##  ##   #  ##  # # #    #  # ## ##
+# # #    #  # # # # #    #  #  # # #
+# # ###  #  # # ### ### ### #  # # #""".splitlines()[1:]
 
 
 class HungUp(Exception):
@@ -41,8 +78,49 @@ def size(count):
     return f"{count:.1f}G"
 
 
+def stamp(when):
+    return time.strftime("%d %b %Y %H:%M", time.localtime(when))
+
+
+class Callers:
+    """Who called, how often and when. Kept in a file if there is a place for it."""
+
+    def __init__(self, folder=None):
+        self.path, self.lock = folder and os.path.join(folder, "callers.json"), threading.Lock()
+        self.total, self.known = 0, {}
+        with contextlib.suppress(OSError, ValueError, KeyError, TypeError, AttributeError):
+            with open(self.path or os.devnull) as source:
+                saved = json.load(source)
+            self.known = {key: (str(name), int(calls), int(when)) for key, (name, calls, when) in saved["known"].items()}
+            self.total = int(saved["total"])
+
+    def called(self, name):
+        """Notes a call. Returns how many there were, when the last one was, and the other callers."""
+        with self.lock:
+            others = self.recent(1, name.lower())
+            _, calls, last = self.known.get(name.lower(), (name, 0, 0))
+            self.known[name.lower()] = (name, calls + 1, int(time.time()))
+            self.total += 1
+            for key in sorted(self.known, key=lambda key: self.known[key][2])[:-200]:
+                del self.known[key]
+            if self.path:
+                with contextlib.suppress(OSError):
+                    with open(self.path + ".new", "w") as target:
+                        json.dump({"total": self.total, "known": self.known}, target)
+                    os.replace(self.path + ".new", self.path)
+            return calls + 1, last, others
+
+    def recent(self, count, leave_out=None):
+        found = [(name, when) for key, (name, _, when) in self.known.items() if key != leave_out]
+        return sorted(found, key=lambda item: -item[1])[:count]
+
+    def latest(self, count):
+        with self.lock:
+            return self.recent(count)
+
+
 class Caller(socketserver.BaseRequestHandler):
-    width, petscii = 80, False
+    width, petscii, ansi, charset = 80, False, False, "ascii"
 
     # -- the line ------------------------------------------------------------
 
@@ -66,19 +144,29 @@ class Caller(socketserver.BaseRequestHandler):
         return b""
 
     def say(self, text="", end="\n"):
-        text = (text + end).encode("ascii", "replace").decode()
+        """Text with colour marks, in the caller's own codes."""
+        for number, part in enumerate(MARK.split(text + end)):
+            if number % 2 == 0:
+                self.plain(part, "")
+            elif self.petscii:
+                self.send(bytes([PETSCII[part]]))
+            elif self.ansi and part in ANSI:
+                self.send(b"\x1b[" + ANSI[part] + b"m")
+
+    def plain(self, text, end="\n"):
+        text = (text + end) if self.petscii or self.charset != "ascii" else (text + end).translate(SIMPLE)
         if self.petscii:        # small and capital letters are the other way round, and lines end with a return only
-            self.send(bytes(ord(c) - 32 if "a" <= c <= "z" else ord(c) + 128 if "A" <= c <= "Z" else 13 if c == "\n" else 45 if c == "_"
-                            else ord(c) for c in text))
+            self.send(bytes(ord(c) - 32 if "a" <= c <= "z" else ord(c) + 128 if "A" <= c <= "Z" else 13 if c == "\n"
+                            else PETSCII_FRAME.get(c) or (ord(c) if c.isascii() else 63) for c in text))
         else:
-            self.send(text.replace("\n", "\r\n").encode())
+            self.send(text.replace("\n", "\r\n").encode(self.charset, "replace"))
 
     def wrap(self, text):
         for line in textwrap.wrap(text, self.width - 1):
             self.say(line)
 
     def clear(self):
-        self.send(b"\x93\x0e" if self.petscii else b"\x1b[2J\x1b[H" if self.width == 80 else b"\r\n\r\n")
+        self.send(b"\x93\x0e" if self.petscii else b"\x1b[2J\x1b[H" if self.ansi else b"\r\n\r\n")
 
     def ask(self, question, longest=60):
         self.say(question, " ")
@@ -107,7 +195,8 @@ class Caller(socketserver.BaseRequestHandler):
     # -- a call --------------------------------------------------------------
 
     def handle(self):
-        if not BUSY.acquire(blocking=False):
+        self.node = self.server.enter()
+        if not self.node:
             self.request.sendall(b"\r\nAll lines are busy. Try again later.\r\n")
             return
         try:
@@ -121,7 +210,7 @@ class Caller(socketserver.BaseRequestHandler):
         except (HungUp, OSError):
             pass
         finally:
-            BUSY.release()
+            self.server.nodes.pop(self.node, None)
 
     def welcome(self):
         self.send(b"\r\n" + self.server.name.upper().encode("ascii", "replace") + b" BBS\r\n\r\nPRESS BACKSPACE OR DELETE: ")
@@ -134,36 +223,110 @@ class Caller(socketserver.BaseRequestHandler):
         self.petscii, self.waiting = key[:1] == b"\x14", key[1:]
         if self.petscii:
             self.width = 40
-        elif self.ask("\nScreen width: 80 or 40?") == "40":
-            self.width = 40
+        else:
+            answer = self.ask("\n\n 1  Colour (ANSI), 80 columns\n 2  Plain text, 80 columns\n 3  Plain text, 40 columns\n\nYour screen [1]:")
+            self.width, self.ansi = 40 if answer in ("3", "40") else 80, answer not in ("2", "3", "40")
+            if self.ansi:
+                self.charset = self.detect()
         self.clear()
-        self.say("=" * (self.width - 1))
-        self.say(f"  {self.server.name} BBS")
-        self.say("=" * (self.width - 1))
+        self.logo()
+        self.box("", [f"{WHITE}{self.server.name[:20]} BBS{GREY}, open day and night",
+                      f"Node  {WHITE}{self.node}{GREY} of {NODES}    Calls so far  {WHITE}{self.server.callers.total}",
+                      f"Time  {WHITE}{time.strftime('%d %b %Y  %H:%M')}"])
         with contextlib.suppress(OSError), open(os.path.join(self.server.root, "bbs", "welcome.txt"), "rb") as source:
+            self.say()
             for line in source.read(4000).decode("utf-8", "replace").splitlines()[:15]:
-                self.wrap(line)
+                self.wrap("".join(c for c in line if c.isprintable()))
+        self.login()
+
+    def detect(self):
+        """Sends one UTF-8 character and asks where the cursor is. It moves one place, or three where each byte is a character."""
+        self.send(b"\r\xe2\x96\x91\x1b[6n")
+        heard, end = b"", time.monotonic() + 1.5
+        while (left := end - time.monotonic()) > 0:
+            heard += self.read(left)
+            if place := re.search(rb"\x1b\[\d+;(\d+)R", heard):
+                self.waiting += heard[:place.start()] + heard[place.end():]
+                return "utf-8" if place[1] == b"2" else "cp437"
+        self.waiting += heard
+        return "ascii"
+
+    def logo(self):
+        self.say()
+        if self.petscii:            # solid blocks, one colour for each line
+            for colour, line in zip((CYAN, CYAN, GREEN, YELLOW, RED), BLOCKS, strict=True):
+                self.say(f"  {colour}" + "".join(f"{SOLID} {HOLLOW}" if c == "#" else " " for c in line))
+        elif self.charset != "ascii":
+            for colour, line in zip((WHITE, CYAN, CYAN, TEAL, BLUE, BLUE), SHADOW, strict=True):
+                self.say(f"    {colour}{line}")
+            self.say(f"    {BLUE}{'░' * 11}{'▒' * 11}{TEAL}{'▓' * 11}{CYAN}{'█' * 5}{TEAL}{'▓' * 11}{BLUE}{'▒' * 11}{'░' * 11}")
+        else:
+            for colour, line in zip((CYAN, CYAN, GREEN, GREEN, YELLOW), WIDE if self.width == 80 else NARROW, strict=False):
+                self.say(f"{' ' * (14 if self.width == 80 else 1)}{colour}{line}")
+        self.say(GREY)
+
+    def login(self):
+        """A name for the caller list. There is no password, so it opens nothing and proves nothing."""
+        self.say(f"\n{GREY}Any name will do. There is no password.")
+        for _ in range(3):
+            self.caller = " ".join("".join(c for c in self.ask(f"{CYAN}Enter your handle:{WHITE}", 16) if c.isalnum() or c in " -.'").split())
+            if self.caller:
+                break
+        else:
+            self.caller = "Guest"
+        calls, last, others = self.server.callers.called(self.caller)
+        self.server.nodes[self.node] = self.caller
+        self.say(f"\n{GREEN}Welcome back, {self.caller}!{GREY} This is call {calls}.\nYour last call: {stamp(last)}" if last else
+                 f"\n{GREEN}Welcome aboard, {self.caller}!{GREY} This is your first call.")
+        if others:
+            self.say(f"{GREY}The last caller was {WHITE}{others[0][0]}{GREY},\n{stamp(others[0][1])}.")
+
+    def box(self, title, lines):
+        """A frame that fits both widths."""
+        inside = min(self.width - 5, 62)
+        margin = " " * ((self.width - inside - 4) // 2) if self.width == 80 else ""
+        top = f"╡ {title} ╞" if title else ""
+        side = (inside + 2 - len(top)) // 2
+        self.say(f"{margin}{BLUE}╔{'═' * side}{YELLOW}{top}{BLUE}{'═' * (inside + 2 - len(top) - side)}╗")
+        for line in lines:
+            self.say(f"{margin}{BLUE}║ {GREY}{line}{' ' * (inside - len(MARK.sub('', line)))} {BLUE}║")
+        self.say(f"{margin}{BLUE}╚{'═' * (inside + 2)}╝{GREY}")
 
     def menu(self):
+        choices = [("F", "Files"), ("S", "Search"), *([("U", "Upload a file")] if self.server.uploads else []),
+                   ("L", "Last callers"), ("W", "Who is online"), ("I", "Information"), ("G", "Goodbye")]
         while True:
-            self.say("\n F  Files\n S  Search" + ("\n U  Upload a file" if self.server.uploads else "") + "\n I  Information\n G  Goodbye\n")
-            choice = self.ask("Your choice:").upper()
+            items = [f"{YELLOW}[{WHITE}{key}{YELLOW}] {GREY}{text}" for key, text in choices]
+            if self.width == 80:
+                half = (len(items) + 1) // 2
+                items = [left + " " * (32 - len(MARK.sub("", left))) + right for left, right in zip(items[:half], [*items[half:], ""], strict=False)]
+            self.say()
+            self.box("MAIN MENU", items)
+            choice = self.ask(f"\n{CYAN}{self.caller}{GREY}, your choice:{WHITE}").upper()
+            self.say(GREY, "")
             if choice == "F":
                 self.browse()
             elif choice == "S":
                 self.search()
             elif choice == "U" and self.server.uploads:
                 self.upload()
+            elif choice == "L":
+                self.say()
+                self.box("LAST CALLERS", [f"{WHITE}{name:<17}{GREY}{stamp(when)}" for name, when in self.server.callers.latest(10)])
+            elif choice == "W":
+                self.say()
+                self.box("WHO IS ONLINE", [f"Node {node:<4}{WHITE}{name}" for node, name in sorted(self.server.nodes.copy().items())])
             elif choice == "I":
                 self.information()
             elif choice in ("G", "Q"):
-                self.say("Goodbye, and thanks for calling!")
+                self.say(f"\n{GREEN}Goodbye {self.caller}, and thanks for calling!\n\n{RED}NO CARRIER{GREY}")
                 return
 
     def information(self):
         disk = shutil.disk_usage(self.server.root)
-        self.say(f"\n{self.server.name}, running RetroLink\nTime:  {time.strftime('%d %b %Y %H:%M')}")
-        self.say(f"Space: {size(disk.free)} free of {size(disk.total)}")
+        self.say()
+        self.box("INFORMATION", [f"Board  {WHITE}{self.server.name[:20]}, running RetroLink", f"Time   {WHITE}{time.strftime('%d %b %Y %H:%M')}",
+                                 f"Space  {WHITE}{size(disk.free)} free of {size(disk.total)}"])
         self.wrap("Downloads: ZMODEM is fastest and continues where it stopped. YMODEM keeps the file name and size. "
                   "XMODEM works nearly everywhere, but may add a few bytes at the end of a file.")
 
@@ -207,18 +370,19 @@ class Caller(socketserver.BaseRequestHandler):
     def choose(self, title, found, page):
         pages = max(1, (len(found) + PAGE - 1) // PAGE)
         self.clear()
-        self.say(title[-(self.width - 1):])
-        self.say("-" * (self.width - 1))
+        self.say(f"{YELLOW}{title[-(self.width - 1):]}")
+        self.say(f"{BLUE}{'═' * (self.width - 1)}{GREY}")
         for number, (parts, count) in enumerate(found[page * PAGE:(page + 1) * PAGE], page * PAGE + 1):
             room = self.width - 13
             name = parts[-1] if len(parts[-1]) <= room else parts[-1][:room - 2] + ".."
-            self.say(f"{number:4} {name:<{room}} {'DIR' if count is None else size(count):>5}")
+            self.say(f"{WHITE}{number:4} {CYAN if count is None else GREY}{name:<{room}} {'DIR' if count is None else size(count):>5}{GREY}")
         if not found:
             self.say(" Nothing here")
         self.say(f"\nPage {page + 1} of {pages}. Number, Next, Previous,\nUp or Quit" if self.width == 40 else
                  f"\nPage {page + 1} of {pages}. Type a number, or N next, P previous, U up, Q quit")
         while True:
-            answer = self.ask(">").upper()
+            answer = self.ask(f"{CYAN}>{WHITE}").upper()
+            self.say(GREY, "")
             if answer.isdigit() and 0 < int(answer) <= len(found):
                 return found[int(answer) - 1], page
             if answer in ("", "N"):
@@ -364,13 +528,23 @@ def keep(path, folder):
 class Server(socketserver.ThreadingTCPServer):
     daemon_threads = allow_reuse_address = True
 
-    def __init__(self, address, root, name="RetroLink", uploads=False):
+    def __init__(self, address, root, name="RetroLink", uploads=False, folder=None):
         self.root, self.name, self.uploads = os.path.realpath(root), name, uploads
+        self.callers, self.nodes, self.door = Callers(folder), {}, threading.Lock()
         super().__init__(address, Caller)
+
+    def enter(self):
+        """The first free line, or None when all are busy."""
+        with self.door:
+            free = next((node for node in range(1, NODES + 1) if node not in self.nodes), None)
+            if free:
+                self.nodes[free] = "(logging in)"
+            return free
 
     def handle_error(self, request, client_address):
         pass
 
 
 if __name__ == "__main__":
-    Server(("", int(sys.argv[1])), sys.argv[2], sys.argv[3], "uploads" in sys.argv[4:]).serve_forever()
+    Server(("", int(sys.argv[1])), sys.argv[2], sys.argv[3], "uploads" in sys.argv[4:],
+           os.environ.get("STATE_DIRECTORY")).serve_forever()

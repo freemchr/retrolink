@@ -1,5 +1,6 @@
 import hashlib
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -7,6 +8,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from retrolink import bbs
 
@@ -27,13 +29,14 @@ class BbsTests(unittest.TestCase):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
-    def call(self, key=b"\x08", width=b"80\r"):
+    def call(self, key=b"\x08", width=b"2\r", name=b"Ace\r"):
         line = socket.create_connection(self.server.server_address, timeout=8)
         self.addCleanup(line.close)
         self.assertIn(b"RETRO BBS", self.until(line, b"DELETE: "))
         line.sendall(key)
         if key != b"\x14":
             line.sendall(width)
+        line.sendall(name)
         return line
 
     def until(self, line, wanted):
@@ -66,17 +69,61 @@ class BbsTests(unittest.TestCase):
         line.sendall(b"game\r")
         self.assertIn(b"Game One.prg", self.until(line, b"> "))
         line.sendall(b"q\rg\r")
-        self.until(line, b"Goodbye, and thanks")
+        self.until(line, b"thanks for calling!\r\n\r\nNO CARRIER")
         self.until(line, b"\n")
         self.assertEqual(line.recv(10), b"")
 
     def test_commodore(self):
         line = self.call(b"\x14")
-        page = self.until(line, b"CHOICE: ".replace(b"C", b"C"))
-        self.assertIn(b"\xc6ILES\r", page)      # 'Files' as a C64 writes it
+        page = self.until(line, b"CHOICE:")
+        self.assertIn(b"\xc6ILES ", page)      # 'Files' as a C64 writes it
         self.assertNotIn(b"\n", page.split(b"\x93")[1])
+        self.assertIn(b"\x12 \x92", page)       # the logo's solid blocks
+        self.assertNotIn(b"\x01", page)
         line.sendall(b"\x46\r")
-        self.assertIn(b"README.TXT", self.until(line, b"> "))
+        self.assertIn(b"README.TXT", self.until(line, b">"))
+
+    def test_login_and_screens(self):
+        for width, columns, colour in ((b"\r", 80, True), (b"2\r", 80, False), (b"40\r", 40, False)):
+            page = self.until(self.call(width=width), b"choice:")
+            self.assertEqual(b"\x1b[" in page, colour)
+            self.assertNotIn(b"\x01", page)
+            text = re.sub(rb"\x1b\[[0-9;]*[A-Za-z]", b"", page).decode()
+            self.assertIn("MAIN MENU", text)
+            self.assertLess(max(map(len, text.split("Your screen")[1].splitlines())), columns)
+            frames = [line for line in text.splitlines() if line.strip()[:1] in ("+", "|") and line.rstrip()[-1:] in ("+", "|") and "___" not in line]
+            self.assertEqual(len({len(line) for line in frames}), 1, text)
+
+    def test_knows_the_terminal(self):
+        for column, charset in ((b"2", "utf-8"), (b"4", "cp437")):
+            line = self.call(width=b"1\r", name=b"")
+            self.until(line, b"\x1b[6n")
+            line.sendall(b"\x1b[9;" + column + b"RAce\r")
+            page = self.until(line, b"choice:")
+            self.assertIn("╔══".encode(charset), page)
+            self.assertIn("██████╗".encode(charset), page)
+            self.assertIn(b", Ace!", page)
+
+    def test_callers_are_remembered(self):
+        folder = str(self.root.parent)
+        with mock.patch.object(self.server, "callers", bbs.Callers(folder)):
+            self.assertIn(b"first call", self.until(self.call(), b"choice:"))
+            again = self.until(self.call(name=b"\r\x01a^c e;\r"), b"choice:")
+            self.assertIn(b"Welcome aboard, ac e!", again)
+            self.assertIn(b"last caller was Ace", again)
+            line = self.call()
+            self.assertIn(b"This is call 2.", self.until(line, b"choice:"))
+            line.sendall(b"w\r")
+            self.assertIn(b"Node 3   Ace", self.until(line, b"MAIN MENU"))
+        kept = bbs.Callers(folder)
+        self.assertEqual((kept.total, [name for name, _ in kept.latest(5)][-1:] != []), (3, True))
+        (self.root.parent / "callers.json").write_text('{"total": "x", "known": 5}')
+        self.assertEqual(bbs.Callers(folder).total, 0)
+
+    def test_all_lines_busy(self):
+        self.server.nodes.update(dict.fromkeys(range(1, 17), "x"))
+        with socket.create_connection(self.server.server_address, timeout=8) as line:
+            self.assertIn(b"busy", self.until(line, b"later."))
 
     def test_nothing_outside_and_uploads_never_replace(self):
         caller = bbs.Caller.__new__(bbs.Caller)
