@@ -206,6 +206,13 @@ class Api:
     def do_netdrive_disk(self, token, name, size):
         self.engine.netdrive_disk(name, size)
 
+    def do_rom_check(self, token, action, folder):
+        title = {"rename": "Renaming games", "import": "Sorting games"}.get(action, "Checking games")
+        return self.start(title, lambda engine: engine.rom_check(action, folder))
+
+    def do_rom_report(self, token):
+        return self.engine.rom_report()
+
     def do_unpack(self, token, path):
         return self.start("Unpacking", lambda engine: engine.unpack(path))
 

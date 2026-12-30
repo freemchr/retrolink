@@ -57,6 +57,8 @@ def parser():
     add("nas-scan", "look for new games folders on a NAS", name)
     add("nas-access", "choose whether devices can change files on a NAS", name,
         ("access", {"choices": ("read-only", "writable")}))
+    add("games", "check games against lists of known good ones", ("action", {"choices": ("check", "rename", "import")}),
+        ("folder", {"nargs": "?", "default": "", "help": "such as nintendo/snes"}))
     add("drives", "list drives that can be connected")
     add("drive-add", "connect a drive that already has files on it", ("device", {"help": "such as sdb1"}),
         ("name", {"help": "folder name, such as games2"}), ("--read-only", {"action": "store_true"}))
@@ -132,6 +134,8 @@ def dispatch(args):
                        args.writable)
     elif args.command == "nas-scan":
         engine.nas_refresh(args.name)
+    elif args.command == "games":
+        engine.rom_check(args.action, args.folder)
     elif args.command == "drives":
         for drive in engine.drives_free():
             print(f"{drive['device']:<10} {drive['size'] / 1e9:>7.1f} GB  {drive['state']:<8} {drive['fstype']:<6} "

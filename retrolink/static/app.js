@@ -211,8 +211,14 @@ const clientCount = (service) => UNCOUNTED[service.id] ? el("span", { class: "so
 const deviceName = (device) => device.name || device.ip || device.key;
 const deviceStatus = (device) => device.online ? el("span", { class: "dot good" }, "Online") : el("span", { class: "dot off" }, device.seen ? `Seen ${when(device.seen)}` : "Never connected");
 
+/* A level meter made of blocks, like the graph next to it. The last blocks turn amber and red */
+function meter(part) {
+  const blocks = 24, lit = part > 0 ? Math.max(1, Math.min(blocks, Math.round(part * blocks))) : 0;
+  return el("div", { class: "meter", "aria-hidden": "true" }, Array.from({ length: blocks }, (_, at) => el("i", { class: at >= lit ? "" : at >= blocks * 0.9 ? "red" : at >= blocks * 0.75 ? "amber" : "on" })));
+}
+
 function healthCard() {
-  const row = (name, title, value, part) => el("div", { class: "health" }, icon(name), el("div", {}, el("p", {}, title, el("span", { class: "right mono" }, value)), part === null ? "" : bar(part, part > 0.9 ? "red" : part > 0.75 ? "amber" : "")));
+  const row = (name, title, value, part) => el("div", { class: "health" }, icon(name), el("div", {}, el("p", {}, title, el("span", { class: "right mono" }, value)), part === null ? "" : meter(part)));
   const memory = live.memory;
   return card("health", "System Health",
     row("cpu", "CPU", live.cpu === null ? "Measuring…" : `${live.cpu}%`, live.cpu === null ? null : live.cpu / 100),
@@ -542,8 +548,12 @@ const MACHINES = {
   dos: ["DOS PC", "Appears as drive F:", "dos", "etherdfs", () => [link("Make the Setup Disk", "#services/etherdfs"), "Then start it on the DOS PC by typing CONNECT."]],
   windows: ["Modern Computer", "Windows 10 and 11, macOS, Linux", "windows", "samba", () => ["Open this in File Explorer:", copyable(`\\\\${data.ip}\\${wholeShare()}`)]],
   oldwindows: ["Old Windows", "Windows 95 to XP", "dos", "samba", () => ["Turns on the old SMB1 protocol. Open Network Neighborhood, or run:", copyable(`\\\\${data.hostname}\\${wholeShare()}`)]],
+  xbox: ["Original Xbox", "With XBMC or another dashboard", "xbox", "samba", () => ["In XBMC, add a source of type Windows Network (SMB) and enter:", copyable(`smb://${data.user}@${data.ip}/${wholeShare()}/`)]],
+  gamecube: ["GameCube & Wii", "Swiss, or the GX emulators", "other", "samba", () => ["In the SMB settings of Swiss (needs the broadband adapter), Snes9x GX, FCE Ultra GX, VBA GX or WiiMC, enter this address:", copyable(data.ip), `Share: ${wholeShare()}. User: ${data.user}.`]],
+  amiga: ["Amiga", "With a network card and TCP/IP", "amiga", "samba", () => ["With smbfs, type in a Shell:", copyable(`smbfs USER ${data.user} PASSWORD your-password VOLUME Retro SERVICE //${data.ip}/${wholeShare()}`)]],
   mister: ["MiSTer FPGA", "Reads games over the network", "mister", "samba", () => ["In MiSTer's cifs_mount.ini, set SERVER, SHARE, USERNAME and PASSWORD:", copyable(`SERVER="${data.ip}"`), copyable('SHARE="mister"'), copyable(`USERNAME="${data.user}"`)]],
-  other: ["Atari ST, Amiga, Others", "Anything with FTP or a web browser", "atari", "ftp", () => ["In an old web browser, open:", copyable(`http://${data.ip}/`), "Or connect an FTP program to:", copyable(data.ip)]],
+  other: ["Atari ST and Others", "Anything with FTP or a web browser", "atari", "ftp", () => ["In an old web browser, open:", copyable(`http://${data.ip}/`), "Or connect an FTP program to:", copyable(data.ip)]],
+  sidecart: ["SidecarTridge", "Atari ST cartridge", "atari", "webfiles", () => [el("p", {}, "In the ROM Emulator app (version 2), press S for settings, enter this and then type save:"), copyable(`put_str HTTPS_CATALOG http://${data.ip}/sidecart/roms.csv`), el("p", { class: "soft" }, "On version 1, set ROMS_CSV_URL to the same address, and FLOPPY_DB_URL to it without /roms.csv."), el("p", {}, "Cartridge images up to 128 KB go in roms/atari/st/cart, floppies in roms/atari/st/flop."), button("Open the Cartridge Folder", () => { place.path = "roms/atari/st/cart"; location.hash = "#files"; }, "quiet")]],
   fujinet: ["FujiNet, ZX Spectrum", "Atari 8-bit, C64, Apple II", "commodore", "tnfs", () => ["On the FujiNet, add this to the host list. On a Spectranet, mount it as a TNFS server:", copyable(data.ip)]],
   ps2: ["PlayStation 2", "OPL or Neutrino", "playstation", "udpfs"],
   ps3: ["PlayStation 3", "webMAN MOD", "playstation", "ps3netsrv"],
@@ -551,12 +561,13 @@ const MACHINES = {
   sync: ["Save Sync", "Same saves on every device", "handheld", "syncthing", () => [el("p", {}, "Carry on playing on a handheld, phone, PC or MiSTer."), link("Add a Device", "#services/syncthing")]],
   oldweb: ["Old Web Browser", "Opens today's websites", "windows", "oldweb", () => ["In the old browser's settings, set the HTTP proxy to this address and port 8080:", copyable(data.ip), "Then type addresses with http://, not https://."]],
 };
-const picked = new Set(), leaving = new Set(), opened = new Set();
+const picked = new Set(), leaving = new Set();
 /* What each machine needs, as in engine.py */
+const OLD_SMB = ["oldwindows", "xbox", "gamecube", "amiga"];
 const NEEDS = { other: ["ftp", "webfiles"], oldweb: ["oldweb", "clock"] };
 
 function setupPage() {
-  const ready = Object.entries(MACHINES).filter(([id, machine]) => service(machine[3]) && (id !== "oldwindows" || service("samba").settings.some((setting) => setting.key === "legacy" && setting.value)) && (id !== "mister" || data.shares.some((share) => share.id === "mister")));
+  const ready = Object.entries(MACHINES).filter(([id, machine]) => service(machine[3]) && (!OLD_SMB.includes(id) || service("samba").settings.some((setting) => setting.key === "legacy" && setting.value)) && (id !== "mister" || data.shares.some((share) => share.id === "mister")));
   const done = new Set(ready.map(([id]) => id));
   for (const id of done) picked.delete(id);
   for (const id of leaving) if (!done.has(id)) leaving.delete(id);
@@ -589,7 +600,7 @@ function setupPage() {
     };
     const how = MACHINES[id][4];
     const help = asleep(id) ? el("div", { class: "how" }, button("Switch On", wake, "quiet"))
-      : el("details", { class: "how", id: `how-${id}`, open: opened.has(id), ontoggle: (event) => opened[event.currentTarget.open ? "add" : "delete"](id) }, el("summary", {}, "How to Connect"), el("div", {}, how ? how() : el("p", {}, service(MACHINES[id][3]).help)));
+      : el("div", { class: "how" }, el("h3", {}, "How to Connect"), how ? how() : el("p", {}, service(MACHINES[id][3]).help));
     return el("div", { class: "machine-box" }, tile, help);
   });
   update();
@@ -606,7 +617,7 @@ function setupPage() {
         leaving.clear();
         password.value = "";
       });
-    } }, el("h2", {}, el("b", {}, "1"), "What Do You Want to Connect?"), el("div", { class: "machines" }, choices), done.size ? el("p", { class: "soft" }, "Tick a machine to add it, or untick it to uninstall what only that machine uses. Your games and saves always stay. To just switch something off, go to ", el("a", { href: "#services" }, "Services"), ".") : "",
+    } }, el("h2", {}, el("b", {}, "1"), "What Do You Want to Connect?"), choices.some((node) => node.matches(".machine-box")) ? [el("div", { class: "machines set-up" }, choices.filter((node) => node.matches(".machine-box"))), el("h3", {}, "Add Another")] : "", el("div", { class: "machines" }, choices.filter((node) => !node.matches(".machine-box"))), done.size ? el("p", { class: "soft" }, "Tick a machine to add it, or untick it to uninstall what only that machine uses. Your games and saves always stay. To just switch something off, go to ", el("a", { href: "#services" }, "Services"), ".") : "",
       el("h2", {}, el("b", {}, "2"), "Choose a Password for Your Machines"), el("label", { for: "setup-password" }, "Share password"), password, hint, go),
     el("section", { class: "card" }, el("h2", {}, el("b", {}, "3"), "Add Your Games"),
       el("p", {}, "Already have them on a Synology or another NAS? RetroLink can use them from there without copying anything."),
@@ -788,6 +799,25 @@ async function sendFiles(files, show, folder = place.path) {
   return problems;
 }
 
+/* Recognises cartridge games by their contents */
+async function gamesCard(box, openImport) {
+  const run = (action, folder = "") => startJob("rom_check", { action, folder });
+  const names = (list, line) => el("ul", { class: "names mono" }, list.map((item) => el("li", {}, line(item))));
+  let report = {};
+  try { report = await call("rom_report"); } catch { /* shown without results */ }
+  const systems = Object.entries(report.systems || {}).sort();
+  const last = report.import;
+  box.replaceChildren(...[el("h2", {}, icon("health"), "Sort & Check Games"),
+    el("p", {}, "Upload cartridge games to the import folder, and RetroLink recognises each one, names it properly and moves it to the right system. It can also check the games you have against lists of known good copies. Nothing is deleted or replaced."),
+    el("p", { class: "soft" }, "Covers Nintendo, Sega and Atari cartridges, PC Engine, Neo Geo Pocket, WonderSwan, ColecoVision, Vectrex, ZX Spectrum and more. Disc games are not covered, nor are Atari ST, Mac and DOS programs."),
+    el("div", { class: "buttons" }, button("Open the Import Folder", openImport), button("Sort the Import Folder", () => run("import"), "quiet"), button("Check My Games", () => run("check"), "quiet")),
+    last ? el("details", {}, el("summary", {}, `Last sorted ${when(last.time)}: ${plural(last.moved_count, "game")} moved, ${last.unknown.length} not recognised, ${last.already.length} already there`), names(last.moved, ([from, to]) => `${from} → ${to}`), last.unknown.length ? [el("h3", {}, "Not Recognised"), names(last.unknown, String)] : "", last.already.length ? [el("h3", {}, "Already There"), names(last.already, String)] : "", last.failed.length ? [el("h3", {}, "Couldn't Be Moved"), names(last.failed, String)] : "") : "",
+    systems.length ? [el("h3", {}, `Checked ${when(report.time)}`), table(["System", "Good", "Other Name", "Not Recognised", ""], systems.map(([name, found]) => el("tr", {}, cells(
+      el("span", { class: "mono" }, name), el("span", { class: "good" }, found.good + found.renamed), found.misnamed_count, found.unknown_count,
+      el("div", {}, found.misnamed_count ? button("Fix Names", () => { if (confirm(`Rename ${plural(found.misnamed_count, "game")} in ${name} to the names in the list?`)) return run("rename", name); }, "quiet small") : "",
+        found.misnamed.length + found.unknown.length ? el("details", {}, el("summary", {}, "Show"), names(found.misnamed, ([from, to]) => `${from} → ${to}`), names(found.unknown, (item) => `${item}: not recognised`)) : ""))))), el("p", { class: "soft" }, "Not recognised doesn't mean broken: hacks, translations and homebrew are often not in the lists.")] : report.time ? el("p", { class: "soft" }, "No cartridge games were found in the roms folders.") : ""].flat());
+}
+
 function filesPage() {
   const area = el("section", { class: "card drop" });
   const status = el("div", {});
@@ -827,7 +857,9 @@ function filesPage() {
   for (const kind of ["dragleave", "drop"]) area.addEventListener(kind, (event) => { event.preventDefault(); area.classList.remove("over"); });
   area.addEventListener("drop", (event) => send([...event.dataTransfer.files]));
   open(place.path);
-  return el("div", { class: "whole" }, heading("files", "Files", "Drop games here from your modern computer"), status, area);
+  const sorter = el("section", { class: "card" });
+  gamesCard(sorter, async () => { await call("folder_make", { path: "import" }).catch(() => {}); await open("import"); area.scrollIntoView(); });
+  return el("div", { class: "whole" }, heading("files", "Files", "Drop games here from your modern computer"), status, area, sorter);
 }
 
 /* Discs: images opened on the server */
@@ -1519,6 +1551,8 @@ async function leave() {
   try { await call("logout"); } catch { /* signed out either way */ }
   showLogin();
 }
+const help = document.getElementById("help");
+help.append(icon("info"), "Help");
 const signOut = document.getElementById("sign-out");
 signOut.append(icon("exit"), "Sign Out");
 signOut.addEventListener("click", leave);

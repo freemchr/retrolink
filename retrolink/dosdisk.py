@@ -12,6 +12,8 @@ from .system import RetroLinkError
 CACHE = "/var/lib/retrolink/downloads"
 ETHERDFS = Download("https://downloads.sourceforge.net/project/etherdfs/etherdfs/v0.8.3/etherdfs.zip",
                     "94f0be831b24ad2a65d38141432af08c8bfdc06fb692201460184ff53aae94a2")
+ETHFLOP = Download("https://downloads.sourceforge.net/project/ethflop/ethflop%20%28client%29/20240920/ethflop-20240920-dos.zip",
+                   "1e298e01d1257c5e9ec811aa9d2774a57726d5bb426d07c500a0ea5c00afc87b")
 CRYNWR = Download("https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.3/net/"
                   "crynwr.zip", "fd18758586d3efa7cf9cd9a69f3b61a79f2d5d5f46a97cc781a66bd28a5b5ec2")
 
@@ -29,6 +31,40 @@ CARDS = {
 # sectors, sectors per cluster, root entries, media byte, sectors per FAT, per track
 SIZES = {"1440": (2880, 1, 224, 0xF0, 9, 18), "720": (1440, 2, 112, 0xF9, 3, 9),
          "1200": (2400, 1, 224, 0xF9, 7, 15), "360": (720, 2, 112, 0xFD, 2, 9)}
+
+
+# Waits 3 seconds with the BIOS clock. DOS doesn't notice a new floppy in a drive it used less than 2 seconds ago,
+# and would then write the old floppy's directory to the new one.
+#   mov ah,0 / int 1Ah / mov bx,dx / again: mov ah,0 / int 1Ah / sub dx,bx / cmp dx,55 / jb again / ret
+WAIT = bytes.fromhex("b400cd1a89d3 b400cd1a29da83fa3772f5 c3")
+FLOPPY = """\
+@echo off
+if not exist C:\\RETROLNK\\ETHFLOP.COM goto install
+if "%1"=="" goto help
+C:\\RETROLNK\\ETHFLOP S >NUL
+if errorlevel 1 C:\\RETROLNK\\ETHFLOP A
+C:\\RETROLNK\\ETHFLOP E >NUL
+C:\\RETROLNK\\ETHFLOP I %1
+echo.
+C:\\RETROLNK\\WAIT3
+goto end
+:install
+echo Run INSTALL first: this replaces drive A: with a network floppy.
+goto end
+:help
+echo FLOPPY NAME puts NAME.IMG from RetroLink's "floppies" folder in drive A:
+echo New empty disk:  C:\\RETROLNK\\ETHFLOP N1440 NAME
+echo All disks:       C:\\RETROLNK\\ETHFLOP L
+echo Real drive back: C:\\RETROLNK\\ETHFLOP U
+:end
+"""
+README_FLOPPY = """\
+
+NETWORK FLOPPIES
+After INSTALL and CONNECT, type  C:\\RETROLNK\\FLOPPY NAME  to put the
+image NAME.IMG from the "floppies" folder in drive A:.
+ETHFLOP is by Mateusz Viste (MIT license, see ETHFLOP.TXT).
+"""
 
 
 def floppy(files, size="1440", label="RETROLINK"):
@@ -77,7 +113,7 @@ def cached(system, download, name):
     return zipfile.ZipFile(path)
 
 
-def build(system, card="ne2000", drive="F", size="1440", irq="10", io="0x300"):
+def build(system, card="ne2000", drive="F", size="1440", irq="10", io="0x300", floppies=False):
     """The whole setup disk, as bytes."""
     if card not in CARDS:
         raise RetroLinkError(f"Choose a network card from: {', '.join(CARDS)}")
@@ -100,6 +136,11 @@ def build(system, card="ne2000", drive="F", size="1440", irq="10", io="0x300"):
             found = {Path(n).name.upper(): n for n in archive.namelist()}
             files[f"{driver}.COM"] = archive.read(found[f"{driver}.COM"])
             files["GPL.TXT"] = archive.read(found["GPL.DOC"])
+
+    if floppies:
+        with cached(system, ETHFLOP, "ethflop-20240920.zip") as archive:
+            files.update({"ETHFLOP.COM": archive.read("ETHFLOP.COM"), "ETHFLOP.TXT": archive.read("ETHFLOP.TXT"),
+                          "WAIT3.COM": WAIT})
 
     load = f"echo Starting the network card...\n{command}\n" if driver else ""
     connect = (f"@echo off\n{load}echo Connecting drive {drive}: to RetroLink...\n"
@@ -139,5 +180,8 @@ The card driver is from the Crynwr packet driver collection
 (GPL, see GPL.TXT). Its source code is in this file:
 """ + CRYNWR.url.replace("/net/", "/net/\n") + "\n"
     texts = {"CONNECT.BAT": connect, "INSTALL.BAT": install, "START.BAT": start, "README.TXT": readme}
+    if floppies:
+        texts["FLOPPY.BAT"] = FLOPPY
+        texts["README.TXT"] += README_FLOPPY
     files.update({n: text.replace("\n", "\r\n").encode("ascii") for n, text in texts.items()})
     return floppy(files, size)

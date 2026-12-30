@@ -3,6 +3,7 @@
 import base64
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 import pwd
@@ -13,8 +14,10 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 from . import __version__, auth, config, discs, dosdisk, drives, nas, sync
+from .fetch import Download, fetch
 from .layouts import LAYOUTS, systems
 from .monitor import record
 from .services import SERVICES
@@ -34,8 +37,12 @@ DEVICES = {
     "dos": {"etherdfs": {}},
     "windows": {"samba": {}},
     "oldwindows": {"samba": {"legacy": True}},
+    "xbox": {"samba": {"legacy": True}},
+    "gamecube": {"samba": {"legacy": True}},
+    "amiga": {"samba": {"legacy": True}},
     "mister": {"samba": {}},
     "other": {"ftp": {}, "webfiles": {}},
+    "sidecart": {"webfiles": {}},
     "fujinet": {"tnfs": {}},
     "ps2": {"udpfs": {}},
     "ps3": {"ps3netsrv": {}},
@@ -43,6 +50,7 @@ DEVICES = {
     "oldweb": {"oldweb": {}, "clock": {}},
     "sync": {"syncthing": {}},
 }
+OLD_SMB = {name for name, needs in DEVICES.items() if needs.get("samba", {}).get("legacy")}
 
 
 class Engine:
@@ -546,6 +554,66 @@ class Engine:
             self.as_user("rm", "-rf", "--", str(part), check=False, quiet=True)
         self.log(f"The files are in '{target.name}'")
         self.record(f"Unpacked {source.name}")
+
+    # -- recognising games ---------------------------------------------------
+
+    def rom_lists(self):
+        """The checksum lists, downloaded once. Returns their folder."""
+        source = json.loads((Path(__file__).parent / "data" / "romlists.json").read_text(encoding="utf-8"))
+        folder = "/var/cache/retrolink/romlists"
+        for entry in source["lists"]:
+            path = f"{folder}/{entry['name']}.txt"
+            content = self.system.path(path)
+            if content.is_file() and hashlib.sha256(content.read_bytes()).hexdigest() == entry["sha256"]:
+                continue
+            with tempfile.TemporaryDirectory(prefix="retrolink-") as work:
+                fetch(Download(f"{source['source']}{quote(entry['name'])}.txt", entry["sha256"]), Path(work) / "list",
+                      lambda text: None)
+                self.system.write(path, (Path(work) / "list").read_bytes())
+            self.log(f"Downloaded the list {entry['name']}")
+        self.system.write(f"{folder}/index.json", json.dumps(source))
+        return folder
+
+    def rom_check(self, action="check", folder=""):
+        """Compare games with the lists of known good ones, 'rename' them, or 'import' new ones into their folders."""
+        known = {f for entry in json.loads((Path(__file__).parent / "data" / "romlists.json").read_text(
+            encoding="utf-8"))["lists"] for f in entry["folders"]}
+        if action not in ("check", "rename", "import") or folder not in {"", *known}:
+            raise RetroLinkError("There is no checksum list for that")
+        lists = self.rom_lists()
+        self.log("Reading the games. A large collection takes a while")
+        code, output = self.as_user(
+            "nice", "timeout", "21600", "env", f"PYTHONPATH={Path(__file__).parent.parent}", "python3", "-P", "-B", "-m",
+            "retrolink.romcheck", action, str(self.system.path(self.storage())), str(self.system.path(lists)), folder,
+            check=False, quiet=True)
+        try:
+            report = json.loads(output.splitlines()[-1])
+        except (ValueError, IndexError):
+            code = 1
+        if code:
+            raise RetroLinkError("The games could not be read")
+        with self.changing():
+            path = "/var/lib/retrolink/romcheck.json"
+            saved = self.rom_report()
+            if action == "import":
+                saved["import"] = {"time": int(time.time()), **report}
+                self.record(f"Sorted {report['moved_count']} games into their folders")
+            else:
+                saved["systems"] = {**({} if not folder else saved.get("systems", {})), **report}
+                saved["time"] = int(time.time())
+            self.system.write(path, json.dumps(saved), 0o600)
+        if action == "import":
+            self.log(f"{report['moved_count']} sorted, {len(report['unknown'])} not recognised, "
+                     f"{len(report['already'])} already there")
+        for name, result in sorted(report.items()) if action != "import" else ():
+            self.log(f"{name}: {result['good'] + result['renamed']} good, {result['misnamed_count']} with another name, "
+                     f"{result['unknown_count']} not recognised")
+
+    def rom_report(self):
+        try:
+            return json.loads(self.system.read("/var/lib/retrolink/romcheck.json") or "{}")
+        except ValueError:
+            return {}
 
     def squeeze(self, path):
         """Make a CHD from a disc image. The original stays."""
@@ -1053,7 +1121,7 @@ class Engine:
     # -- DOS setup disk ------------------------------------------------------
 
     def dos_disk(self, **options):
-        return dosdisk.build(self.system, **options)
+        return dosdisk.build(self.system, floppies="ethflop" in config.load_state(self.system)["services"], **options)
 
     # -- passwords -----------------------------------------------------------
 
@@ -1138,7 +1206,7 @@ class Engine:
                 continue
             if service not in needed:
                 self.remove(service)
-            elif service == "samba" and "oldwindows" in leaving:
+            elif service == "samba" and OLD_SMB & set(leaving) and not OLD_SMB & set(staying):
                 self.install("samba", {"legacy": False})
             else:
                 self.log(f"{SERVICES[service].name} stays, as other machines use it")

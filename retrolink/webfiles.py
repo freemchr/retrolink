@@ -3,17 +3,81 @@
 No scripts, styles or encryption, and HTTP/1.0. Runs as the share user and never writes anything.
 """
 
+import csv
 import html
+import io
+import json
 import mimetypes
 import os
+import re
 import socket
 import sys
 import threading
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BUSY = threading.BoundedSemaphore(32)
 LIMIT = 5000        # entries on one page
+
+
+# SidecarTridge, a cartridge for the Atari ST, reads its catalogs from /sidecart
+CARTS, FLOPPIES = "roms/atari/st/cart", "roms/atari/st/flop"
+CART_KB, CART_LIMIT = 129, 4096     # the cartridge's own limits
+_catalogs = {}
+
+
+def _files(root, folder, endings):
+    """(path inside the folder, size, age) of the files with these endings. Links may lead to a NAS."""
+    start, seen, found = f"{root}/{folder}", set(), []
+    for here, folders, names in os.walk(start, followlinks=True):
+        real = os.path.realpath(here)
+        if real in seen or not f"{real}/".startswith(f"{root}/") or len(found) > 50000:
+            folders.clear()
+            continue
+        seen.add(real)
+        folders[:] = sorted(name for name in folders if name[0] not in ".@#")
+        for name in sorted(names, key=str.lower):
+            if name[0] != "." and name.lower().endswith(endings) and name.isprintable():
+                try:
+                    info = os.stat(f"{here}/{name}")
+                except OSError:
+                    continue
+                found.append((os.path.relpath(f"{here}/{name}", start), info.st_size, info.st_mtime))
+    return found
+
+
+def catalog(root, name):
+    """roms.csv, roms.json or db/<letter>.csv, made from the files that are there. None for anything else."""
+    letter = re.fullmatch(r"db/([a-z0-9_])\.csv", name)
+    if name not in ("roms.csv", "roms.json") and not letter:
+        return None
+    kind = FLOPPIES if letter else CARTS
+    made, files = _catalogs.get((root, kind), (0, []))
+    if not made or time.monotonic() - made > 30:
+        files = _files(root, kind, (".st", ".msa", ".stx") if letter else (".img", ".rom", ".stc", ".bin"))
+        _catalogs[root, kind] = (time.monotonic(), files)
+    out = io.StringIO()
+    if letter:
+        rows = sorted(files, key=lambda file: -file[2])[:50] if letter[1] == "_" else [
+            file for file in files if os.path.basename(file[0])[0].lower() == letter[1]]
+        write = csv.writer(out, delimiter=";", quoting=csv.QUOTE_ALL, lineterminator="\n")
+        for path, _, _ in rows:
+            title = os.path.splitext(os.path.basename(path))[0].replace(";", ",").replace('"', "'")
+            write.writerow([title, "0", "", "", "RetroLink", f"floppies/{urllib.parse.quote(path)}"])
+        return out.getvalue()
+    rows = []
+    for path, length, _ in files:
+        link, kilobytes = f"carts/{urllib.parse.quote(path)}", -(-length // 1024)
+        if 0 < kilobytes <= CART_KB and len(f"carts/{path}".encode()) < 128:
+            rows.append((link, os.path.splitext(os.path.basename(path))[0], os.path.dirname(path), "", kilobytes))
+    if name == "roms.json":
+        return json.dumps([dict(zip(("url", "name", "description", "tags", "size_kb"), row, strict=True))
+                           for row in rows[:CART_LIMIT]])
+    write = csv.writer(out, quoting=csv.QUOTE_ALL, lineterminator="\n")
+    write.writerow(["URL", "Name", "Description", "Tags", "Size (KB)"])
+    write.writerows(rows[:CART_LIMIT])
+    return out.getvalue()
 
 
 def size(count):
@@ -48,6 +112,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             path, parts = self.find()
+            if parts[:1] == ["sidecart"]:
+                if (text := catalog(self.server.root, "/".join(parts[1:]))) is not None:
+                    self.text(text, "application/json" if parts[-1].endswith("json") else "text/csv", body)
+                    return
+                place = {"carts": CARTS, "floppies": FLOPPIES}.get(parts[1] if len(parts) > 2 else "")
+                path = os.path.realpath(os.path.join(self.server.root, place, *parts[2:])) if path and place else None
+                if path and not path.startswith(self.server.root + "/"):
+                    path = None
             if path and os.path.isdir(path):
                 self.folder(path, parts, body)
             elif path and os.path.isfile(path):
@@ -60,6 +132,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404, "That file can't be read")
         finally:
             BUSY.release()
+
+    def text(self, text, kind, body):
+        content = text.encode("utf-8", "replace")
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        if body:
+            self.wfile.write(content)
 
     def file(self, path, body):
         with open(path, "rb") as source:

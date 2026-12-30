@@ -120,6 +120,35 @@ class EtherDfs(Service):
         return {"retrolink-etherdfs.service": True}
 
 
+class EthFlop(Service):
+    id = "ethflop"
+    name = "DOS floppy disks over the network (ethflop)"
+    title, protocol, device = "Network Floppies", "DOS", "dos"
+    summary = "Gives DOS PCs a floppy drive that uses disk images on this server"
+    group = "DOS, Windows and Xbox"
+    ports = ("Ethernet type EFDD, no TCP/IP",)
+    packages = ("ethflop",)
+    folders = ("floppies",)
+    insecure = "Has no password: any device on the same wired network can change the floppy images."
+    help = ("Make a new setup disk, start it with CONNECT and INSTALL. Then type FLOPPY MYDISK to put the image "
+            "mydisk.img from the 'floppies' folder in drive A:.")
+
+    @property
+    def settings(self):
+        return (interface_setting("The wired connection your DOS PC is on."),)
+
+    def files(self, ctx):
+        return {"/etc/systemd/system/retrolink-ethflop.service": unit(
+            "RetroLink network floppies", f"/usr/sbin/ethflopd -f {ctx.settings['interface']} {ctx.storage}/floppies", ctx.user,
+            writable=(f"{ctx.storage}/floppies",), capabilities="CAP_NET_RAW CAP_NET_ADMIN",
+            # It makes the card listen to everything, and doesn't undo that itself
+            extra=f"ExecStopPost=-/usr/sbin/ip link set {ctx.settings['interface']} promisc off\n"
+                  "SyslogIdentifier=retrolink-ethflop\n")}
+
+    def units(self, ctx):
+        return {"retrolink-ethflop.service": True}
+
+
 class Ftp(Service):
     id = "ftp"
     name = "FTP"

@@ -1,0 +1,208 @@
+{
+ "source": "https://raw.githubusercontent.com/frederic-mahe/Hardware-Target-Game-Database/bd6c9f7637c480d18b593e8f77f29e774d5e33d0/EverDrive%20Pack%20SMDBs/",
+ "lists": [
+  {
+   "name": "Famicom Disk System SMDB",
+   "sha256": "37edc16423299fb73e0e0e71988965aba4551b1876d6aabddbbe2215a6c8dbb3",
+   "folders": [
+    "nintendo/famicom/disk"
+   ]
+  },
+  {
+   "name": "EverDrive N8 & PowerPak SMDB",
+   "sha256": "82b3dbbfe86c8ad4352005997bd0814a6c268bd687bb33a36865afe1dd862ebf",
+   "folders": [
+    "nintendo/nes",
+    "nintendo/famicom"
+   ]
+  },
+  {
+   "name": "NES2.0 SMDB",
+   "sha256": "ec0483c778547826c70a553adfb00d6c0045b3150a490265608800c807b92b6b",
+   "folders": [
+    "nintendo/nes",
+    "nintendo/famicom"
+   ]
+  },
+  {
+   "name": "Super EverDrive & SD2SNES SMDB",
+   "sha256": "04cdbb4f84a626db79343f2b2a5987190f616322da024c2d05ab30e7da6a5095",
+   "folders": [
+    "nintendo/snes",
+    "nintendo/superfamicom"
+   ]
+  },
+  {
+   "name": "Game Boy Color SMDB",
+   "sha256": "bef1cec65aac704b965e807c75299d80c7c6907c4b205fbb55ec3e55686f518d",
+   "folders": [
+    "nintendo/gameboycolor"
+   ]
+  },
+  {
+   "name": "Game Boy SMDB",
+   "sha256": "9485148d8e80eff9c59b50aba2995d808bb2c0a0a1013f26e2cb265342898680",
+   "folders": [
+    "nintendo/gameboy"
+   ]
+  },
+  {
+   "name": "EverDrive GBA SMDB",
+   "sha256": "8a9da64d6180d448ecb11ea5380d0088b6501ed1704f4e23080db1def69a5794",
+   "folders": [
+    "nintendo/gameboyadvance"
+   ]
+  },
+  {
+   "name": "EverDrive 64 & 64drive SMDB",
+   "sha256": "a5655a869d37b648d9da417584fca38379bbe3ef73b95931ba828b9407e73ef4",
+   "folders": [
+    "nintendo/nintendo64"
+   ]
+  },
+  {
+   "name": "Virtual Boy SMDB",
+   "sha256": "b719e8311a54b6110d9c756f08cab7825d8fa071625998815cea3e16953d9b67",
+   "folders": [
+    "nintendo/virtualboy"
+   ]
+  },
+  {
+   "name": "Sega 32X SMDB",
+   "sha256": "80dbbd3ceb8741e393d0b38692a479d4bd118ca2e50b12f4764a2b0399a75f32",
+   "folders": [
+    "sega/32x"
+   ]
+  },
+  {
+   "name": "Sega SG-1000 SMDB",
+   "sha256": "a86ad7a579d5187a526fb58858b1b597b0ae9754a0cf97cc44c44f88fd0c778d",
+   "folders": [
+    "sega/sg1000"
+   ]
+  },
+  {
+   "name": "Master EverDrive SMDB",
+   "sha256": "71e5c28ca83d52ff6ad356b447908bec0a91184cd41e9822e1bf97fef76f6004",
+   "folders": [
+    "sega/mastersystem"
+   ]
+  },
+  {
+   "name": "EverDrive GG SMDB",
+   "sha256": "d223bdf92c953f15f590dbf96e31b00304a96b3ad2c339f46c8d0143a8aed5c1",
+   "folders": [
+    "sega/gamegear"
+   ]
+  },
+  {
+   "name": "Mega EverDrive SMDB",
+   "sha256": "3c31d0d93ce495bd1f40b77b620eb8b9ec3d46218eb5d1cb9e9500f6548e402f",
+   "folders": [
+    "sega/megadrive",
+    "sega/genesis"
+   ]
+  },
+  {
+   "name": "Atari 2600 SMDB",
+   "sha256": "5b36ade5ee632e41868044715fc865f10de70f7e0dee64064aa2a84a7ab9f605",
+   "folders": [
+    "atari/2600"
+   ]
+  },
+  {
+   "name": "Atari 5200 SMDB",
+   "sha256": "b438937779220dd10d7dfd723483dafeea5057301d948ac7e33ad86d969c1458",
+   "folders": [
+    "atari/5200"
+   ]
+  },
+  {
+   "name": "Atari 7800 SMDB",
+   "sha256": "2ac54facf82d621d5382e5c980a93139132d67549fa719f05557cd8b5a07b0a5",
+   "folders": [
+    "atari/7800"
+   ]
+  },
+  {
+   "name": "Atari Jaguar SMDB",
+   "sha256": "1b6b9271a0db3999cd69b331e5c99088a85e678d2bed63c3c0a54a2676c8ab81",
+   "folders": [
+    "atari/jaguar"
+   ]
+  },
+  {
+   "name": "Atari Lynx SMDB",
+   "sha256": "dd2a66150c67dfc4d7ae85409685cd4e1d6988f5e149c929076e6b617d5e89e7",
+   "folders": [
+    "atari/lynx"
+   ]
+  },
+  {
+   "name": "Turbo EverDrive & Super SD System 3 SMDB",
+   "sha256": "099940ed1efffa6e211d6a25526e6cfdd5c8f227c42fc3c2969c55eb42dcc7c8",
+   "folders": [
+    "nec/pcengine",
+    "nec/turbografx16"
+   ]
+  },
+  {
+   "name": "Colecovision SMDB",
+   "sha256": "0a85db88ea9ce9ce7988a47a1b31f88d2577c59e1f741e64e3a1ad0757098b7b",
+   "folders": [
+    "coleco/colecovision"
+   ]
+  },
+  {
+   "name": "Vectrex SMDB",
+   "sha256": "81bcccb54b60b1b8648d128e591943fa3dda29b117e22ce1ccc7e2020b08e336",
+   "folders": [
+    "vectrex"
+   ]
+  },
+  {
+   "name": "Wonderswan SMDB",
+   "sha256": "1418fb5432279fae39092f1a188fa26ff50acb1cb140696b2364d34fdf8e048d",
+   "folders": [
+    "bandai/wonderswan",
+    "bandai/wonderswancolor"
+   ]
+  },
+  {
+   "name": "NGPC RetroHQ SMDB",
+   "sha256": "a47997d68b459900f7b665f6244fa3ab9c4ff759d55dbcf30433cf02d233f85f",
+   "folders": [
+    "snk/neogeopocketcolor",
+    "snk/neogeopocket"
+   ]
+  },
+  {
+   "name": "Watara Supervision SMDB",
+   "sha256": "d45ab8dea324921ae96203305427b1a0d69baffa2a5d58948d716ebcb50f1c3e",
+   "folders": [
+    "watara/supervision"
+   ]
+  },
+  {
+   "name": "Fairchild Channel F SMDB",
+   "sha256": "33a393511482cf6cc4e3996111c220dfe368214b0f3e3519177b5138e75e5438",
+   "folders": [
+    "fairchild/channelf"
+   ]
+  },
+  {
+   "name": "MiSTer Spectrum Add-On",
+   "sha256": "a10a94791c15e6e9b45f9540a110d6f15c89767b31f1ba782cdca17f0528fb82",
+   "folders": [
+    "sinclair/zxspectrum"
+   ]
+  },
+  {
+   "name": "MiSTer Acorn Archimedes Add-On",
+   "sha256": "ee2ffbeb73042ecfc63b0702f743abc85732f2937ae660b2cd9aac4c19a20ac1",
+   "folders": [
+    "acorn/archimedes"
+   ]
+  }
+ ]
+}

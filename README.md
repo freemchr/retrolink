@@ -64,9 +64,10 @@ Leave out `--storage` to use `/srv/retrolink`. On a Debian without `sudo`, run t
 | `ps3netsrv` | PlayStation 3 with webMAN MOD | [ps3netsrv](https://github.com/aldostools/webMAN-MOD) |
 | `netatalk` | Vintage Macs, over AppleTalk or TCP/IP | Netatalk 4 |
 | `etherdfs` | DOS PCs | RetroLink's own server for the [EtherDFS](https://etherdfs.sourceforge.net) client |
+| `ethflop` | DOS PCs: a floppy drive that uses disk images on the server | [ethflop](https://ethflop.sourceforge.net) |
 | `ftp` | Consoles and old computers | vsftpd |
 | `tnfs` | FujiNet (Atari 8-bit, C64, Apple II, ADAM) and ZX Spectrum | [tnfsd](https://github.com/FujiNetWIFI/tnfsd) |
-| `webfiles` | Anything with an old web browser, read-only | RetroLink's own server |
+| `webfiles` | Anything with an old web browser, and the SidecarTridge for the Atari ST, read-only | RetroLink's own server |
 | `netiso` | Xbox 360 with the NetISO plugin | [netiso-srv](https://github.com/tuxuser/netiso-srv) |
 | `oldweb` | Old web browsers: opens today's sites, or the web as it was in a year from 1996 to 2012 | RetroLink's own proxy and the [Internet Archive](https://web.archive.org) |
 | `wrp` | Very old web browsers: shows any site as a clickable picture | [WRP](https://github.com/tenox7/wrp) |
@@ -107,6 +108,19 @@ Under **Shares** you can share any folder, choose SMB or AFP for each one, and m
 - **Discs & Floppies** opens CD and DVD images (`.iso`) and DOS or Atari ST floppy images (`.img`, `.ima`, `.st`). What is on them appears on the DOS drive and as a share of its own, which Windows 98 can map to a drive letter. It is a shared folder, not a CD drive, so copy protection and CD music don't work with it.
 - **Files** uploads from a modern web browser. It never replaces a file.
 - **Folder Shortcuts**, under Shares, show a NAS folder inside another folder.
+
+## Sorting and checking games
+
+Put cartridge games in the `import` folder, then choose **Sort the Import Folder** on the Files page. RetroLink
+recognises each game by its contents, gives it its proper name and moves it to its system. **Check My Games** compares
+the games you already have with the same lists. Nothing is ever deleted or replaced. The checksum lists come from the
+[Hardware Target Game Database](https://github.com/frederic-mahe/Hardware-Target-Game-Database) and are downloaded the
+first time you use them. Or type `sudo retrolink games check`, `rename` or `import`.
+
+## Extra drives
+
+The Storage page shows every NAS and drive in use and how it is connected. Plug in a USB drive or add a disk and choose
+**Add a Drive**: it becomes a folder that you can share. RetroLink only formats disks that hold nothing at all.
 
 ## Save sync
 
