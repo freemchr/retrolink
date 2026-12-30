@@ -12,6 +12,7 @@ def interface_setting(help):
 class Netatalk(Service):
     id = "netatalk"
     name = "Mac file sharing (AFP)"
+    title, protocol, device = "Netatalk", "AFP", "mac"
     summary = "Shares your files with vintage Macs, from System 6 to Mac OS X"
     group = "Vintage Mac"
     ports = ("548/tcp", "5353/udp")
@@ -55,13 +56,14 @@ valid shellcheck = no
 zeroconf = yes
 appletalk = {"yes" if appletalk else "no"}
 spotlight = no
-
-[RetroLink]
-path = {ctx.storage}
+""" + "".join(f"""
+[{"RetroLink" if share.id == "retrolink" else share.id}]
+path = {ctx.storage}{share.folder and "/"}{share.folder}
 valid users = {ctx.user}
+read only = {"yes" if share.read_only else "no"}
 file perm = 0664
 directory perm = 2775
-"""}
+""" for share in ctx.shares if share.afp)}
         if appletalk:
             # Debian starts both at once, and then the Chooser misses this server after a restart
             files["/etc/systemd/system/netatalk.service.d/retrolink.conf"] = (
@@ -81,6 +83,7 @@ directory perm = 2775
 class EtherDfs(Service):
     id = "etherdfs"
     name = "DOS network drive (EtherDFS)"
+    title, protocol, device = "EtherDFS", "DOS", "dos"
     summary = "Gives DOS PCs a network drive without needing TCP/IP"
     group = "DOS, Windows and Xbox"
     ports = ("Ethernet type EDF5, no TCP/IP",)
@@ -90,15 +93,18 @@ class EtherDfs(Service):
 
     @property
     def settings(self):
-        return (interface_setting("The wired connection your DOS PC is on."),)
+        return (interface_setting("The wired connection your DOS PC is on."),
+                Setting("read_only", "Read only", default=False, help="Stops DOS PCs from changing any files."))
 
     def files(self, ctx):
         return {"/etc/systemd/system/retrolink-etherdfs.service": unit(
             "RetroLink DOS network drive",
             f"/usr/bin/python3 -P -B -m retrolink.etherdfs {ctx.settings['interface']} "
             f"{ctx.storage} {ctx.storage}/dos", ctx.user,
-            writable=(f"{ctx.storage}/dos",), capabilities="CAP_NET_RAW",
-            extra="Environment=PYTHONPATH=/usr/lib/retrolink\n")}
+            writable=() if ctx.settings["read_only"] else (f"{ctx.storage}/dos",), capabilities="CAP_NET_RAW",
+            extra="Environment=PYTHONPATH=/usr/lib/retrolink\n" + (
+                "Environment=RETROLINK_READ_ONLY=1\n" if ctx.settings["read_only"] else "") + "RuntimeDirectory=retrolink-etherdfs\n"
+                  "SyslogIdentifier=retrolink-dos\n")}
 
     def units(self, ctx):
         return {"retrolink-etherdfs.service": True}
@@ -107,6 +113,7 @@ class EtherDfs(Service):
 class Ftp(Service):
     id = "ftp"
     name = "FTP"
+    title, protocol, device = "FTP", "FTP", ""
     summary = "Simple transfers for consoles and old computers"
     group = "DOS, Windows and Xbox"
     ports = ("21/tcp", "40000-40050/tcp")
@@ -141,6 +148,8 @@ pasv_min_port=40000
 pasv_max_port=40050
 max_clients=20
 utf8_filesystem=YES
+xferlog_enable=YES
+syslog_enable=YES
 """,
             "/etc/vsftpd.retrolink-users": ctx.user + "\n",
             # Debian's own rule refuses users without a login shell, like ours.

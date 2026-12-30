@@ -6,13 +6,18 @@ from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .auth import REMEMBERED
 from .daemon import MAX_REQUEST, SOCKET
 
 STATIC = Path(__file__).parent / "static"
 PAGES = {"/": ("index.html", "text/html; charset=utf-8"),
          "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+         "/logo.svg": ("logo.svg", "image/svg+xml"),
+         "/icons.js": ("icons.js", "text/javascript; charset=utf-8"),
          "/style.css": ("style.css", "text/css; charset=utf-8"),
          "/icon.svg": ("icon.svg", "image/svg+xml")}
+PAGES |= {f"/img/{file.name}": (f"img/{file.name}", "image/webp") for file in (STATIC / "img").glob("*.webp")}
+PAGES |= {f"/fonts/{file.name}": (f"fonts/{file.name}", "font/woff2") for file in (STATIC / "fonts").glob("*.woff2")}
 COOKIE = "retrolink"
 
 
@@ -39,7 +44,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy",
-                         "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+                         "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
                          "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         if cookie is not None:
             self.send_header("Set-Cookie", cookie)
@@ -82,7 +87,9 @@ class Handler(BaseHTTPRequestHandler):
         cookie = None
         if message["method"] == "login" and "result" in answer:
             token = answer["result"].pop("token")
-            cookie = f"{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200"
+            cookie = f"{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/"
+            if answer["result"].pop("remember"):
+                cookie += f"; Max-Age={REMEMBERED}"
         elif message["method"] == "logout":
             cookie = f"{COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"
         self.reply(401 if answer.get("signed_out") else 400 if "error" in answer else 200, answer,

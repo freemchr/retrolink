@@ -29,13 +29,13 @@ cd retrolink
 sudo ./install.sh
 ```
 
-Choose a web password when asked, then open `http://<address>:8480`. To keep games on another drive, use `sudo ./install.sh --storage /mnt/games/retrolink`.
+Choose a user name and password for the web app when asked, then open `http://<address>:8480`. To keep games on another drive, use `sudo ./install.sh --storage /mnt/games/retrolink`.
 
 To update, run `git pull` and `sudo ./install.sh` again. RetroLink never updates itself.
 
 ## Command line
 
-Everything in the web app also works over SSH:
+The main functions also work over SSH:
 
 ```sh
 sudo retrolink status
@@ -49,6 +49,10 @@ sudo retrolink remove samba      # keeps your games
 ## Where games go
 
 Put files in `roms/<maker>/<system>` inside the storage folder, for example `roms/nintendo/superfamicom`. The layouts are links to those folders. RetroLink never replaces or deletes your files.
+
+## Shares
+
+Under **Shares** you can share any folder, choose SMB or AFP for each one, and make it read-only or read/write. FTP always opens the whole storage folder, so it has one switch for all shares. Removing a share never deletes files.
 
 ## Games on another NAS
 
@@ -69,7 +73,7 @@ RetroLink joins an existing AppleTalk network and never acts as a router. On a v
 Old devices need old, weak protocols, so use RetroLink on a home network you trust and never open its ports to the internet.
 
 - SMB1 is off until you turn it on.
-- The console servers have no passwords. They are read-only until you allow writing. The DOS drive has no password either, and can be changed.
+- The console servers have no passwords. They are read-only until you allow writing. The DOS drive has no password either, and can be changed unless you make it read-only.
 - A NAS password is kept in a file only root can read.
 - The share password is separate from the web password, because old devices send it unprotected.
 - The web app uses plain HTTP. Its web process has no special rights and passes requests to a small root service.

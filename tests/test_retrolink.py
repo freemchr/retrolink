@@ -33,9 +33,13 @@ class FakeSystem(System):
         command = [str(part) for part in command]
         if "retrolink.layouts" in command or "retrolink.nas" in command:
             return super().run(*command, input=input, check=check, quiet=quiet, **kwargs)
+        if command[0] == "mkdir":
+            return super().run(*command, check=check, quiet=quiet)
         self.commands.append((command, input))
         if self.fail and self.fail in command:
             raise RetroLinkError("broken on purpose")
+        if command[:2] == ["systemctl", "is-active"]:
+            return 0, "\n".join("active" for _ in command[2:])
         return 0, "install ok installed" if command[0] == "dpkg-query" else "active"
 
     def has_systemd(self):
@@ -227,16 +231,16 @@ class SessionTests(unittest.TestCase):
     def test_login_expiry_and_throttling(self):
         now = [0.0]
         sessions, stored = auth.Sessions(lambda: now[0]), auth.hash_password("correct horse")
-        token = sessions.login("correct horse", stored)
+        token = sessions.login("admin", "correct horse", "admin", stored)
         self.assertTrue(sessions.valid(token))
         self.assertFalse(sessions.valid("") or sessions.valid(None))
         now[0] = auth.LIFETIME + 1
         self.assertFalse(sessions.valid(token))
         for _ in range(5):
-            self.assertIsNone(sessions.login("wrong", stored))
-        self.assertIsNone(sessions.login("correct horse", stored))
+            self.assertIsNone(sessions.login("admin", "wrong", "admin", stored))
+        self.assertIsNone(sessions.login("admin", "correct horse", "admin", stored))
         now[0] += 100
-        self.assertTrue(sessions.login("correct horse", stored))
+        self.assertTrue(sessions.login("admin", "correct horse", "admin", stored))
 
 
 class WebTests(Case):
@@ -269,10 +273,12 @@ class WebTests(Case):
     def test_everything_needs_a_login(self):
         for method in [name[3:] for name in dir(daemon.Api) if name.startswith("do_")]:
             self.assertEqual(self.post(method)[0], 401, method)
-        self.assertEqual(self.post("login", password="nope")[0], 400)
+        self.assertEqual(self.post("login", user="admin", password="nope")[0], 400)
+        self.assertEqual(self.post("login", user="root", password="correct horse")[0], 400)
+        self.assertEqual(self.post("login", password="correct horse")[0], 400)
 
     def test_install_through_the_web(self):
-        status, answer = self.post("login", password="correct horse")
+        status, answer = self.post("login", user="Admin", password="correct horse")
         self.assertEqual((status, answer), (200, {"result": {}}))
         self.assertEqual(self.post("install", service="samba", settings={"legacy": True})[0], 200)
         for _ in range(100):
@@ -288,8 +294,18 @@ class WebTests(Case):
         self.post("logout")
         self.assertEqual(self.post("overview")[0], 401)
 
+    def test_change_user_name_and_password(self):
+        self.post("login", user="admin", password="correct horse")
+        change = {"current": "correct horse", "user": "chris", "password": ""}
+        for bad in ({"current": "nope"}, {"user": "a b"}, {"user": ""}, {"password": "short"}):
+            self.assertEqual(self.post("web_login", **{**change, **bad})[0], 400, bad)
+        self.assertEqual(self.post("web_login", **change)[0], 200)
+        self.assertEqual(self.post("overview")[0], 401)
+        self.assertEqual(self.post("login", user="admin", password="correct horse")[0], 400)
+        self.assertEqual(self.post("login", user="chris", password="correct horse")[0], 200)
+
     def test_other_sites_are_refused(self):
-        self.post("login", password="correct horse")
+        self.post("login", user="Admin", password="correct horse")
         self.assertEqual(self.post("overview", {"Origin": "http://evil.example"})[0], 403)
         self.assertEqual(self.post("overview", {"Content-Type": "text/plain"})[0], 403)
         self.assertEqual(self.post("overview", {"Origin": self.url})[0], 200)

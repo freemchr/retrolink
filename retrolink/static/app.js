@@ -1,9 +1,17 @@
 "use strict";
 
 const main = document.getElementById("main");
-const signOut = document.getElementById("sign-out");
+const top_ = document.getElementById("top");
 const jobBox = document.getElementById("job");
 let polling = false;
+let signedIn = false;
+let data = null;       // what is installed and how it is set up
+let live = null;       // measurements, refreshed every few seconds
+let systems = {};
+let reachable = true;
+let store = null;      // drives, volumes and space, for Storage and Shares
+const more = {};       // details of the Network, Logs and Settings pages
+let files = null;      // files devices used lately, for Shares
 
 async function call(method, params = {}) {
   let response, answer;
@@ -28,11 +36,12 @@ function el(tag, options = {}, ...children) {
   for (const [key, value] of Object.entries(options)) {
     if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
     else if (key === "class") node.className = value;
+    else if (key === "style") Object.assign(node.style, value);
     else if (key === "for") node.htmlFor = value;
     else if (key.startsWith("aria-")) node.setAttribute(key, value);
     else node[key] = value;
   }
-  node.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== ""));
+  node.append(...children.flat(Infinity).filter((child) => child !== null && child !== undefined && child !== ""));
   return node;
 }
 
@@ -45,109 +54,238 @@ async function attempt(control, action) {
   try {
     await action();
   } catch (error) {
-    if (signOut.hidden) return;
+    if (!signedIn) return;
     showJob({ title: "That didn't work", status: "failed", error: error.message, log: "" });
   } finally {
     control.disabled = false;
   }
 }
 
-const gigabytes = (bytes) => `${Math.round(bytes / 1e9)} GB`;
-
 /* -- sign in ---------------------------------------------------------------- */
 
+const brand = () => el("div", { class: "brand" }, el("img", { src: "/logo.svg", alt: "RetroLink", width: 390, height: 61 }));
+
 function showLogin() {
-  signOut.hidden = true;
+  signedIn = false;
+  document.title = "Sign in – RetroLink";
+  document.body.classList.add("signed-out");
   jobBox.hidden = true;
   document.body.classList.remove("busy");
-  const password = el("input", { type: "password", id: "password", autocomplete: "current-password", required: true });
+  const password = el("input", { type: "password", id: "password", autocomplete: "current-password", placeholder: "Password", required: true });
+  const user = el("input", { type: "text", id: "user", autocomplete: "username", autocapitalize: "none", spellcheck: false, placeholder: "User name", required: true });
+  const eye = el("button", { type: "button", class: "eye", onclick: () => {
+    const hidden = password.type === "password";
+    password.type = hidden ? "text" : "password";
+    eye.setAttribute("aria-label", hidden ? "Hide password" : "Show password");
+  } }, icon("eye"));
+  eye.setAttribute("aria-label", "Show password");
+  const remember = el("input", { type: "checkbox", id: "remember" });
   const error = el("p", { class: "error" });
   error.setAttribute("role", "alert");
+  const submit = el("button", {}, "Sign in");
   const form = el("form", {
     onsubmit: async (event) => {
       event.preventDefault();
       error.textContent = "";
+      submit.disabled = true;
       try {
-        await call("login", { password: password.value });
-        await refresh();
-        watchJob();
+        await call("login", { user: user.value, password: password.value, remember: remember.checked });
+        await begin();
       } catch (problem) {
         error.textContent = problem.message;
         password.select();
+      } finally {
+        submit.disabled = false;
       }
     },
-  }, el("h2", {}, "Sign in"), el("div", {}, el("label", { for: "password" }, "Web password"), password), error, el("button", {}, "Sign in"));
-  main.replaceChildren(el("div", { class: "login panel" }, form));
-  password.focus();
+  }, el("div", {}, el("h1", {}, "Sign in to RetroLink"), el("p", { class: "host soft" }, icon("devices"), location.hostname)),
+    el("div", {}, el("label", { for: "user" }, "User name"), el("div", { class: "secret" }, icon("clients"), user)),
+    el("div", {}, el("label", { for: "password" }, "Password"), el("div", { class: "secret" }, icon("lock"), password, eye)),
+    el("label", { class: "check", for: "remember" }, remember, "Remember me for 30 days"), error, submit,
+    el("p", { class: "host soft line" }, icon("shield"), "For your home network only"));
+  main.replaceChildren(el("div", { class: "welcome" },
+    el("div", { class: "hero" }, brand(), el("img", { src: "/img/hero.webp", alt: "", width: 1200, height: 820 }), el("p", {}, "Your retro world, connected.")),
+    el("div", { class: "login" }, form)));
+  user.focus();
 }
 
-/* -- dashboard -------------------------------------------------------------- */
+/* -- helpers ---------------------------------------------------------------- */
 
-async function refresh() {
-  const data = await call("overview");
-  const systems = data.nas.length ? await call("systems") : {};
-  signOut.hidden = false;
-  const open = new Set([...main.querySelectorAll("details[open]")].map((node) => node.id));
-  const groups = [...new Set(data.services.map((service) => service.group))];
-  main.replaceChildren(
-    storage(data),
-    data.share_password_set ? "" : el("p", { class: "warn" }, "Set the share password below before you connect your devices."),
-    ...groups.flatMap((group) => [
-      el("h2", {}, group),
-      el("div", { class: "panel" }, data.services.filter((service) => service.group === group).map(serviceRow)),
-    ]),
-    el("h2", {}, "Games on another NAS"),
-    el("p", { class: "soft" }, "Use the games you already keep on a Synology or other NAS, without copying them."),
-    el("div", { class: "panel" }, data.nas.map((nas) => nasRow(nas, systems)), nasConnect(data)),
-    el("h2", {}, "Folder layouts"),
-    el("p", { class: "soft" }, `Keep one copy of each game in ${data.storage}/roms. A layout shows it under the folder names a device expects.`),
-    el("div", { class: "panel" }, data.layouts.map(layoutRow)),
-    el("h2", {}, "Passwords"),
-    el("div", { class: "panel" }, sharePassword(data), webPassword()),
-  );
-  for (const node of main.querySelectorAll("details")) node.open = open.has(node.id);
+const size = (bytes) => bytes >= 1e12 ? `${(bytes / 1e12).toFixed(1)} TB` : bytes >= 1e9 ? `${(bytes / 1e9).toFixed(bytes < 1e10 ? 1 : 0)} GB` : bytes >= 1e6 || !bytes ? `${Math.round(bytes / 1e6)} MB` : `${Math.ceil(bytes / 1e3)} KB`;
+const speed = (rate) => rate >= 1e6 ? `${(rate / 1e6).toFixed(1)} MB/s` : `${Math.round(rate / 1e3)} KB/s`;
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
+const clock = (time) => new Date(time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+
+function duration(seconds) {
+  const days = Math.floor(seconds / 86400), hours = Math.floor(seconds / 3600) % 24, minutes = Math.floor(seconds / 60) % 60;
+  return days ? `${days}d ${hours}h` : hours ? `${hours}h ${minutes}m` : `${minutes}m`;
 }
 
-function storage(data) {
+function when(time) {
+  const ago = Date.now() / 1000 - time;
+  if (ago < 90) return "just now";
+  if (ago < 3600) return `${Math.round(ago / 60)} min ago`;
+  if (ago < 86400) return `${plural(Math.round(ago / 3600), "hour")} ago`;
+  return new Date(time * 1000).toLocaleDateString();
+}
+
+const loading = () => el("span", { class: "loading" }, "LOADING");
+const card = (name, title, ...content) => el("section", { class: "card" }, el("h2", {}, icon(name), title), ...content);
+const bar = (part, style = "") => el("div", { class: `bar ${style}` }, el("div", { style: { width: `${Math.max(0, Math.min(100, part * 100))}%` } }));
+const table = (headings, rows, style = "") => el("table", { class: style }, el("thead", {}, el("tr", {}, headings.map((text) => el("th", { scope: "col" }, text)))), el("tbody", {}, rows));
+const cells = (...content) => content.map((item) => item instanceof HTMLTableCellElement ? item : el("td", {}, item));
+const pill = (status, text = capital(status)) => el("span", { class: `pill ${status.replace(" ", "-")}` }, text);
+
+/* A switch that says what it is for to screen readers */
+function toggle(on, label, action, locked = false) {
+  const node = el("button", { type: "button", class: "switch", disabled: locked, title: label, onclick: (event) => attempt(event.currentTarget, action) });
+  node.setAttribute("role", "switch");
+  node.setAttribute("aria-checked", String(on));
+  node.setAttribute("aria-label", label);
+  return node;
+}
+
+const statusOf = (service) => service.installed ? live.statuses[service.id] || service.status : "not installed";
+const installed = () => data.services.filter((service) => service.installed);
+
+/* -- overview --------------------------------------------------------------- */
+
+function overviewPage() {
   const disk = data.disk;
-  return el("div", { class: "panel" }, el("div", {},
-    el("h3", {}, `${data.hostname} at ${data.ip}`),
-    el("p", { class: "soft" }, disk ? `${data.storage}: ${gigabytes(disk.free)} free of ${gigabytes(disk.total)}` : `${data.storage} is missing. Is the drive plugged in?`),
-    disk ? el("meter", { max: disk.total, high: disk.total * 0.9, value: disk.used, "aria-label": "Storage used" }) : ""));
+  const running = installed().filter((service) => statusOf(service) === "running").length;
+  const online = live.devices.filter((device) => device.online);
+  const latest = live.activity[0];
+  const problems = [
+    ...installed().filter((service) => statusOf(service) === "failed").map((service) => `${service.title} has failed`),
+    ...(disk ? disk.free < disk.total * 0.05 ? ["Storage is almost full"] : [] : ["The storage drive is missing"]),
+    ...(data.share_password_set ? [] : ["The share password isn't set"]),
+  ];
+  const devices = online.length ? online : live.devices;
+  return [
+    el("div", { class: "tiles" },
+      card("storage", "Storage", disk ? el("p", { class: "big" }, size(disk.used), el("small", {}, ` / ${size(disk.total)}`), el("span", { class: "right" }, `${Math.round(disk.used / disk.total * 100)}%`)) : el("p", { class: "bad" }, "Drive not found"), disk ? bar(disk.used / disk.total, disk.free < disk.total * 0.1 ? "amber" : "teal") : ""),
+      card("services", "Services", el("p", { class: "big" }, el("span", { class: "good" }, `${running} running`), el("small", {}, ` / ${installed().length} installed`))),
+      card("clients", "Connected devices", el("p", { class: "big" }, online.length)),
+      card("clock", "System uptime", el("p", { class: "big" }, live.uptime === null ? "Unknown" : duration(live.uptime)))),
+    el("div", { class: "split wide-left" }, trafficCard(), healthCard()),
+    el("div", { class: "split" },
+      card("services", "Services", installed().length ? table(["Name", "Protocol", "Status", "Clients"], installed().map((service) => el("tr", {}, cells(
+        el("a", { href: `#services/${service.id}` }, service.title), el("span", { class: "mono" }, service.protocol), pill(statusOf(service)), clientCount(service))))) : el("p", { class: "soft" }, "Nothing is installed yet. ", el("a", { href: "#services" }, "Choose your first service."))),
+      card("devices", online.length ? "Connected retro devices" : "Retro devices", devices.length ? table(["Device", "Address", "Status"], devices.slice(0, 6).map((device) => el("tr", {}, cells(
+        el("span", { class: "device" }, picture(device.kind), el("a", { href: "#devices" }, deviceName(device))), el("span", { class: "mono" }, device.ip || "No IP address"), deviceStatus(device))))) : el("p", { class: "soft" }, "No device has connected yet."))),
+    el("section", { class: "card strip" }, el("h2", {}, icon("logs"), "Recent activity"),
+      latest ? el("p", { class: "mono" }, `${clock(latest.time)}   ${latest.text}`) : el("p", { class: "soft" }, "Nothing yet"),
+      el("p", { class: problems.length ? "dot amber" : "dot good" }, problems[0] || "All systems operational")),
+  ];
 }
 
-function serviceRow(service) {
-  const run = (method, params) => () => startJob(method, { service: service.id, ...params });
-  const running = service.status === "running";
-  const form = settingsForm(service);
+const UNCOUNTED = { udpfs: "This protocol has no connections to count" };
+const clientCount = (service) => UNCOUNTED[service.id] ? el("span", { class: "soft", title: UNCOUNTED[service.id] }, "Not counted") : String(live.clients[service.id] || 0);
+const deviceName = (device) => device.name || device.ip || device.key;
+const deviceStatus = (device) => device.online ? el("span", { class: "dot good" }, "Online") : el("span", { class: "dot off" }, device.seen ? `Seen ${when(device.seen)}` : "Never connected");
+
+function healthCard() {
+  const row = (name, title, value, part) => el("div", { class: "health" }, icon(name), el("div", {}, el("p", {}, title, el("span", { class: "right mono" }, value)), part === null ? "" : bar(part, part > 0.9 ? "red" : part > 0.75 ? "amber" : "")));
+  const memory = live.memory;
+  return card("health", "System health",
+    row("cpu", "CPU", live.cpu === null ? "Measuring…" : `${live.cpu}%`, live.cpu === null ? null : live.cpu / 100),
+    row("memory", "RAM", memory ? `${size(memory.used)} / ${size(memory.total)}` : "Unknown", memory ? memory.used / memory.total : null),
+    row("temperature", "CPU temperature", live.temperature === null ? "No sensor" : `${live.temperature}°C`, live.temperature === null ? null : live.temperature / 100));
+}
+
+function trafficCard() {
+  const points = live.history;
+  const average = (index) => points.length ? speed(points.reduce((sum, point) => sum + point[index], 0) / points.length) : "–";
+  const legend = el("p", { class: "legend mono" }, el("span", { class: "sent" }, `To devices (avg ${average(1)})`), el("span", { class: "received" }, `From devices (avg ${average(2)})`));
+  return card("traffic", "Network activity", legend, points.length > 1 ? chart(points) : el("p", { class: "soft empty" }, "Measuring. The graph starts in a few seconds."));
+}
+
+function chart(points) {
+  const W = 760, H = 220, LEFT = 74, BOTTOM = 26, end = points.at(-1)[0], start = Math.min(points[0][0], end - 300);
+  const most = Math.max(10e3, ...points.flatMap(([, sent, received]) => [sent, received]));
+  const unit = 10 ** Math.floor(Math.log10(most));
+  const limit = [1, 2, 5, 10].map((n) => n * unit).find((n) => n >= most);
+  const x = (time) => LEFT + (time - start) / (end - start) * (W - LEFT - 8), y = (rate) => 8 + (1 - rate / limit) * (H - BOTTOM - 8);
+  const label = (rate) => limit >= 1e6 ? `${+(rate / 1e6).toFixed(2)} MB/s` : `${+(rate / 1e3).toFixed(1)} KB/s`;
+  const parts = [];
+  for (let step = 0; step <= 4; step++) {
+    const rate = limit * step / 4;
+    parts.push(svg("path", { class: "grid", d: `M${LEFT} ${y(rate)}H${W - 8}` }), svg("text", { x: LEFT - 8, y: y(rate) + 4, "text-anchor": "end" }, label(rate)));
+    const time = start + (end - start) * step / 4;
+    parts.push(svg("path", { class: "grid", d: `M${x(time)} 8V${H - BOTTOM}` }), svg("text", { x: x(time), y: H - 6, "text-anchor": step === 0 ? "start" : step === 4 ? "end" : "middle" }, clock(time)));
+  }
+  for (const [index, name] of [[1, "sent"], [2, "received"]]) {
+    const line = points.map((point) => `${x(point[0]).toFixed(1)} ${y(point[index]).toFixed(1)}`).join("L");
+    parts.push(svg("path", { class: `area ${name}`, d: `M${x(points[0][0])} ${y(0)}L${line}L${x(end)} ${y(0)}Z` }), svg("path", { class: `line ${name}`, d: `M${line}` }));
+  }
+  const node = svg("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Network traffic from ${clock(start)} to ${clock(end)}. Highest: ${speed(most)}.` }, ...parts);
+  return node;
+}
+
+/* -- services --------------------------------------------------------------- */
+
+const view = { tab: "installed", search: "" };
+
+function servicesPage(chosen) {
+  const count = installed().length;
+  const wanted = data.services.find((service) => service.id === chosen);
+  if (wanted && view.tab !== "all" && (view.tab === "installed") !== wanted.installed) view.tab = wanted.installed ? "installed" : "available";
+  if (!count && view.tab === "installed") view.tab = "available";
+  const list = el("div", {});
+  const tabs = el("div", { class: "tabs" });
+  const draw = () => {
+    const shown = data.services.filter((service) => (view.tab === "all" || (view.tab === "installed") === service.installed)
+      && `${service.name} ${service.title} ${service.summary} ${service.protocol}`.toLowerCase().includes(view.search.toLowerCase()));
+    tabs.replaceChildren(...[["installed", `Installed (${count})`], ["available", `Available (${data.services.length - count})`], ["all", "All services"]].map(([id, text]) => {
+      const tab = el("button", { type: "button", onclick: () => { view.tab = id; draw(); } }, text);
+      tab.setAttribute("aria-pressed", String(view.tab === id));
+      return tab;
+    }));
+    const groups = [...new Set(shown.map((service) => service.group))];
+    list.replaceChildren(shown.length ? table(["Service", "Description", "Status", "Port", "On", "Settings"], groups.flatMap((group) => {
+      const members = shown.filter((service) => service.group === group);
+      return [el("tr", { class: "group" }, el("th", { colSpan: 6, scope: "colgroup" }, `${group} (${members.length})`)), ...members.map((service) => serviceRow(service, service.id === chosen))];
+    }), "services") : el("p", { class: "soft empty" }, view.search ? "No service matches that search." : "Every service is installed."));
+  };
+  draw();
+  const search = el("input", { type: "search", id: "service-search", placeholder: "Search services…", value: view.search, "aria-label": "Search services", oninput: () => { view.search = search.value; draw(); } });
+  const add = el("button", { type: "button", onclick: () => { view.tab = "available"; location.hash = "#services"; draw(); } }, icon("plus"), "Install service");
+  const main_ = el("div", {}, el("div", { class: "toolbar" }, tabs, el("div", { class: "search" }, icon("search"), search), add), el("section", { class: "card flush" }, list), activityCard(5));
+  return el("div", { class: wanted ? "with-panel" : "whole" }, main_, wanted ? servicePanel(wanted) : "");
+}
+
+function serviceRow(service, chosen) {
+  const status = statusOf(service);
+  const on = status === "running";
+  const port = service.ports[0].match(/^[0-9-]+\/(tcp|udp)$/) ? service.ports[0].split("/").reverse().join(" ").toUpperCase() : "None";
+  const open = el("a", { class: "gear", href: `#services/${service.id}`, title: `${service.installed ? "Settings for" : "Set up"} ${service.title}` }, icon("settings"));
+  open.setAttribute("aria-label", open.title);
+  const row = el("tr", { class: chosen ? "chosen" : "", onclick: (event) => { if (!event.target.closest("button, a")) location.hash = `#services/${service.id}`; } }, cells(
+    el("span", { class: "device" }, serviceIcon(service.id), el("span", {}, el("a", { href: `#services/${service.id}` }, service.title), el("small", {}, service.protocol))),
+    service.summary, pill(status), el("span", { class: "mono" }, port),
+    service.installed ? toggle(on, `${service.title} on`, () => startJob("control", { service: service.id, action: on ? "stop" : "start" })) : "",
+    open));
+  return row;
+}
+
+function servicePanel(service) {
+  const status = statusOf(service);
+  const act = (action) => () => startJob("control", { service: service.id, action });
   const remove = () => {
-    if (!confirm(`Remove ${service.name}? Your games and saves are kept.`)) return;
-    return startJob("remove", { service: service.id });
+    if (confirm(`Remove ${service.title}? Your games and saves are kept.`)) return startJob("remove", { service: service.id });
   };
-  const disk = service.id === "etherdfs" && service.installed ? dosDisk() : "";
-  const log = el("pre", { hidden: true, tabIndex: 0 });
-  const showLog = async () => {
-    log.textContent = (await call("logs", { service: service.id })) || "The log is empty.";
-    log.hidden = false;
-  };
-  return el("div", {},
-    el("div", { class: "row" },
-      el("div", {}, el("h3", {}, service.name), el("p", { class: "soft" }, service.summary)),
-      el("span", { class: `status ${service.status.replace(" ", "-")}` }, service.status[0].toUpperCase() + service.status.slice(1))),
-    service.installed && service.help ? el("p", {}, service.help) : "",
-    disk,
-    el("details", { id: `service-${service.id}` },
-      el("summary", {}, service.installed ? "Manage" : "Set up"),
-      el("div", {},
-        service.insecure ? el("p", { class: "warn" }, service.insecure) : "",
-        el("p", { class: "soft" }, `Network ports: ${service.ports.join(", ")}`),
-        form,
-        service.installed ? el("div", { class: "buttons" },
-          running ? button("Restart", run("control", { action: "restart" }), "quiet") : button("Start", run("control", { action: "start" })),
-          running ? button("Stop", run("control", { action: "stop" }), "quiet") : "",
-          button("Show log", showLog, "quiet"),
-          button("Remove", remove, "danger")) : "",
-        log)));
+  const fact = (name, value) => el("div", {}, el("dt", {}, name), el("dd", { class: "mono" }, value));
+  const close = el("a", { class: "close", href: "#services" }, "Close");
+  return el("aside", { class: "card panel", id: "panel", "aria-label": service.title },
+    el("div", { class: "panel-head" }, serviceIcon(service.id), el("div", {}, el("h2", {}, service.title), el("p", { class: "soft" }, service.name)), pill(status)),
+    service.installed ? el("div", { class: "buttons" }, status === "running" ? button("Restart", act("restart"), "quiet") : button("Start", act("start")), el("a", { class: "button quiet", href: `#logs/${service.id}` }, "Show log")) : el("p", {}, service.summary),
+    el("dl", {}, fact("Ports", service.ports.join(", ")), service.installed ? fact("Starts by itself", status === "stopped" ? "No" : "Yes") : "", service.installed ? fact("Connected now", clientCount(service)) : ""),
+    service.installed && service.help ? [el("h3", {}, "How to connect"), el("p", {}, service.help)] : "",
+    service.id === "etherdfs" && service.installed ? dosDisk() : "",
+    service.insecure ? el("p", { class: "warn" }, icon("warning"), service.insecure) : "",
+    el("h3", {}, service.installed ? "Settings" : "Set up"), settingsForm(service) || el("p", { class: "soft" }, "This service has no settings."),
+    el("div", { class: "buttons end" }, service.installed ? button("Remove service", remove, "danger") : "", close));
 }
 
 function settingsForm(service) {
@@ -175,17 +313,8 @@ function settingsForm(service) {
   }, ...fields.map((field) => field.node), submit);
 }
 
-function layoutRow(layout) {
-  const toggle = () => startJob("layout", { layout: layout.id, enabled: !layout.enabled });
-  const control = button(layout.enabled ? "Turn off" : "Turn on", toggle, "quiet");
-  control.setAttribute("aria-label", `${control.textContent} ${layout.name}`);
-  return el("div", { class: "row" },
-    el("div", {}, el("h3", {}, layout.name), el("p", { class: "soft" }, layout.summary),
-      layout.enabled && layout.note ? el("p", { class: "warn" }, layout.note) : ""),
-    layout.enabled && layout.used_by.length ? el("span", { class: "soft" }, `On for ${layout.used_by.join(", ")}`) : control);
-}
+/* -- forms ------------------------------------------------------------------ */
 
-/* A labelled text box or list. Choices are [value, text] pairs. */
 function field(id, label, options = {}, choices = null) {
   const input = choices
     ? el("select", { id }, choices.map(([value, text]) => el("option", { value }, text)))
@@ -223,7 +352,7 @@ function dosDisk() {
 
 /* -- another NAS ------------------------------------------------------------ */
 
-function nasRow(nas, systems) {
+function nasRow(nas) {
   const used = nas.folders.filter((folder) => folder.system);
   const choices = Object.entries(systems).sort((a, b) => a[1].localeCompare(b[1]));
   const folderRow = (folder, index) => {
@@ -239,17 +368,17 @@ function nasRow(nas, systems) {
     if (confirm(`Disconnect ${nas.name}? Nothing on it is changed.`)) return startJob("nas_remove", { name: nas.name });
   };
   return el("div", {},
-    el("div", { class: "row" },
+    el("div", { class: "row nas" }, photo("nas"),
       el("div", {}, el("h3", {}, nas.name), el("p", { class: "soft" }, `${nas.share} on ${nas.host}, ${nas.writable ? "devices can change files" : "read-only"}`)),
-      el("span", { class: `status ${nas.connected ? "running" : "stopped"}` }, nas.connected ? "Connected" : "Connects when used")),
+      pill(nas.connected ? "running" : "stopped", nas.connected ? "Connected" : "Connects when used")),
     el("p", {}, used.length ? `Using ${used.length} of ${nas.folders.length} folders. On your devices, open a system's folder and look for '${nas.name}'.` : "No games folders recognised yet. Choose what each folder holds below."),
     el("details", { id: `nas-${nas.name}` }, el("summary", {}, "Choose folders"), el("div", {},
       nas.folders.map(folderRow),
       el("div", { class: "buttons" }, button("Look for new folders", () => startJob("nas_refresh", { name: nas.name }), "quiet"), button("Disconnect", remove, "danger")))));
 }
 
-function nasConnect(data) {
-  const host = field("nas-host", "NAS address", { placeholder: "192.168.1.20" });
+function nasConnect() {
+  const host = field("nas-host", "NAS address", { placeholder: "192.168.1.10" });
   const user = field("nas-user", "User name on the NAS", { autocomplete: "off" });
   const password = field("nas-password", "Password on the NAS", { type: "password", autocomplete: "off" });
   const found = el("div", { class: "buttons" });
@@ -287,7 +416,7 @@ function nasConnect(data) {
       attempt(next, async () => {
         showJob(await call("nas_shares", login()));
         const job = await finishJob();
-        if (job.status === "done") { jobBox.hidden = true; document.body.classList.remove("busy"); chooseShare(job.result); }
+        if (job.status === "done") { closeJob(); chooseShare(job.result); }
       });
     },
   }, el("div", {}, button("Find it for me", search, "quiet"), found), host.node, user.node, password.node,
@@ -295,49 +424,529 @@ function nasConnect(data) {
   return el("details", { id: "nas-connect", class: "wide" }, el("summary", {}, "Connect a NAS"), el("div", {}, form, second));
 }
 
-/* -- passwords -------------------------------------------------------------- */
+/* -- devices ---------------------------------------------------------------- */
 
-function passwordForm(title, text, fields, method, done) {
-  const inputs = fields.map(([key, label, autocomplete]) => {
-    const input = el("input", { type: "password", id: `${method}-${key}`, autocomplete, required: true });
-    return { key, input, node: el("div", {}, el("label", { for: input.id }, label), input) };
-  });
-  const message = el("p", {});
-  message.setAttribute("role", "status");
-  const submit = el("button", {}, "Change password");
-  return el("details", { id: method }, el("summary", {}, title), el("div", {}, el("form", {
-    onsubmit: async (event) => {
-      event.preventDefault();
-      const values = Object.fromEntries(inputs.map(({ key, input }) => [key, input.value]));
-      message.className = "error";
-      message.textContent = "";
-      if (values.password !== values.again) {
-        message.textContent = "The two new passwords don't match.";
-        return;
-      }
-      delete values.again;
-      submit.disabled = true;
-      try {
-        await call(method, values);
-        message.className = "";
-        message.textContent = "Password changed.";
-        await done();
-      } catch (error) {
-        message.textContent = error.message;
-      } finally {
-        submit.disabled = false;
-      }
-    },
-  }, el("p", { class: "soft" }, text), ...inputs.map(({ node }) => node), message, submit)));
+const KINDS = { other: "Something else", mac: "Classic Mac", atari: "Atari ST", amiga: "Amiga", commodore: "Commodore or MEGA65", spectrum: "ZX Spectrum", dos: "DOS PC", windows: "Windows PC", mister: "MiSTer or other FPGA", playstation: "PlayStation", xbox: "Xbox", handheld: "Handheld", modern: "Modern computer" };
+const ACTIVE = 20000;       // bytes per second that count as a transfer
+
+const heading = (name, title, text, action = "") => el("div", { class: "heading" }, icon(name), el("h2", {}, title), text ? el("p", {}, text) : "", action);
+const link = (text, href, name = "plus") => el("a", { class: "button", href }, icon(name), text);
+/* A path that may wrap after its slashes */
+const path = (text) => el("span", { class: "mono" }, text.split(/(?<=\/)/).flatMap((part) => [part, el("wbr")]));
+const chip = (text) => el("span", { class: "chip" }, text);
+const tile = (name, title, ...value) => el("section", { class: "card tile" }, icon(name), el("div", {}, el("h3", {}, title), el("p", { class: "big" }, ...value)));
+const protocols = (ids) => ids.map((id) => chip(data.services.find((service) => service.id === id)?.protocol || id));
+
+function devicesPage(chosen) {
+  const online = live.devices.filter((device) => device.online);
+  const moving = online.filter((device) => device.rate > ACTIVE).length;
+  const device = live.devices.find((item) => idOf(item) === chosen);
+  const seen = live.devices.filter((item) => item.seen);
+  return el("div", { class: device || chosen === "add" ? "with-panel" : "whole" }, el("div", {},
+    heading("devices", "Retro devices", "Connected and known devices", link("Add device", "#devices/add")),
+    el("div", { class: "tiles" }, tile("clients", "Online", online.length), tile("services", "Known devices", live.devices.length), tile("traffic", "Active transfers", moving)),
+    live.devices.length ? el("div", { class: "cards" }, live.devices.map((item) => deviceCard(item, item === device))) : el("section", { class: "card" }, el("p", {}, "No device has connected yet. Install a service, then connect to it from your device. It appears here by itself.")),
+    seen.length ? card("logs", "Recently connected", table(["Device", "IP address", "Protocol", "Last seen"], [...seen].sort((a, b) => b.seen - a.seen).slice(0, 8).map((item) => el("tr", {}, cells(
+      el("span", { class: `dot ${item.online ? "good" : "off"} plain` }, el("a", { href: `#devices/${idOf(item)}` }, deviceName(item))), el("span", { class: "mono" }, item.ip || "None"), item.services.map((id) => data.services.find((service) => service.id === id)?.protocol || id).join(", "), el("span", { class: "mono" }, `${new Date(item.seen * 1000).toLocaleString()} (${when(item.seen)})`)))), "activity")) : "",
+    el("p", { class: "soft" }, "PlayStation 2 consoles on UDPFS and Macs on AppleTalk don't show as online, although they work.")),
+    chosen === "add" ? devicePanel(null) : device ? devicePanel(device) : "");
 }
 
-const sharePassword = (data) => passwordForm("Share password",
-  `Your devices sign in as '${data.user}' with this. Old devices send it unprotected, so don't reuse a password you care about.`,
-  [["password", "New share password", "new-password"], ["again", "Type it again", "new-password"]], "share_password", refresh);
+const idOf = (device) => device.key.replace(/[^a-z0-9]/gi, "");
 
-const webPassword = () => passwordForm("Web password", "Used to sign in to this page. Changing it signs everyone out.",
-  [["current", "Current web password", "current-password"], ["password", "New web password", "new-password"], ["again", "Type it again", "new-password"]],
-  "web_password", async () => showLogin());
+function deviceCard(device, chosen) {
+  const total = device.sent + device.received;
+  const direction = device.sent >= device.received ? "read" : "write";
+  return el("a", { class: `card device-card ${chosen ? "chosen" : ""}`, href: `#devices/${idOf(device)}` },
+    el("span", { class: "photo" }, picture(device.kind)),
+    el("span", { class: "facts" }, el("strong", {}, deviceName(device)), pill(device.online ? "running" : "stopped", device.online ? "Online" : "Offline"),
+      el("span", {}, "IP ", el("span", { class: "mono" }, device.ip || "none")),
+      el("span", {}, "Protocol ", device.services.length ? protocols(device.services) : "none yet")),
+    el("span", { class: "foot" }, icon(device.online ? "swap" : "clock"), device.seen ? `Last seen: ${when(device.seen)}` : "Never connected",
+      el("span", {}, !device.online ? "Not connected" : device.rate > ACTIVE ? `${speed(device.rate)} (${direction})` : total ? `Moved ${size(total)}` : "No active transfer")));
+}
+
+function devicePanel(device) {
+  const address = field("device-address", "IP or hardware address", { placeholder: "192.168.1.30" });
+  const name = field("device-name", "Name", { value: device?.name || "", required: !device, maxLength: 40, placeholder: "Living room Mac" });
+  const kind = field("device-kind", "What is it?", {}, Object.entries(KINDS));
+  kind.input.value = device?.kind || "mac";
+  const photo = el("div", { class: "photo" }, picture(kind.input.value));
+  kind.input.addEventListener("change", () => photo.replaceChildren(picture(kind.input.value)));
+  const save = el("button", {}, device ? "Save" : "Add device");
+  const back = async () => { await refresh(); location.hash = "#devices"; };
+  const fact = (title, value) => el("div", {}, el("dt", {}, title), el("dd", { class: "mono" }, value));
+  return el("aside", { class: "card panel", id: "panel", "aria-label": device ? deviceName(device) : "Add device" },
+    el("h2", {}, icon("devices"), device ? deviceName(device) : "Add device"), photo,
+    device ? el("dl", {}, fact("IP address", device.ip || "None"), device.key !== device.ip ? fact("Hardware address", device.key) : "", fact("Sent to it now", device.online ? size(device.sent) : "–"), fact("Received from it", device.online ? size(device.received) : "–")) : el("p", { class: "soft" }, "Devices add themselves when they connect. Use this to name one beforehand."),
+    el("form", { onsubmit: (event) => {
+      event.preventDefault();
+      attempt(save, async () => {
+        const values = { name: name.input.value, kind: kind.input.value };
+        await (device ? call("device_save", { key: device.key, ...values }) : call("device_add", { address: address.input.value, ...values }));
+        await back();
+      });
+    } }, device ? "" : address.node, name.node, kind.node, save),
+    el("div", { class: "buttons end" }, device ? button("Forget device", async () => { await call("device_forget", { key: device.key }); await back(); }, "danger") : "", el("a", { href: "#devices" }, "Close")));
+}
+
+/* -- shares ----------------------------------------------------------------- */
+
+const service = (id) => data.services.find((item) => item.id === id && item.installed);
+const running = (id) => service(id) && statusOf(service(id)) === "running";
+
+/* Every folder that devices can open, with how to reach it */
+function allShares() {
+  const used = store?.usage?.folders;
+  const sum = (names) => used ? names.reduce((total, name) => total + (used[name] || 0), 0) : null;
+  const ftp = (folder) => running("ftp") ? `ftp://${data.ip}/${folder}` : null;
+  const shares = data.shares.map((share) => {
+    const layout = data.layouts.find((item) => share.layout && item.id === share.id);
+    const all = share.id === "retrolink";
+    return { id: `s-${share.id}`, key: share.id, name: share.title, folder: share.folder, layout, all, own: !all && !layout, on: share, readOnly: share.read_only,
+      text: all ? "All games, saves and settings folders." : layout ? `${layout.summary}.` : "A share you made.",
+      smb: share.smb && running("samba") ? `\\\\${data.hostname}\\${share.id}` : null, afp: share.afp && running("netatalk") ? `afp://${data.ip}/${all ? "RetroLink" : share.id}` : null,
+      ftp: ftp(share.folder), used: all && used ? sum(Object.keys(used)) : null };
+  });
+  const dos = service("etherdfs");
+  if (dos) shares.splice(1, 0, { id: "dos", name: "DOS drive", folder: "dos", text: "The drive DOS PCs get with EtherDFS. It has no password.", dos: running("etherdfs"), isDos: true, ftp: ftp("dos"),
+    smb: shares[0].smb && `${shares[0].smb}\\dos`, readOnly: dos.settings.find((setting) => setting.key === "read_only").value, used: sum(["dos"]) });
+  return shares;
+}
+
+function sharesPage(chosen) {
+  const shares = allShares();
+  const share = shares.find((item) => item.id === chosen || item.key === chosen);
+  const used = shares[0].used;
+  const kinds = [["SMB", "samba"], ["AFP", "netatalk"], ["FTP", "ftp"], ["DOS", "etherdfs"]].filter(([, id]) => running(id));
+  const chips = (item) => kinds.filter(([name]) => name === "DOS" ? item.dos : item[name.toLowerCase()]).map(([name]) => chip(name));
+  const off = data.layouts.filter((layout) => !layout.enabled);
+  const panel = chosen === "new" ? newShare() : share ? sharePanel(share) : "";
+  return el("div", { class: panel ? "with-panel" : "whole" }, el("div", {},
+    heading("shares", "Network shares", "Shared folders and who can open them", link("Create share", "#shares/new")),
+    el("div", { class: "tiles" }, tile("shares", "Shares", shares.length), tile("storage", "Storage in use", used === null ? "Measuring…" : size(used)), tile("traffic", "Protocols", kinds.length, el("span", { class: "chips" }, kinds.map(([name]) => chip(name))))),
+    kinds.length ? "" : el("p", { class: "warn" }, icon("warning"), el("span", {}, "Nothing can open these yet. ", el("a", { href: "#services" }, "Install a service"), " first.")),
+    el("section", { class: "card flush" }, el("h2", {}, icon("logs"), "Shared folders"), table(["Share", "Folder path", "Protocols", "Access", "Usage", ""], shares.map((item) => el("tr", { class: item === share ? "chosen" : "", onclick: (event) => { if (!event.target.closest("a")) location.hash = `#shares/${item.id}`; } }, cells(
+      el("span", { class: "device" }, icon("shares"), el("a", { href: `#shares/${item.id}` }, item.name)), path(`${data.storage}${item.folder && "/"}${item.folder}`), chips(item).length ? el("span", { class: "chips" }, chips(item)) : pill("stopped", "Off"), item.readOnly ? "Read-only" : "Read/write", item.used === null ? item.layout ? el("span", { class: "soft", title: "A layout shows the same games under other names" }, "No extra space") : "–" : size(item.used), item.isDos ? "" : removeShare(item, "small")))), "services shares")),
+    off.length ? card("services", "Ready-made layouts", el("p", { class: "soft" }, "Show your games under the folder names a device expects, without using more space."), el("div", { class: "layouts" }, off.map((layout) => el("div", { class: "row" }, el("div", {}, el("strong", {}, layout.name), el("small", {}, layout.summary)), toggle(false, `${layout.name} layout`, () => startJob("layout", { layout: layout.id, enabled: true })))))) : "",
+    filesCard()), panel);
+}
+
+function copyable(text) {
+  const copy = button("", async () => {
+    if (navigator.clipboard) await navigator.clipboard.writeText(text);
+    else { box.select(); document.execCommand("copy"); }
+    copy.replaceChildren(icon("check"));
+    setTimeout(() => copy.replaceChildren(icon("copy")), 1500);
+  }, "quiet");
+  copy.append(icon("copy"));
+  copy.setAttribute("aria-label", `Copy ${text}`);
+  const box = el("input", { type: "text", readOnly: true, value: text, class: "mono", "aria-label": "Address" });
+  return el("div", { class: "copy" }, box, copy);
+}
+
+/* A share of your own is deleted, a layout is turned off, and "Everything" stops being offered */
+function removeShare(share, style = "") {
+  if (share.layout?.used_by.length || share.all && !share.on.smb && !share.on.afp) return "";
+  const label = share.own ? "Delete share" : share.layout ? "Turn off layout" : "Stop sharing";
+  const act = async () => {
+    if (!confirm(share.all ? "Stop sharing everything over SMB and AFP? Other shares keep working, and you can turn it on again here." : `${label} ${share.name}? Its files are kept.`)) return;
+    await (share.own ? startJob("share_remove", { name: share.key }) : share.layout ? startJob("layout", { layout: share.key, enabled: false }) : startJob("share_change", { name: share.key, smb: false, afp: false, read_only: share.readOnly }));
+    if (!share.all) location.hash = "#shares";
+  };
+  const node = button(style ? "" : label, act, `danger ${style}`);
+  if (style) { node.append(icon("trash")); node.setAttribute("aria-label", `${label} ${share.name}`); node.title = label; }
+  return node;
+}
+
+function sharePanel(share) {
+  const addresses = [share.smb, share.afp, share.ftp].filter(Boolean);
+  const change = (values) => startJob("share_change", { name: share.key, smb: share.on.smb, afp: share.on.afp, read_only: share.on.read_only, ...values });
+  const access = field("share-access", "Access", {}, [["rw", "Read/write"], ["ro", "Read-only"]]);
+  access.input.value = share.readOnly ? "ro" : "rw";
+  access.input.addEventListener("change", () => attempt(access.input, () => {
+    const only = access.input.value === "ro";
+    return share.isDos ? startJob("install", { service: "etherdfs", settings: { read_only: only } }) : change({ read_only: only });
+  }));
+  const row = (id, title, on, action, note = "") => el("div", { class: "row proto" }, el("div", {}, el("strong", {}, title), note ? el("small", { class: "block" }, note) : ""), service(id) ? toggle(on, `${title} for ${share.name}`, action) : el("a", { href: `#services/${id}` }, "Install"));
+  const stopped = (id) => service(id) && !running(id) ? "The service is stopped" : "";
+  const whole = (id) => () => startJob("control", { service: id, action: running(id) ? "stop" : "start" });
+  return el("aside", { class: "card panel", id: "panel", "aria-label": share.name },
+    el("div", { class: "panel-head" }, icon("shares"), el("div", {}, el("h2", {}, share.name), path(`${data.storage}${share.folder && "/"}${share.folder}`))),
+    el("p", {}, share.text), share.layout?.note ? el("p", { class: "warn" }, icon("warning"), share.layout.note) : "",
+    el("h3", {}, "Protocols"),
+    share.isDos ? row("etherdfs", "EtherDFS", share.dos, whole("etherdfs"), "For DOS PCs") : [
+      row("samba", "SMB", share.on.smb, () => change({ smb: !share.on.smb }), stopped("samba") || "Windows, MiSTer, modern Macs"),
+      share.layout ? "" : row("netatalk", "AFP", share.on.afp, () => change({ afp: !share.on.afp }), stopped("netatalk") || "Classic Macs")],
+    row("ftp", "FTP", running("ftp"), whole("ftp"), "One switch for all shares, as FTP opens every folder"),
+    access.node, el("p", { class: "soft" }, share.isDos ? "Applies to DOS PCs." : share.all ? "Applies to SMB and AFP." : `Applies to SMB${share.layout ? "" : " and AFP"} here. These files can still be changed through 'Everything' or FTP if those allow it.`),
+    el("h3", {}, "Client connection"), addresses.length ? [addresses.map(copyable), el("p", { class: "soft" }, `Sign in as '${data.user}' with the share password.`)] : el("p", { class: "soft" }, share.dos ? "DOS PCs find it by themselves." : "Turn on a protocol to connect."),
+    share.dos ? el("p", {}, el("a", { href: "#services/etherdfs" }, "Make a setup disk for a DOS PC")) : "",
+    share.layout?.used_by.length ? el("p", { class: "soft" }, `This layout is needed by ${share.layout.used_by.join(", ")}.`) : "",
+    el("div", { class: "buttons end" }, share.isDos ? "" : removeShare(share), el("a", { href: "#shares" }, "Close")));
+}
+
+function newShare() {
+  const name = field("share-name", "Name", { maxLength: 24, placeholder: "Transfers" });
+  const folders = el("datalist", { id: "share-folders" });
+  const folder = field("share-folder", "Folder (empty for a new one)", { required: false, placeholder: "roms/atari" });
+  folder.input.setAttribute("list", "share-folders");
+  call("share_folders").then((list) => folders.append(...list.map((value) => el("option", { value })))).catch(() => {});
+  const check = (id, text, on) => { const input = el("input", { type: "checkbox", id, checked: on }); return { input, node: el("label", { class: "check", for: id }, input, text) }; };
+  const smb = check("share-smb", "SMB: Windows, MiSTer, modern Macs", true);
+  const afp = check("share-afp", "AFP: classic Macs", Boolean(service("netatalk")));
+  const access = field("share-access", "Access", {}, [["rw", "Read/write"], ["ro", "Read-only"]]);
+  const submit = el("button", {}, "Create share");
+  return el("aside", { class: "card panel", id: "panel", "aria-label": "Create share" }, el("h2", {}, icon("plus"), "Create share"), el("p", { class: "soft" }, `Share any folder inside ${data.storage}, or a connected NAS. Leave the folder empty to make a new one.`),
+    el("form", { onsubmit: (event) => { event.preventDefault(); attempt(submit, () => startJob("share_add", { name: name.input.value.trim(), folder: folder.input.value.trim().replace(/^\/+|\/+$/g, ""), smb: smb.input.checked, afp: afp.input.checked, read_only: access.input.value === "ro" })); } }, name.node, el("div", {}, folder.node, folders), smb.node, afp.node, access.node, submit), el("p", {}, el("a", { href: "#shares" }, "Close")));
+}
+
+let fileFilter = "";
+function filesCard() {
+  const body = el("div", {});
+  const tabs = el("div", { class: "tabs" });
+  const fill = () => {
+    tabs.replaceChildren(...[["", "All"], ["written", "Written"], ["read", "Read"]].map(([id, text]) => {
+      const tab = el("button", { type: "button", onclick: () => { fileFilter = id; fill(); } }, text);
+      tab.setAttribute("aria-pressed", String(fileFilter === id));
+      return tab;
+    }));
+    const shown = (files || []).filter((item) => !fileFilter || item.action === fileFilter).slice(0, 12);
+    const client = (address) => { const found = live.devices.find((device) => device.ip === address || device.key === address); return found ? deviceName(found) : address; };
+    body.replaceChildren(shown.length ? table(["Time", "Activity", "File", "Share", "Client"], shown.map((item) => el("tr", {}, cells(el("span", { class: "mono" }, new Date(item.time * 1000).toLocaleString()), el("span", { class: `act ${item.action}` }, icon(item.action === "written" ? "up" : "down"), capital(item.action)), el("span", { title: item.file }, item.file.split("/").pop()), item.share, client(item.client)))), "files") : el("p", { class: "soft" }, files === null ? loading() : "No files used lately."));
+  };
+  fill();
+  return el("section", { class: "card" }, el("div", { class: "card-head" }, el("h2", {}, icon("clock"), "Recent file activity"), tabs), body, el("p", { class: "soft" }, "Covers SMB, FTP and DOS PCs."));
+}
+
+/* -- storage ---------------------------------------------------------------- */
+
+const PARTS = [["Games", "teal", ["roms"]], ["Saves", "violet", ["saves", "savestates"]], ["BIOS files", "blue", ["bios"]], ["DOS drive", "yellow", ["dos"]], ["Your shares", "pink", ["shares"]]];
+const MAKERS = { nec: "NEC", snk: "SNK", msx: "MSX", ibm: "IBM" };
+
+function storagePage() {
+  const disk = data.disk;
+  const usage = store?.usage;
+  const drives = store?.drives || [];
+  const volumes = store?.volumes || [];
+  const bad = drives.some((drive) => drive.health === "failing");
+  const known = drives.filter((drive) => ["healthy", "failing"].includes(drive.health));
+  const state = bad ? pill("failed", "Failing") : known.length ? pill("running", "Healthy") : pill("unknown", "Unknown");
+  const healthPill = (drive) => ({ healthy: pill("running", "Healthy"), failing: pill("failed", "Failing") })[drive.health] || el("span", { class: "soft" }, capital(drive.health));
+  const check = store && !store.can_check ? button("Turn on health checks", () => startJob("check_drives", {}), "quiet") : "";
+  return [
+    heading("storage", "Storage & drives", "", el("a", { class: "button", href: "#storage/nas" }, icon("plus"), "Connect a NAS")),
+    el("div", { class: "storage-top" }, capacity(disk, usage),
+      el("div", { class: "stack" }, tile("drive", "Available", disk ? size(disk.free) : "–"), tile("health", "Health", state), tile("services", "Mounted volumes", store ? volumes.length + data.nas.filter((nas) => nas.connected).length : "…")),
+      card("health", "Disk usage by platform", usage ? Object.keys(usage.platforms).length ? Object.entries(usage.platforms).map(([name, bytes]) => {
+        const total = usage.folders.roms || 1;
+        return el("div", { class: "platform" }, el("span", {}, MAKERS[name] || capital(name)), bar(bytes / total, "teal"), el("span", { class: "mono" }, `${size(bytes)} (${Math.round(bytes / total * 100)}%)`));
+      }) : el("p", { class: "soft" }, "No games stored here yet. Games on a NAS are not counted.") : el("p", { class: "soft" }, "Measuring…"),
+        usage ? el("div", { class: "row soft" }, el("span", {}, `Measured ${when(usage.time)}`), button("Measure again", async () => { await call("measure"); await new Promise((resolve) => setTimeout(resolve, 2500)); await refresh(); }, "quiet")) : "")),
+    card("drive", "Physical drives", drives.length ? table(["Drive", "Capacity", "Mounted at", "Filesystem", "Health", "Temperature"], drives.map((drive) => el("tr", {}, cells(
+      el("span", { class: "device" }, el("img", { src: `/img/${drive.spins ? "hdd" : "ssd"}.webp`, alt: "", width: 80, height: 59 }), el("span", {}, el("strong", {}, drive.model || drive.name), el("small", {}, `${drive.spins ? "Hard disk" : "SSD or virtual disk"}, ${drive.name}`))),
+      size(drive.size), el("span", { class: "mono" }, drive.mounts.join("\n") || "Not mounted"), el("span", { class: "mono" }, drive.filesystems.join(", ") || "None"), healthPill(drive), drive.temperature ? `${drive.temperature} °C` : "–"))), "drives") : el("p", { class: "soft" }, store?.drives ? "No physical drives found." : "Looking…"), check),
+    card("shares", "Volumes & mount points", table(["Mount point", "Used", "Total", "Filesystem", "Status"], [...volumes.map((volume) => el("tr", {}, cells(el("strong", { class: "mono" }, volume.target), `${size(volume.used)} (${Math.round(volume.used / volume.size * 100)}%)`, size(volume.size), el("span", { class: "mono" }, volume.fstype), pill("running", "Mounted")))),
+      ...data.nas.map((nas) => el("tr", {}, cells(el("strong", { class: "mono" }, `${data.storage}/nas/${nas.name}`), "On the NAS", "–", el("span", { class: "mono" }, "SMB"), nas.connected ? pill("running", "Mounted") : pill("stopped", "Mounts when used"))))], "drives")),
+    el("section", { class: "card", id: "nas-card" }, el("h2", {}, icon("network"), "Games on another NAS"), el("p", { class: "soft" }, "Use the games you already keep on a Synology or other NAS, without copying them."), data.nas.map((nas) => el("div", { class: "item" }, nasRow(nas))), el("div", { class: "item" }, nasConnect())),
+  ];
+}
+
+function capacity(disk, usage) {
+  if (!disk) return card("storage", "Total capacity", el("p", { class: "warn" }, icon("warning"), `${data.storage} is missing. Is the drive plugged in?`));
+  const folders = usage?.folders || {};
+  const parts = PARTS.map(([name, colour, names]) => [name, colour, names.reduce((sum, key) => sum + (folders[key] || 0), 0)]).filter(([, , bytes]) => bytes > 0);
+  const counted = parts.reduce((sum, [, , bytes]) => sum + bytes, 0);
+  parts.push([usage ? "Everything else on this drive" : "Used", "slate", Math.max(0, disk.used - counted)], ["Free", "grey", disk.free]);
+  const share = (bytes) => bytes / disk.total * 100;
+  return card("storage", "Total capacity", el("p", { class: "big huge" }, size(disk.used), el("small", {}, ` used / ${size(disk.total)}`)),
+    el("div", { class: "segments" }, parts.map(([name, colour, bytes]) => el("div", { class: colour, title: `${name}: ${size(bytes)}`, style: { width: `${share(bytes)}%` } }, share(bytes) > 18 ? [el("b", {}, name.split(" ")[0]), el("span", {}, size(bytes))] : ""))),
+    el("ul", { class: "key" }, parts.map(([name, colour, bytes]) => el("li", {}, el("i", { class: colour }), name, el("span", { class: "mono" }, `${size(bytes)} (${share(bytes) < 0.1 && bytes ? "<0.1" : share(bytes).toFixed(1)}%)`)))));
+}
+
+/* -- network ---------------------------------------------------------------- */
+
+let results = null;         // of the last diagnostics
+
+const photo = (name) => el("img", { src: `/img/${name}.webp`, alt: "" });
+
+function networkPage() {
+  const net = more.network;
+  const near = live.devices.filter((device) => device.online).concat(live.devices.filter((device) => !device.online && device.name)).slice(0, 5);
+  const fact = (name, value) => el("div", {}, el("dt", {}, name), el("dd", { class: "mono" }, value));
+  const main_ = net?.interfaces.find((item) => item.addresses.some((address) => address.startsWith(`${data.ip}/`)));
+  const diagnose = async () => {
+    showJob(await call("diagnose"));
+    const job = await finishJob();
+    if (job.status !== "done") return;
+    results = job.result;
+    closeJob();
+    draw();
+  };
+  const run = button("Run diagnostics", diagnose);
+  run.prepend(icon("play"));
+  return [
+    heading("network", "Network", "Addresses, devices and open ports", run),
+    results ? card("health", results.every((item) => item.good) ? "Diagnostics: no problems found" : "Diagnostics", el("div", { class: "checks" }, results.map((item) => el("p", {}, el("span", { class: `act ${item.good ? "written" : "failed"}` }, icon(item.good ? "check" : "cross"), el("strong", {}, item.name)), el("span", {}, item.text))))) : "",
+    el("div", { class: "split wide-left" },
+      card("devices", "Local network", el("div", { class: "map" },
+        el("div", { class: "node" }, photo("router"), el("p", {}, el("strong", {}, "Router"), el("span", { class: "mono" }, net ? net.gateway || "Not found" : "…"))),
+        el("div", { class: "wire" }),
+        el("div", { class: "node server" }, el("span", { class: "hub" }, el("img", { src: "/icon.svg", alt: "" })), el("p", {}, el("strong", {}, data.hostname), el("span", { class: "mono" }, data.ip), pill("running", "Online"))),
+        near.length ? el("div", { class: "branches" }, near.map((device) => el("a", { href: `#devices/${idOf(device)}`, class: device.online ? "" : "away" }, el("span", { class: "photo" }, picture(device.kind)), el("strong", {}, deviceName(device)), el("span", { class: "mono" }, device.online ? device.ip || "No IP address" : "Offline")))) : el("p", { class: "soft" }, "Devices appear here when they connect."))),
+      card("network", "Interfaces", net ? net.interfaces.map((item) => el("div", {}, el("p", { class: `interface ${item === main_ ? "chosen" : ""}` }, el("span", { class: `dot plain ${item.up ? "good" : "off"}` }, item.name)),
+        el("dl", {}, fact("Type", `${item.wireless ? "Wi-Fi" : "Ethernet"}${item.speed ? ` (${item.speed >= 1000 ? `${item.speed / 1000} Gbit/s` : `${item.speed} Mbit/s`})` : ""}`), fact("IP address", item.addresses.join("\n") || "None"), item === main_ ? [fact("Gateway", net.gateway || "None"), fact("DNS", net.dns.join(", ") || "None")] : "", fact("Hardware address", item.mac), el("div", {}, el("dt", {}, "Link"), el("dd", {}, item.up ? pill("running", "Up") : pill("stopped", "Down")))))) : loading())),
+    el("div", { class: "split wide-left" },
+      card("services", "Listening services", table(["Service", "Protocol", "Ports", "Status"], [...installed().map((service) => el("tr", {}, cells(el("a", { href: `#services/${service.id}` }, service.title), service.protocol, el("span", { class: "mono" }, service.ports.join(", ")), pill(statusOf(service))))),
+        el("tr", {}, cells("This web app", "HTTP", el("span", { class: "mono" }, `${location.port || 80}/tcp`), pill("running")))])),
+      card("shield", "Legacy network security", el("div", { class: "warn" }, icon("warning"), el("div", {}, el("strong", {}, "Trusted home network only"), el("p", {}, "Old protocols such as SMB1, FTP and AFP are easy to attack. Every device on your network can reach these ports. Never forward them to the internet."))))),
+  ];
+}
+
+/* -- logs ------------------------------------------------------------------- */
+
+const logView = { hours: 24, level: "", search: "", page: 0, chosen: null };
+const PER_PAGE = 20;
+
+function logsPage(source) {
+  const sources = [["", "All sources"], ...installed().map((service) => [service.id, service.title]), ["activity", "Activity"], ["retrolink", "RetroLink"], ["web", "Web app"]];
+  const titles = Object.fromEntries(sources.map(([id, title]) => [id, title]));
+  const area = el("div", {});
+  const fill = () => {
+    const all = (more.logs || []).filter((entry) => !source || entry.source === titles[source]);
+    const shown = all.filter((entry) => (!logView.level || entry.level === logView.level) && entry.text.toLowerCase().includes(logView.search.toLowerCase()));
+    const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
+    logView.page = Math.min(logView.page, pages - 1);
+    const from = logView.page * PER_PAGE;
+    const part = shown.slice(from, from + PER_PAGE);
+    const same = (entry) => logView.chosen && entry.time === logView.chosen.time && entry.text === logView.chosen.text;
+    const go = (page) => () => { logView.page = page; fill(); };
+    const turn = (text, page, label) => { const node = button(text, go(page), "quiet"); node.disabled = page < 0 || page >= pages; node.setAttribute("aria-label", label); return node; };
+    const count = (level) => all.filter((entry) => entry.level === level).length;
+    area.replaceChildren(el("div", { class: logView.chosen ? "with-panel" : "whole" }, el("div", {},
+      el("div", { class: "tiles" }, tile("info", "Events", all.length), tile("warning", "Warnings", el("span", { class: count("warning") ? "amber" : "" }, count("warning"))), tile("cross", "Errors", el("span", { class: count("error") ? "bad" : "" }, count("error")))),
+      el("section", { class: "card flush" }, more.logs ? part.length ? table(["Time", "Level", "Source", "Message"], part.map((entry) => el("tr", { class: same(entry) ? "chosen" : "", onclick: () => { logView.chosen = same(entry) ? null : entry; fill(); } }, cells(
+        el("span", { class: "mono" }, new Date(entry.time * 1000).toLocaleString()), levelPill(entry.level), entry.source, el("button", { type: "button", class: "plain mono" }, entry.text.length > 160 ? `${entry.text.slice(0, 160)}…` : entry.text)))), "services logs") : el("p", { class: "soft empty" }, "Nothing matches.") : loading()),
+      el("div", { class: "row" }, el("span", { class: "dot good plain" }, "Live updates"), el("span", {}, shown.length ? `Showing ${from + 1} to ${from + part.length} of ${shown.length}` : ""), el("div", { class: "buttons" }, turn("‹", logView.page - 1, "Newer"), el("span", {}, `${logView.page + 1} / ${pages}`), turn("›", logView.page + 1, "Older")))),
+      logView.chosen ? logPanel(logView.chosen, fill) : ""));
+  };
+  logsPage.fill = fill;
+  fill();
+  const period = field("log-hours", "Period", {}, [["1", "Last hour"], ["24", "Last 24 hours"], ["168", "Last 7 days"], ["720", "Last 30 days"]]);
+  period.input.value = String(logView.hours);
+  period.input.addEventListener("change", () => attempt(period.input, async () => { logView.hours = Number(period.input.value); logView.page = 0; more.logs = await call("log_entries", { hours: logView.hours }); fill(); }));
+  const from = field("log-source", "Source", {}, sources);
+  from.input.value = source in titles ? source : "";
+  from.input.addEventListener("change", () => { logView.page = 0; logView.chosen = null; location.hash = from.input.value ? `#logs/${from.input.value}` : "#logs"; });
+  const level = field("log-level", "Level", {}, [["", "All levels"], ["info", "Info"], ["warning", "Warnings"], ["error", "Errors"]]);
+  level.input.value = logView.level;
+  level.input.addEventListener("change", () => { logView.level = level.input.value; logView.page = 0; fill(); });
+  const search = el("input", { type: "search", id: "log-search", placeholder: "Search logs…", value: logView.search, "aria-label": "Search logs", oninput: () => { logView.search = search.value; logView.page = 0; fill(); } });
+  const save = button("Export logs", async () => {
+    const lines = (more.logs || []).filter((entry) => !source || entry.source === titles[source]).map((entry) => `${new Date(entry.time * 1000).toISOString()}  ${entry.level.padEnd(7)}  ${entry.source}  ${entry.text}`);
+    download("retrolink-logs.txt", `${lines.join("\n")}\n`);
+  });
+  save.prepend(icon("down"));
+  return [heading("logs", "System logs", "What RetroLink and its services report"), el("div", { class: "toolbar" }, period.node, from.node, level.node, el("div", { class: "search" }, icon("search"), search), save), area];
+}
+
+const levelPill = (level) => pill({ info: "running", warning: "unknown", error: "failed" }[level], capital(level));
+
+function logPanel(entry, fill) {
+  const close = button("Close", () => { logView.chosen = null; fill(); }, "quiet");
+  const near = more.logs.filter((other) => other !== entry && other.source === entry.source && Math.abs(other.time - entry.time) < 300 && other.text !== entry.text).slice(0, 5);
+  const service = data.services.find((item) => item.title === entry.source);
+  return el("aside", { class: "card panel", id: "panel", "aria-label": "Event details" }, el("h2", {}, icon("info"), "Event details"),
+    el("dl", {}, el("div", {}, el("dt", {}, "Time"), el("dd", { class: "mono" }, new Date(entry.time * 1000).toLocaleString())), el("div", {}, el("dt", {}, "Level"), el("dd", {}, levelPill(entry.level))), el("div", {}, el("dt", {}, "Source"), el("dd", {}, service ? el("a", { href: `#services/${service.id}` }, entry.source) : entry.source))),
+    el("h3", {}, "Message"), el("pre", { class: "wrap" }, entry.text),
+    near.length ? [el("h3", {}, "Around the same time"), near.map((other) => el("p", { class: "near" }, el("span", { class: "mono" }, new Date(other.time * 1000).toLocaleTimeString()), el("br"), other.text.slice(0, 200)))] : "",
+    el("div", { class: "buttons end" }, close));
+}
+
+function download(name, content, type = "text/plain") {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  el("a", { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/* -- settings --------------------------------------------------------------- */
+
+const SECTIONS = { general: ["settings", "General"], access: ["clients", "Users & access"], security: ["shield", "Security"], updates: ["restart", "Updates"], backup: ["storage", "Backup & restore"], credits: ["info", "Credits"] };
+let updates = null;         // package names, once checked
+
+function settingsPage(section) {
+  const chosen = Object.hasOwn(SECTIONS, section) ? section : "general";
+  const menu = el("nav", { class: "submenu", "aria-label": "Settings" }, Object.entries(SECTIONS).map(([id, [name, title]]) => {
+    const node = el("a", { href: `#settings/${id}` }, icon(name), title);
+    if (id === chosen) node.setAttribute("aria-current", "page");
+    return node;
+  }));
+  const content = { general: generalSettings, access: accessSettings, security: securitySettings, updates: updateSettings, backup: backupSettings, credits: creditSettings }[chosen]();
+  return [heading("settings", "Settings", "System, access and administration"), el("div", { class: "settings" }, menu, el("div", {}, content), systemCard())];
+}
+
+function systemCard() {
+  const system = more.system;
+  const fact = (name, value) => el("div", {}, el("dt", {}, name), el("dd", { class: "mono" }, value));
+  const restart = async () => {
+    if (!confirm("Restart the server? Devices are disconnected for about a minute.")) return;
+    await startJob("restart", {});
+  };
+  const check = button("Check updates", async () => { location.hash = "#settings/updates"; await checkUpdates(); }, "quiet");
+  check.prepend(icon("down"));
+  const save = button("Back up settings", saveBackup, "quiet");
+  save.prepend(icon("storage"));
+  const power = button("Restart server", restart);
+  power.prepend(icon("power"));
+  return el("div", { class: "stack" }, card("info", "System information", el("div", { class: "about" }, el("img", { src: "/logo.svg", alt: "RetroLink" })),
+    system ? el("dl", {}, fact("RetroLink", system.version), fact("System", system.os), fact("Processor", `${system.cpu} (${plural(system.cores, "core")})`), fact("Kernel", system.kernel)) : loading()),
+  card("power", "System actions", system?.restart_needed ? el("p", { class: "warn" }, icon("warning"), "Restart the server to finish an update.") : "", el("div", { class: "actions" }, check, save, power)));
+}
+
+function generalSettings() {
+  const system = more.system;
+  if (!system || !more.zones) return loading();
+  const name = field("set-name", "Server name", { value: data.hostname, maxLength: 15 });
+  const zone = field("set-zone", "Time zone", {}, more.zones.map((item) => [item, item.replaceAll("_", " ")]));
+  if (system.timezone === "Etc/UTC") system.timezone = "UTC";
+  zone.input.value = system.timezone;
+  const port = field("set-port", "Web app port", { type: "number", min: 1024, max: 65535, value: system.port });
+  const compact = el("input", { type: "checkbox", id: "set-compact", checked: document.body.classList.contains("compact"), onchange: () => { localStorage.setItem("compact", compact.checked ? "1" : ""); applyLook(); } });
+  const submit = el("button", {}, "Save changes");
+  const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const suggest = own && own !== system.timezone && more.zones.includes(own) ? button(`Use ${own.replaceAll("_", " ")}`, async () => { zone.input.value = own; }, "quiet") : "";
+  const save = async () => {
+    const wanted = Number(port.input.value);
+    showJob(await call("system_save", { hostname: name.input.value.trim(), timezone: zone.input.value, port: wanted }));
+    if (wanted !== system.port) {
+      setTimeout(() => { location.port = wanted; }, 4000);
+      return;
+    }
+    await finishJob();
+    await refresh();
+  };
+  return [
+    el("form", { onsubmit: (event) => { event.preventDefault(); attempt(submit, save); } },
+      card("services", "System identity", el("div", { class: "fields" }, name.node, zone.node, suggest), el("p", { class: "soft" }, "The name is what devices see on the network. Logs and file dates use the time zone.")),
+      card("network", "Network access", el("div", { class: "fields" }, port.node), el("p", { class: "soft" }, "The web app uses plain HTTP, so only use it on a network you trust.")), submit),
+    card("storage", "Default storage", el("dl", {}, el("div", {}, el("dt", {}, "Main folder"), el("dd", { class: "mono" }, data.storage)), el("div", {}, el("dt", {}, "Games folder"), el("dd", { class: "mono" }, `${data.storage}/roms`))), el("p", { class: "soft" }, "To use another drive, set it up over SSH before you install services: sudo retrolink setup --storage /mnt/games")),
+    card("devices", "Appearance", el("label", { class: "check", for: "set-compact" }, compact, el("span", {}, "Compact interface", el("small", { class: "block" }, "A denser layout, on this browser only")))),
+  ];
+}
+
+const accessSettings = () => card("clients", "Users & access", el("p", {}, `Devices sign in as '${data.user}'. This web app has its own user name and password.`), data.share_password_set ? "" : el("p", { class: "warn" }, icon("warning"), "The share password isn't set yet, so devices can't sign in."), sharePassword(), webLogin(),
+  el("div", { class: "buttons end" }, button("Sign out", async () => { try { await call("logout"); } catch { /* signed out either way */ } showLogin(); }, "quiet"), button("Sign out everywhere", async () => { await call("sign_out_everyone"); showLogin(); }, "danger")));
+
+function sharePassword() {
+  const first = field("share-password", "New share password", { type: "password", autocomplete: "new-password", required: true });
+  const second = field("share-again", "Type it again", { type: "password", autocomplete: "new-password", required: true });
+  const submit = el("button", {}, "Save share password");
+  return el("form", { onsubmit: (event) => {
+    event.preventDefault();
+    attempt(submit, async () => {
+      if (first.input.value !== second.input.value) throw new Error("The passwords don't match.");
+      await call("share_password", { password: first.input.value });
+      await refresh();
+      showJob({ title: "Share password", status: "done", error: "", log: "" });
+    });
+  } }, el("h3", {}, "Share password"), el("p", { class: "soft" }, "For your devices. Use 8 characters or fewer if you have very old Macs."), el("div", { class: "fields" }, first.node, second.node), submit);
+}
+
+function webLogin() {
+  const user = field("web-user", "User name", { value: data.web_user, autocomplete: "username", autocapitalize: "none", maxLength: 32, required: true });
+  const first = field("web-password", "New password (empty to keep)", { type: "password", autocomplete: "new-password", required: false });
+  const second = field("web-again", "Type it again", { type: "password", autocomplete: "new-password", required: false });
+  const current = field("web-current", "Current password", { type: "password", autocomplete: "current-password", required: true });
+  const submit = el("button", {}, "Save sign-in");
+  return el("form", { onsubmit: (event) => {
+    event.preventDefault();
+    attempt(submit, async () => {
+      if (first.input.value !== second.input.value) throw new Error("The new passwords don't match.");
+      await call("web_login", { current: current.input.value, user: user.input.value.trim(), password: first.input.value });
+      showLogin();
+    });
+  } }, el("h3", {}, "Web app sign-in"), el("p", { class: "soft" }, "Saving signs you out, so you can sign in with the new details."), el("div", { class: "fields" }, user.node, current.node, first.node, second.node), submit);
+}
+
+function securitySettings() {
+  const on = (id, key) => data.services.find((service) => service.id === id && service.installed)?.settings.find((setting) => setting.key === key)?.value === true;
+  const has = (id) => data.services.some((service) => service.id === id && service.installed);
+  const items = [
+    has("samba") && [!on("samba", "legacy"), "SMB1", on("samba", "legacy") ? "On, for old devices. Turn it off if you don't need it." : "Off", "services/samba"],
+    has("netatalk") && [!on("netatalk", "legacy") && !on("netatalk", "appletalk"), "Old Mac logins", on("netatalk", "legacy") || on("netatalk", "appletalk") ? "On. Old Macs send the share password unprotected." : "Off", "services/netatalk"],
+    has("ftp") && [false, "FTP", "Installed. It sends the share password unprotected.", "services/ftp"],
+    has("etherdfs") && [false, "DOS drive", "Installed. It has no password, so any device on your network can change the dos folder.", "services/etherdfs"],
+    ...[["udpfs", "PS2"], ["ps3netsrv", "PS3"]].map(([id, name]) => has(id) && [!on(id, "writable"), `${name} server`, on(id, "writable") ? "Has no password and can be changed by any device." : "Has no password, but is read-only.", `services/${id}`]),
+    ...data.nas.map((nas) => [!nas.writable, `NAS ${nas.name}`, nas.writable ? "Devices can change files on it." : "Read-only", "storage/nas"]),
+    [false, "This web app", "Uses plain HTTP, so others on your network could see what you do here.", "settings/access"],
+  ].filter(Boolean);
+  return card("shield", "Security", el("p", { class: "soft" }, "Old devices need old protocols. This shows what is less protected, so you can decide."), el("div", { class: "checks" }, items.map(([good, name, text, href]) => el("p", {}, el("span", { class: `act ${good ? "written" : "caution"}` }, icon(good ? "check" : "warning"), el("a", { href: `#${href}` }, name)), el("span", {}, text)))));
+}
+
+async function checkUpdates() {
+  showJob(await call("updates"));
+  const job = await finishJob();
+  if (job.status !== "done") return;
+  updates = job.result;
+  closeJob();
+  draw();
+}
+
+const updateSettings = () => card("restart", "Updates", el("h3", {}, "Debian and the services"),
+  updates === null ? el("p", { class: "soft" }, "Not checked yet.") : updates.length ? [el("p", {}, `${plural(updates.length, "update")} ready to install:`), el("p", { class: "mono" }, updates.join(", "))] : el("p", { class: "dot good" }, "Everything is up to date."),
+  el("div", { class: "buttons" }, button("Check now", checkUpdates, updates?.length ? "quiet" : ""), updates?.length ? button("Install updates", async () => { await startJob("updates_install", {}); updates = null; }) : ""),
+  el("h3", {}, "RetroLink"), el("p", {}, `You have version ${data.version}. RetroLink never updates itself. To update, run this over SSH in the retrolink folder:`), el("pre", {}, "git pull\nsudo ./install.sh"));
+
+const CREDITS = [
+  ["Amiga 500", "Bill Bertram", "CC BY-SA 2.5", "https://creativecommons.org/licenses/by-sa/2.5", "https://commons.wikimedia.org/wiki/File:Amiga500_system.jpg"],
+  ["Atari 1040STf", "Bill Bertram", "CC BY-SA 2.5", "https://creativecommons.org/licenses/by-sa/2.5", "https://commons.wikimedia.org/wiki/File:Atari_1040STf.jpg"],
+  ["Commodore 64", "Evan-Amos", "Public domain", "", "https://commons.wikimedia.org/wiki/File:Commodore-64-Computer-FL.png"],
+  ["Macintosh", "Grm wnr", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/", "https://commons.wikimedia.org/wiki/File:Macintosh_128k_transparency.png"],
+  ["IBM PC 5150", "Rama & Musée Bolo", "CC BY-SA 2.0 fr", "https://creativecommons.org/licenses/by-sa/2.0/fr/deed.en", "https://commons.wikimedia.org/wiki/File:IBM_PC-IMG_7271_(transparent).png"],
+  ["PlayStation 2", "Evan-Amos", "Public domain", "", "https://commons.wikimedia.org/wiki/File:Sony-PlayStation-2-30001-Console-FL.jpg"],
+  ["Xbox 360", "Evan-Amos", "Public domain", "", "https://commons.wikimedia.org/wiki/File:Microsoft-Xbox-360-Pro-Console-FL.jpg"],
+  ["ZX Spectrum", "Bill Bertram", "CC BY-SA 2.5", "https://creativecommons.org/licenses/by-sa/2.5", "https://commons.wikimedia.org/wiki/File:ZXSpectrum48k.jpg"],
+  ["Steam Deck", "Liam Dawe/GamingOnLinux, PNG version by VulcanSphere", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Steam_Deck_(front).png"],
+  ["ThinkPad X220", "Robert Kloosterhuis", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:ThinkPad_X220.jpg"],
+  ["Hard disk", "Evan-Amos", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Laptop-hard-drive-exposed.jpg"],
+  ["SSD", "Jacek Halicki", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:2023_Nap%C4%99d_SSD_GoodRam_CX100_120GB.jpg"],
+  ["Router", "Evan-Amos", "Public domain", "", "https://commons.wikimedia.org/wiki/File:Linksys-Wireless-G-Router.jpg"],
+  ["Synology NAS", "DYVER", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Synology_Disk_Station_DS223J_-_NAS-Server.jpg"],
+];
+
+function creditSettings() {
+  const out = (text, href) => el("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
+  return card("info", "Credits", el("p", {}, "The photos come from Wikimedia Commons. Their backgrounds were removed, and they were made smaller. Changed photos keep their original licence."),
+    table(["Photo", "By", "Licence"], CREDITS.map(([name, by, licence, terms, page]) => el("tr", {}, cells(out(name, page), by, terms ? out(licence, terms) : licence)))),
+    el("p", {}, "Fonts: Figtree, JetBrains Mono and Press Start 2P, under the SIL Open Font License."),
+    el("p", {}, "The folder names for each system come from RetroNAS. Product names and logos belong to their owners, who have no part in RetroLink."));
+}
+
+async function saveBackup() {
+  const content = await call("backup");
+  download(`retrolink-${data.hostname}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(content, null, 1), "application/json");
+}
+
+function backupSettings() {
+  const file = el("input", { type: "file", id: "restore-file", accept: ".json,application/json", required: true });
+  const submit = el("button", {}, "Restore");
+  return card("storage", "Backup & restore", el("h3", {}, "Back up"), el("p", {}, "Saves your services, settings, layouts, shares and device names to a file. Games, saves and passwords are not in it."), button("Download backup", saveBackup),
+    el("h3", {}, "Restore"), el("p", {}, "Adds what is in a backup. Nothing you have now is removed. Set the share password and connect any NAS again afterwards."),
+    el("form", { onsubmit: (event) => {
+      event.preventDefault();
+      attempt(submit, async () => {
+        let backup;
+        try { backup = JSON.parse(await file.files[0].text()); } catch { throw new Error("That file is not a RetroLink backup."); }
+        if (confirm("Restore these settings?")) await startJob("restore", { backup });
+      });
+    } }, el("div", {}, el("label", { for: "restore-file" }, "Backup file"), file), submit));
+}
+
+const activityCard = (limit) => card("logs", "Recent activity", live.activity.length ? table(["Time", "Event"], live.activity.slice(0, limit).map((entry) => el("tr", {}, cells(el("span", { class: "mono dot " + (entry.level === "bad" ? "bad" : "good") }, new Date(entry.time * 1000).toLocaleString()), entry.text))), "activity") : el("p", { class: "soft" }, "Nothing has happened yet."));
+
+function applyLook() {
+  document.body.classList.toggle("compact", localStorage.getItem("compact") === "1");
+}
 
 /* -- jobs ------------------------------------------------------------------- */
 
@@ -395,23 +1004,127 @@ async function watchJob() {
     }
     if (job) showJob(job);
     await refresh();
+    if (job?.status === "done" && job.title.endsWith("the share")) setTimeout(() => { if (!polling) closeJob(); }, 2500);
   } catch (error) {
-    if (!signOut.hidden) showJob({ title: "Lost contact with RetroLink", status: "failed", error: error.message, log: "" });
+    if (signedIn) showJob({ title: "Lost contact with RetroLink", status: "failed", error: error.message, log: "" });
   } finally {
     polling = false;
   }
 }
 
-document.getElementById("job-close").addEventListener("click", () => {
+/* -- pages ------------------------------------------------------------------ */
+
+const PAGES = { overview: ["Overview", overviewPage], services: ["Services", servicesPage], devices: ["Devices", devicesPage], shares: ["Shares", sharesPage], storage: ["Storage", storagePage], network: ["Network", networkPage], logs: ["Logs", logsPage], settings: ["Settings", settingsPage] };
+const LIVE = ["overview"];
+const DETAILED = ["shares", "storage"];
+
+function where() {
+  const [page, item] = location.hash.slice(1).split("/").map((part) => { try { return decodeURIComponent(part); } catch { return ""; } });
+  return [Object.hasOwn(PAGES, page) ? page : "overview", item || ""];
+}
+
+function drawTop(page) {
+  document.title = `${PAGES[page][0]} – RetroLink`;
+  document.getElementById("version").textContent = data.version;
+  document.getElementById("nav").replaceChildren(...Object.entries(PAGES).map(([id, [title]]) => {
+    const link = el("a", { href: `#${id}` }, icon(id), title);
+    if (id === page) link.setAttribute("aria-current", "page");
+    return link;
+  }));
+  top_.replaceChildren(el("h1", {}, PAGES[page][0]), el("span", {}, icon("devices"), data.hostname), el("span", { class: "mono" }, data.ip),
+    el("span", { class: `dot ${reachable ? "good" : "bad"}` }, reachable ? "System online" : "Can't reach RetroLink"));
+}
+
+function draw() {
+  const [page, item] = where();
+  const open = new Set([...main.querySelectorAll("details[open]")].map((node) => node.id));
+  const focus = main.contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
+  drawTop(page);
+  const content = [PAGES[page][1](item)].flat(3).filter(Boolean);
+  main.replaceChildren(page === "overview" && !data.share_password_set ? el("p", { class: "warn" }, icon("warning"), el("span", {}, "Set the share password in ", el("a", { href: "#settings" }, "Settings"), " before you connect your devices.")) : "", ...content);
+  for (const node of main.querySelectorAll("details")) if (open.has(node.id)) node.open = true;
+  if (focus) [...main.querySelectorAll("a")].find((node) => node.getAttribute("href") === focus)?.focus();
+}
+
+const typing = () => main.contains(document.activeElement?.closest("form"));
+
+/* A gentle refresh leaves the page alone when someone has started to fill in a form */
+async function refresh(gentle = false) {
+  [data, live] = await Promise.all([call("overview"), call("live")]);
+  const [page] = where();
+  if (DETAILED.includes(page)) [store, files] = await Promise.all([call("storage"), page === "shares" ? call("files") : files]);
+  if (page === "network") more.network = await call("network");
+  if (page === "logs") more.logs = await call("log_entries", { hours: logView.hours });
+  if (page === "settings") {
+    more.system = await call("system");
+    more.zones ||= await call("timezones");
+  }
+  if (data.nas.length && !Object.keys(systems).length) systems = await call("systems");
+  reachable = true;
+  if (!gentle || !typing()) draw();
+  document.getElementById("version").textContent = data.version;
+}
+
+/* Keeps the numbers current, without disturbing a page with forms on it */
+async function tick() {
+  if (!signedIn || polling || document.hidden) return;
+  const before = reachable;
+  try {
+    live = await call("live");
+    reachable = true;
+  } catch {
+    reachable = false;
+  }
+  if (!signedIn || polling) return;
+  const [page] = where();
+  if (LIVE.includes(page) || page === "devices" && !where()[1]) draw();
+  else if (page === "logs" && reachable) {
+    more.logs = await call("log_entries", { hours: logView.hours }).catch(() => more.logs);
+    if (where()[0] === "logs" && !window.getSelection().toString()) logsPage.fill?.();
+  } else if (before !== reachable) drawTop(page);
+}
+
+async function begin() {
+  await refresh();
+  signedIn = true;
+  document.body.classList.remove("signed-out");
+  watchJob();
+}
+
+function closeJob() {
   jobBox.hidden = true;
   document.body.classList.remove("busy");
+}
+document.getElementById("job-close").addEventListener("click", closeJob);
+window.addEventListener("hashchange", async () => {
+  if (!signedIn) return;
+  draw();
+  if (where()[1] && ["services", "shares", "devices"].includes(where()[0]) && innerWidth < 1200) document.getElementById("panel")?.scrollIntoView();
+  else if (location.hash === "#storage/nas") { const box = document.getElementById("nas-connect"); box.open = true; box.scrollIntoView(); }
+  else window.scrollTo(0, 0);
+  if (!LIVE.includes(where()[0]) && !typing()) try { await refresh(true); } catch { /* the next update tries again */ }
 });
-signOut.addEventListener("click", async () => {
-  try { await call("logout"); } catch { /* signed out either way */ }
-  showLogin();
-});
+setInterval(tick, 5000);
 
-refresh().then(watchJob).catch((error) => {
-  if (signOut.hidden && main.querySelector(".login")) return;
-  main.replaceChildren(el("p", { class: "error" }, error.message));
+applyLook();
+
+/* The start screen. It plays once per browser tab, and any key or click skips it. */
+const boot = document.getElementById("boot");
+const played = new Promise((resolve) => {
+  if (sessionStorage.getItem("booted") || matchMedia("(prefers-reduced-motion: reduce)").matches) return resolve();
+  setTimeout(resolve, 1900);
+  boot.addEventListener("click", resolve, { once: true });
+  document.addEventListener("keydown", resolve, { once: true });
+});
+begin().then(() => true, (error) => {
+  if (main.querySelector(".login")) return true;
+  boot.classList.add("stopped");
+  boot.firstElementChild.replaceChildren(el("p", {}, "?DEVICE NOT PRESENT  ERROR"), el("p", {}, "READY."), el("p", {}, error.message), el("button", { type: "button", onclick: () => location.reload() }, "Try again"));
+  return false;
+}).then(async (good) => {
+  if (!good) return;
+  await played;
+  sessionStorage.setItem("booted", "1");
+  boot.remove();
+  document.getElementById("user")?.focus();
 });

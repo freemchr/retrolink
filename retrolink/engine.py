@@ -5,6 +5,7 @@ import fcntl
 import json
 import os
 import pwd
+import re
 import shutil
 import socket
 import sys
@@ -12,10 +13,11 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import auth, config, dosdisk, nas
+from . import __version__, auth, config, dosdisk, nas
 from .layouts import LAYOUTS, systems
+from .monitor import record
 from .services import SERVICES
-from .services.base import Context, interfaces
+from .services.base import Context, Share, interfaces
 from .system import RetroLinkError, System
 
 LOCK = "/run/lock/retrolink.lock"
@@ -29,6 +31,9 @@ class Engine:
     @property
     def log(self):
         return self.system.log
+
+    def record(self, text):
+        record(self.system, text)
 
     # -- shared helpers ------------------------------------------------------
 
@@ -54,10 +59,11 @@ class Engine:
             raise RetroLinkError(f"Unknown layout '{layout_id}'")
         return LAYOUTS[layout_id]
 
-    def context(self, settings, layouts):
+    def context(self, settings, state=None):
         current = config.load_config(self.system)
+        state = state or config.load_state(self.system)
         return Context(current["storage"], current["user"], socket.gethostname().split(".")[0],
-                       settings, tuple(sorted(layouts)))
+                       settings, tuple(sorted(state["layouts"])), self.shares(state))
 
     def clean(self, service, settings, saved=None):
         known = {setting.key: setting for setting in service.settings}
@@ -174,7 +180,8 @@ class Engine:
             saved = state["services"].get(service_id)
             clean = self.clean(service, settings or {}, saved and saved["settings"])
             layouts = sorted(set(state["layouts"]) | set(service.layouts))
-            ctx = self.context(clean, layouts)
+            after = {**state, "layouts": layouts}
+            ctx = self.context(clean, after)
 
             self.log(f"{'Updating' if saved else 'Installing'} {service.name}")
             self.install_packages(service.packages_for(ctx))
@@ -203,7 +210,7 @@ class Engine:
                 self.log("That did not work, putting the previous configuration back")
                 self.undo_files(undo)
                 self.system.systemctl("daemon-reload", check=False)
-                before = service.units(self.context(self.clean(service, {}, saved["settings"]), layouts)) \
+                before = service.units(self.context(self.clean(service, {}, saved["settings"]), after)) \
                     if saved else {}
                 for unit in service.units(ctx):
                     if before.get(unit):
@@ -221,6 +228,7 @@ class Engine:
             if new_layouts:
                 self.refresh_shares(state)
             self.log(f"{service.name} is ready")
+            self.record(f"{service.title} {'settings changed' if saved else 'installed'}")
             if service.uses_share_password and (
                     service_id == "samba" and not self.samba_has_password()
                     or not state["share_password_set"]):
@@ -234,7 +242,7 @@ class Engine:
             entry = state["services"].get(service_id)
             if not entry:
                 raise RetroLinkError(f"{service.name} is not installed")
-            ctx = self.context(self.clean(service, {}, entry["settings"]), state["layouts"])
+            ctx = self.context(self.clean(service, {}, entry["settings"]), state)
             for unit in service.units(ctx):
                 shared = unit == "avahi-daemon.service"
                 if not shared:
@@ -250,6 +258,7 @@ class Engine:
             self.system.systemctl("daemon-reload", check=False)
             del state["services"][service_id]
             config.save_state(self.system, state)
+            self.record(f"{service.title} removed")
             self.log(f"{service.name} was removed. Your games and saves were not touched.")
 
     def control(self, service_id, action):
@@ -261,24 +270,37 @@ class Engine:
             if not entry:
                 raise RetroLinkError(f"{service.name} is not installed")
             units = [unit for unit, wanted in service.units(
-                self.context(self.clean(service, {}, entry["settings"]), ())).items() if wanted]
+                self.context(self.clean(service, {}, entry["settings"]))).items() if wanted]
             for unit in units:
-                if unit != "avahi-daemon.service":
+                if unit != "avahi-daemon.service":      # other programs use it too
+                    # Stopped means stopped: it also stays off after a restart of the server
+                    if action != "restart":
+                        self.system.systemctl("enable" if action == "start" else "disable", unit)
                     self.system.systemctl(action, unit)
             if action != "stop":
                 self.confirm_running(units)
+            self.record(f"{service.title} {dict(start='started', stop='stopped', restart='restarted')[action]}")
 
-    def refresh_shares(self, state):
-        """Rewrite the Samba shares after the layouts change."""
-        entry = state["services"].get("samba")
-        if not entry:
-            return
-        samba = self.service("samba")
-        ctx = self.context(self.clean(samba, {}, entry["settings"]), state["layouts"])
-        undo = self.put_files(samba.files(ctx), state)
+    def refresh_shares(self, state, changed=None):
+        """Rewrite the shares of Samba and Netatalk. Devices using the changed one are disconnected from it."""
+        undo = []
         try:
-            samba.check(self.system, ctx)
-            self.system.systemctl("reload-or-restart", "smbd.service")
+            for service_id, unit in (("samba", "smbd.service"), ("netatalk", "netatalk.service")):
+                entry = state["services"].get(service_id)
+                if not entry:
+                    continue
+                service = self.service(service_id)
+                ctx = self.context(self.clean(service, {}, entry["settings"]), state)
+                files = {path: content for path, content in service.files(ctx).items()
+                         if self.system.read(path) != content.encode()}
+                if not files:
+                    continue
+                undo += self.put_files(files, state)
+                service.check(self.system, ctx)
+                if self.system.unit_state(unit) == "active":
+                    self.system.systemctl("reload-or-restart", unit)
+                    if changed and service_id == "samba":
+                        self.system.run("smbcontrol", "smbd", "close-share", changed, check=False, quiet=True)
         except RetroLinkError:
             self.undo_files(undo)
             raise
@@ -299,6 +321,99 @@ class Engine:
             config.save_state(self.system, state)
             if not enabled:
                 self.build_layouts("remove", [layout_id])
+            self.record(f"{layout.name} folders turned {'on' if enabled else 'off'}")
+
+    # -- shares --------------------------------------------------------------
+
+    @staticmethod
+    def shares(state):
+        """Everything that can be opened over the network: all of the storage, the layouts, the user's own."""
+        access = state["access"]
+        found = [Share("retrolink", "Everything", "", **{"afp": True, **access.get("retrolink", {})})]
+        found += [Share(name, LAYOUTS[name].name, name, layout=True, **access.get(name, {}))
+                  for name in sorted(state["layouts"])]
+        return tuple(found + [Share(name, name, **share) for name, share in sorted(state["shares"].items())])
+
+    def shared_folder(self, state, folder):
+        """Check a folder that the user wants to share."""
+        if not isinstance(folder, str) or len(folder) > 200 or not re.fullmatch(
+                r"[A-Za-z0-9_][A-Za-z0-9._+()&' -]*(/[A-Za-z0-9_][A-Za-z0-9._+()&' -]*)*", folder) \
+                or any(part != part.strip() for part in folder.split("/")):
+            raise RetroLinkError("Choose a folder inside the storage folder, such as roms/atari")
+        first, _, rest = folder.partition("/")
+        if first == "nas":
+            if rest not in state["nas"]:        # never looked at, as the NAS may be off
+                raise RetroLinkError("There is no NAS with that name")
+            return
+        storage = self.system.path(config.load_config(self.system)["storage"])
+        if not (storage / folder).is_dir() or (storage / folder).resolve() != storage.resolve() / folder:
+            raise RetroLinkError(f"There is no folder {folder}")
+
+    def share_folders(self):
+        """Folders worth offering for a new share."""
+        state = config.load_state(self.system)
+        storage = self.system.path(config.load_config(self.system)["storage"])
+
+        def inside(path, depth):
+            try:
+                with os.scandir(storage / path) as entries:
+                    names = sorted(e.name for e in entries if e.is_dir(follow_symlinks=False) and e.name[0] != ".")
+            except OSError:
+                return
+            for name in names:
+                if not path and name in ("nas", "shares", *LAYOUTS):
+                    continue
+                yield f"{path}{name}"
+                if depth > 1 and (path or name == "roms"):
+                    yield from inside(f"{path}{name}/", depth - 1)
+        return [*(f"nas/{name}" for name in sorted(state["nas"])), *inside("", 3)][:1000]
+
+    def share_add(self, name, folder="", smb=True, afp=True, read_only=False):
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9 _-]{0,22}[A-Za-z0-9])?", name):
+            raise RetroLinkError("Use 1 to 24 letters, digits, spaces, '-' and '_' for the name")
+        with self.changing():
+            state = config.load_state(self.system)
+            if name.lower() in {"global", "homes", "printers", "retrolink", *LAYOUTS,
+                                *(other.lower() for other in state["shares"])}:
+                raise RetroLinkError("That name is already in use")
+            new = f"shares/{name.lower().replace(' ', '-')}"
+            if folder in ("", new):
+                folder = new
+                storage = config.load_config(self.system)["storage"]
+                self.as_user("mkdir", "-p", self.system.path(f"{storage}/{folder}"), quiet=True)
+            self.shared_folder(state, folder)
+            state["shares"][name] = {"folder": folder, "smb": smb is True, "afp": afp is True,
+                                     "read_only": read_only is True}
+            self.refresh_shares(state)
+            config.save_state(self.system, state)
+            self.record(f"Share {name} created")
+
+    def share_change(self, name, smb, afp, read_only):
+        with self.changing():
+            state = config.load_state(self.system)
+            wanted = {"smb": smb is True, "afp": afp is True, "read_only": read_only is True}
+            if name in state["shares"]:
+                state["shares"][name].update(wanted)
+            elif name == "retrolink" or name in state["layouts"]:
+                # Layouts are made of links, which Netatalk can't follow safely
+                state["access"][name] = {**wanted, "afp": wanted["afp"] and name == "retrolink"}
+            else:
+                raise RetroLinkError("There is no share with that name")
+            self.refresh_shares(state, name)
+            config.save_state(self.system, state)
+            title = "Everything" if name == "retrolink" else name
+            using = " and ".join(kind for kind, on in (("SMB", smb), ("AFP", afp)) if on)
+            self.record(f"Share {title}: {using or 'off'}{', read-only' if read_only else ''}")
+
+    def share_remove(self, name):
+        """Stop sharing a folder. The files stay where they are."""
+        with self.changing():
+            state = config.load_state(self.system)
+            if state["shares"].pop(name, None) is None:
+                raise RetroLinkError("There is no share with that name")
+            self.refresh_shares(state, name)
+            config.save_state(self.system, state)
+            self.record(f"Share {name} removed, files kept")
 
     # -- another NAS ---------------------------------------------------------
 
@@ -371,6 +486,7 @@ class Engine:
             state["nas"][name] = entry
             config.save_state(self.system, state)
             self.log(f"{name} is connected")
+            self.record(f"NAS {name} connected ({share} on {host})")
             return name
 
     def nas_problem(self, name, entry, secret):
@@ -401,9 +517,14 @@ class Engine:
         """Disconnect a NAS. Nothing on it is changed."""
         with self.changing():
             state = config.load_state(self.system)
-            self.nas_forget(name, self.nas_entry(state, name))
+            entry = self.nas_entry(state, name)
+            using = [share for share, value in state["shares"].items() if value["folder"] == f"nas/{name}"]
+            if using:
+                raise RetroLinkError(f"Remove these shares first: {', '.join(using)}")
+            self.nas_forget(name, entry)
             del state["nas"][name]
             config.save_state(self.system, state)
+            self.record(f"NAS {name} disconnected")
             self.log(f"{name} was disconnected. Nothing on it was changed.")
 
     def nas_refresh(self, name):
@@ -455,6 +576,17 @@ class Engine:
             state["share_password_set"] = True
             config.save_state(self.system, state)
             self.log("Share password changed")
+            self.record("Share password changed")
+
+    def set_web_user(self, name):
+        if not isinstance(name, str) or not config.WEB_USER_PATTERN.fullmatch(name):
+            raise RetroLinkError("The user name needs 1 to 32 letters, digits, '.', '_', '@' or '-'")
+        with self.changing():
+            state = config.load_state(self.system)
+            if name != state["web_user"]:
+                state["web_user"] = name
+                config.save_state(self.system, state)
+                self.record("Web user name changed")
 
     def set_web_password(self, password):
         if not isinstance(password, str) or not 10 <= len(password) <= 128:
@@ -463,6 +595,7 @@ class Engine:
             state = config.load_state(self.system)
             state["web_password"] = auth.hash_password(password)
             config.save_state(self.system, state)
+            self.record("Web password changed")
 
     # -- information ---------------------------------------------------------
 
@@ -471,24 +604,19 @@ class Engine:
         address = ip_address()
         hostname = socket.gethostname().split(".")[0]
         words = {"host": hostname, "ip": address, "user": current["user"]}
+        wanted = self.wanted_units(current, state)
+        active = self.system.unit_states(sorted({u for units in wanted.values() for u in units}))
         services = []
         for service in SERVICES.values():
             entry = state["services"].get(service.id)
             settings = self.saved_settings(service, entry)
-            units = {}
-            if entry:
-                ctx = Context(current["storage"], current["user"], hostname, settings)
-                units = {unit: self.system.unit_state(unit)
-                         for unit, wanted in service.units(ctx).items() if wanted}
-            states = set(units.values())
+            units = {unit: active[unit] for unit in wanted.get(service.id, ())}
             services.append({
                 "id": service.id, "name": service.name, "summary": service.summary,
                 "group": service.group, "ports": list(service.ports), "insecure": service.insecure,
                 "help": service.help.format(**words), "installed": bool(entry), "units": units,
-                "status": "not installed" if not entry else
-                          "running" if states == {"active"} else
-                          "unknown" if "unknown" in states else
-                          "failed" if "failed" in states else "stopped",
+                "title": service.title, "protocol": service.protocol,
+                "status": self.status(units.values()) if entry else "not installed",
                 "layouts": list(service.layouts),
                 "settings": [{"key": s.key, "label": s.label, "type": s.type, "help": s.help,
                               "choices": list(interfaces() if s.type == "interface" else s.choices),
@@ -507,27 +635,54 @@ class Engine:
         if storage.is_dir():
             usage = shutil.disk_usage(storage)
             disk = {"total": usage.total, "used": usage.total - usage.free, "free": usage.free}
-        return {"hostname": hostname, "ip": address, "storage": current["storage"],
+        return {"version": __version__, "hostname": hostname, "ip": address, "storage": current["storage"],
                 "nas": [{"name": name, **{k: e[k] for k in ("host", "share", "user", "writable", "folders")},
                          "connected": self.system.unit_state(f"{e['unit']}.mount") == "active"}
                         for name, e in sorted(state["nas"].items())],
-                "user": current["user"], "disk": disk, "services": services, "layouts": layouts,
+                "shares": [vars(share) for share in self.shares(state)],
+                "user": current["user"], "web_user": state["web_user"], "disk": disk,
+                "services": services, "layouts": layouts,
                 "share_password_set": state["share_password_set"] and (
                     "samba" not in state["services"] or self.samba_has_password())}
+
+    def wanted_units(self, current, state):
+        """The systemd units each installed service should have running."""
+        found = {}
+        for service_id, entry in state["services"].items():
+            service = SERVICES[service_id]
+            ctx = Context(current["storage"], current["user"], "", self.saved_settings(service, entry))
+            found[service_id] = [unit for unit, wanted in service.units(ctx).items() if wanted]
+        return found
+
+    @staticmethod
+    def status(states):
+        # The shared avahi-daemon keeps running when a service is stopped, so look for any that isn't
+        states = set(states)
+        return "running" if states == {"active"} else "unknown" if "unknown" in states else \
+            "failed" if "failed" in states else "starting" if "activating" in states else "stopped"
+
+    def statuses(self):
+        """Just the state of each installed service, for frequent updates."""
+        wanted = self.wanted_units(config.load_config(self.system), config.load_state(self.system))
+        active = self.system.unit_states(sorted({u for units in wanted.values() for u in units}))
+        return {service: self.status(active[u] for u in units) for service, units in wanted.items()}
 
     @staticmethod
     def saved_settings(service, entry):
         saved = entry["settings"] if entry else {}
         return {s.key: saved.get(s.key, s.default) for s in service.settings}
 
-    def logs(self, service_id, lines=100):
+    def logs(self, service_id, lines=200):
+        if service_id == "retrolink":
+            return self.system.run("journalctl", "-u", "retrolink", "-u", "retrolink-web", "-n", str(lines),
+                                   "--no-pager", "-o", "short", check=False, quiet=True)[1]
         service = self.service(service_id)
         entry = config.load_state(self.system)["services"].get(service_id)
         if not entry:
             raise RetroLinkError(f"{service.name} is not installed")
         if not self.system.has_systemd():
             return "systemd is not running, so there are no logs"
-        units = service.units(self.context(self.saved_settings(service, entry), ()))
+        units = service.units(self.context(self.saved_settings(service, entry)))
         arguments = [part for unit in units for part in ("-u", unit)]
         return self.system.run("journalctl", *arguments, "-n", str(lines), "--no-pager",
                                "-o", "short", check=False, quiet=True)[1]

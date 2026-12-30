@@ -16,6 +16,8 @@ STORAGE_PATTERN = re.compile(r"/[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za
 USER_PATTERN = re.compile(r"[a-z_][a-z0-9_-]{0,31}")
 SYSTEM_DIRS = {"bin", "boot", "dev", "etc", "lib", "lib64", "proc", "root", "run", "sbin",
                "sys", "tmp", "usr", "var"}
+WEB_USER_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._@-]{0,31}")
+WEB_GROUP = "retrolink-web"
 
 
 def _load(system, path, default):
@@ -56,8 +58,8 @@ def save_config(system, config):
 
 
 def load_state(system):
-    return _load(system, STATE, {"services": {}, "layouts": [], "backups": [], "nas": {},
-                                 "web_password": "", "share_password_set": False})
+    return _load(system, STATE, {"services": {}, "layouts": [], "backups": [], "nas": {}, "shares": {}, "access": {},
+                                 "web_user": "admin", "web_password": "", "share_password_set": False})
 
 
 def save_state(system, state):

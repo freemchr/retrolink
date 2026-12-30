@@ -7,7 +7,7 @@ import shutil
 import sys
 
 from . import config
-from .daemon import WEB_GROUP
+from .config import WEB_GROUP
 from .engine import ip_address
 from .system import RetroLinkError
 
@@ -61,7 +61,7 @@ def ensure_user(system, name, comment, home):
                    "--shell", "/usr/sbin/nologin", "--comment", comment, name)
 
 
-def run(engine, storage=None, user=None, port=None):
+def run(engine, storage=None, user=None, port=None, web_user=None):
     system = engine.system
     current = config.load_config(system)
     state = config.load_state(system)
@@ -87,6 +87,9 @@ def run(engine, storage=None, user=None, port=None):
     config.save_config(system, chosen)
 
     if not state["web_password"]:
+        if web_user is None and sys.stdin.isatty():
+            web_user = input(f"User name for the web app [{state['web_user']}]: ").strip()
+        engine.set_web_user(web_user or state["web_user"])
         engine.set_web_password(ask_password("Choose a password for the web app (10 or more characters)"))
 
     system.write("/etc/systemd/system/retrolink.service", DAEMON_UNIT)
@@ -95,7 +98,8 @@ def run(engine, storage=None, user=None, port=None):
     for unit in ("retrolink.service", "retrolink-web.service"):
         system.systemctl("enable", unit)
         system.systemctl("restart", unit)
-    system.log(f"\nRetroLink is ready: http://{ip_address()}:{chosen['web_port']}")
+    system.log(f"\nRetroLink is ready: http://{ip_address()}:{chosen['web_port']}\n"
+               f"Sign in as '{config.load_state(system)['web_user']}'")
 
 
 def ask_password(prompt):

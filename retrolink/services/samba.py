@@ -1,10 +1,10 @@
-from ..layouts import LAYOUTS
 from .base import Service, Setting
 
 
 class Samba(Service):
     id = "samba"
     name = "Windows file sharing (SMB)"
+    title, protocol, device = "Samba", "SMB", ""
     summary = "Shares your games with MiSTer, emulators, PCs and PlayStation 2"
     group = "Emulation and MiSTer"
     ports = ("445/tcp", "139/tcp", "137-138/udp")
@@ -46,27 +46,31 @@ class Samba(Service):
    log file = /var/log/samba/log.%m
    max log size = 1000
    deadtime = 30
+   vfs objects = full_audit
+   full_audit:prefix = %I|%S
+   full_audit:success = openat
+   full_audit:failure = none
+   full_audit:facility = local5
+   full_audit:priority = info
 
-{self.share("retrolink", "Everything", ctx.storage, ctx.user)}"""
-        for layout_id in ctx.layouts:
-            text += "\n" + self.share(layout_id, LAYOUTS[layout_id].name,
-                                      f"{ctx.storage}/{layout_id}", ctx.user, layout=True)
+"""
+        text += "\n".join(self.share(share, ctx) for share in ctx.shares if share.smb)
         return {"/etc/samba/smb.conf": text}
 
     @staticmethod
-    def share(name, comment, path, user, layout=False):
+    def share(share, ctx):
         # Layout links point to ../roms, outside the share, hence "wide links".
         # SMB clients can't create such links because unix extensions are off.
         return f"""\
-[{name}]
-   comment = {comment}
-   path = {path}
-   valid users = {user}
-   force user = {user}
-   read only = no
+[{share.id}]
+   comment = {share.title}
+   path = {ctx.storage}{share.folder and "/"}{share.folder}
+   valid users = {ctx.user}
+   force user = {ctx.user}
+   read only = {"yes" if share.read_only else "no"}
    create mask = 0664
    directory mask = 2775
-""" + ("   wide links = yes\n" if layout else "")
+""" + ("   wide links = yes\n" if share.layout else "")
 
     def units(self, ctx):
         return {"smbd.service": True, "nmbd.service": ctx.settings["legacy"]}

@@ -9,6 +9,7 @@ Ethernet frame and so is its answer:
     59 what to do (request)                 60  data
 """
 
+import json
 import os
 import re
 import shutil
@@ -196,8 +197,9 @@ def describe(path, short):
 class Server:
     """Turns request frames into answer frames. Knows nothing about sockets."""
 
-    def __init__(self, mac, roots, log=print, limit=None):
+    def __init__(self, mac, roots, log=print, limit=None, read_only=False):
         self.mac = mac
+        self.read_only = read_only
         self.drives = {number: Drive(root, limit) for number, root in enumerate(roots, 2)}     # C: is 2
         self.log = log
         self.answers = OrderedDict()    # client: (time, request, answer)
@@ -206,6 +208,9 @@ class Server:
         self.listings = OrderedDict()   # listing number: entries
         self.next_file = self.next_listing = 0
         self.seen = set()
+        self.traffic = {}               # client: [bytes sent to it, bytes received]
+        self.logged = {}                # (client, path, mode): time
+        self.client = b""
 
     def reply(self, frame, now=None):
         """The answer to a frame, or None if it isn't a valid request for this server."""
@@ -233,6 +238,7 @@ class Server:
         if client not in self.seen and len(self.seen) < 256:
             self.seen.add(client)
             self.log(f"DOS PC {client.hex(':')} connected")
+        self.client = client
         code, result = 0, b""
         try:
             answer = action(self, drive, data)
@@ -251,6 +257,10 @@ class Server:
         answer = client + self.mac + frame[12:52] + head + body
         self.answers[client] = (now, frame, answer)
         self.answers.move_to_end(client)
+        if client in self.seen:
+            count = self.traffic.setdefault(client, [0, 0])
+            count[0] += len(answer)
+            count[1] += len(frame)
         if len(self.answers) > 256:
             self.answers.popitem(last=False)
         return answer
@@ -305,11 +315,23 @@ class Server:
         attributes, details = describe(path, short)
         if attributes & FOLDER:
             raise DosError(DENIED)
-        if attributes & READ_ONLY and mode & 3 and result != 2:
+        if (attributes & READ_ONLY or self.read_only) and mode & 3 and result != 2:
             raise DosError(DENIED)
+        self.note(path, "w" if mode & 3 or result > 1 else "r")
         return details + struct.pack("<HHB", self.number(path), result, mode & 0xFF)
 
+    def note(self, path, mode):
+        """Log a file being used, once a minute at most."""
+        key, now = (self.client, path, mode), time.monotonic()
+        if now - self.logged.get(key, -60) >= 60:
+            if len(self.logged) > 1000:
+                self.logged.clear()
+            self.logged[key] = now
+            self.log(f"file|{self.client.hex(':')}|{mode}|{path}")
+
     def create_file(self, drive, raw):
+        if self.read_only:
+            raise DosError(DENIED)
         folder, short, name = drive.find(raw)
         path = os.path.join(folder, name) if name else drive.new(raw)
         if name == "" or name and (os.path.isdir(path) or not os.stat(path).st_mode & 0o200):
@@ -448,6 +470,16 @@ class Server:
                0x1B: find_first, 0x1C: find_next, 0x21: seek_end, 0x2E: open_or_create}
 
 
+def remember(server, folder):
+    """Tell the dashboard when each DOS PC was last heard."""
+    now, moment = time.time(), time.monotonic()
+    clients = {mac.hex(":"): [int(now - (moment - last[0])), *server.traffic.get(mac, (0, 0))]
+               for mac, last in server.answers.items()}
+    temporary = Path(folder) / "clients.new"
+    temporary.write_text(json.dumps(clients))
+    temporary.replace(Path(folder) / "clients.json")
+
+
 def main(arguments):
     if len(arguments) < 3:
         sys.exit("Usage: python3 -m retrolink.etherdfs INTERFACE STORAGE [FOLDER...]")
@@ -460,13 +492,18 @@ def main(arguments):
     with socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(ETHERTYPE)) as link:
         link.bind((interface, ETHERTYPE))
         mac = link.getsockname()[4]
-        server = Server(mac, roots, lambda text: print(text, flush=True), storage)
+        server = Server(mac, roots, lambda text: print(text, flush=True), storage,
+                        bool(os.environ.get("RETROLINK_READ_ONLY")))
         print(f"Serving DOS PCs on {interface} ({mac.hex(':')})", flush=True)
+        folder, written = os.environ.get("RUNTIME_DIRECTORY"), 0
         while True:
             try:
                 answer = server.reply(link.recv(2048))
                 if answer:
                     link.send(answer)
+                    if folder and time.monotonic() - written > 10:
+                        written = time.monotonic()
+                        remember(server, folder)
             except OSError as error:        # such as an unplugged cable
                 print(f"{interface}: {error}", flush=True)
                 time.sleep(1)

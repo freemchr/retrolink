@@ -9,6 +9,7 @@ from .base import BIN, Service, Setting, unit
 class UdpFs(Service):
     id = "udpfs"
     name = "PlayStation 2 network loading (UDPFS)"
+    title, protocol, device = "UDPFS", "PS2", "playstation"
     summary = "Fast game loading for Neutrino and OPL builds with UDPFS or UDPBD"
     group = "PlayStation"
     ports = ("62966/udp",)
@@ -45,6 +46,7 @@ class UdpFs(Service):
 class Ps3NetSrv(Service):
     id = "ps3netsrv"
     name = "PlayStation 3 game server (ps3netsrv)"
+    title, protocol, device = "ps3netsrv", "PS3", "playstation"
     summary = "Streams games and films to a PS3 with webMAN MOD"
     group = "PlayStation"
     ports = ("38008/tcp",)
@@ -82,6 +84,7 @@ class Ps3NetSrv(Service):
 class NetIso(Service):
     id = "netiso"
     name = "Xbox 360 game server (NetISO)"
+    title, protocol, device = "NetISO", "Xbox 360", "xbox"
     summary = "Streams ISO files to a modified Xbox 360 running the NetISO plugin"
     group = "DOS, Windows and Xbox"
     ports = ("4323/tcp",)

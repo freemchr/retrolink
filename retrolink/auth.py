@@ -9,6 +9,7 @@ import threading
 import time
 
 LIFETIME = 12 * 3600
+REMEMBERED = 30 * 24 * 3600
 
 
 def _scrypt(password, salt):
@@ -34,12 +35,13 @@ class Sessions:
         self.clock, self.lock = clock, threading.Lock()
         self.tokens, self.failures, self.blocked_until = {}, 0, 0
 
-    def login(self, password, stored):
-        """Returns a token or None. Slows down after repeated wrong passwords."""
+    def login(self, user, password, stored_user, stored, remember=False):
+        """Returns a token or None. Slows down after repeated wrong attempts."""
         with self.lock:     # also stops parallel guesses
             if self.clock() < self.blocked_until:
                 return None
-            if not verify(password, stored):
+            right = verify(password, stored)        # always checked, so the time taken says nothing
+            if not (isinstance(user, str) and user.strip().casefold() == stored_user.casefold() and right):
                 self.failures += 1
                 if self.failures >= 5:
                     self.blocked_until = self.clock() + min(60, 2 ** (self.failures - 4))
@@ -48,7 +50,7 @@ class Sessions:
             now = self.clock()
             self.tokens = {t: end for t, end in self.tokens.items() if end > now}
             token = secrets.token_urlsafe(32)
-            self.tokens[self.key(token)] = now + LIFETIME
+            self.tokens[self.key(token)] = now + (REMEMBERED if remember else LIFETIME)
             return token
 
     @staticmethod

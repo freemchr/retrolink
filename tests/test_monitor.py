@@ -1,0 +1,175 @@
+import json
+import os
+import unittest
+import unittest.mock
+
+from retrolink import monitor
+from retrolink.system import RetroLinkError
+from tests.test_retrolink import Case
+
+TCP = """  sl  local_address rem_address   st
+   0: 00000000:01BD 00000000:0000 0A 0
+   1: 3301A8C0:01BD 1E01A8C0:C001 01 0
+   2: 3301A8C0:0016 1F01A8C0:C002 01 0
+   3: 0100007F:01BD 0100007F:C003 01 0
+"""
+TCP6 = """  sl  local_address rem_address   st
+   0: 0000000000000000FFFF00003301A8C0:0224 0000000000000000FFFF00003701A8C0:C001 01 0
+"""
+
+
+class MonitorTests(Case):
+    def put(self, path, text):
+        self.system.write(path, text)
+
+    def setUp(self):
+        super().setUp()
+        self.put("/proc/net/route", "Iface Destination Gateway Flags RefCnt Use Metric Mask\n"
+                                    "eth0 00000000 0101A8C0 0003 0 0 0 00000000\n")
+        self.put("/proc/net/arp", "IP HW Flags Address Mask Device\n"
+                                  "192.168.1.30 0x1 0x2 aa:bb:cc:00:00:30 * eth0\n")
+        self.put("/proc/meminfo", "MemTotal: 2000 kB\nMemFree: 1 kB\nMemAvailable: 1500 kB\n")
+        self.put("/proc/uptime", "3600.5 100.0\n")
+        self.traffic(1000, 500, "cpu 100 0 0 900 0 0 0 0")
+        self.put("/proc/net/tcp", TCP)
+        self.put("/proc/net/tcp6", TCP6)
+        self.monitor = monitor.Monitor(self.system)
+
+    def traffic(self, received, sent, cpu):
+        self.put("/proc/net/dev", f"x\ny\n  eth0: {received} 0 0 0 0 0 0 0 {sent} 0 0 0 0 0 0 0\n")
+        self.put("/proc/stat", cpu + "\ncpu0 1\n")
+
+    def test_measurements(self):
+        self.monitor.sample(1000)
+        self.assertEqual(self.monitor.describe()["history"], [])
+        self.traffic(3000, 10500, "cpu 125 0 0 975 0 0 0 0")
+        self.monitor.sample(1010)
+        found = self.monitor.describe()
+        self.assertEqual(found["history"], [[1010, 1000, 200]])
+        self.assertEqual((found["cpu"], found["uptime"], found["temperature"]), (25, 3600, None))
+        self.assertEqual(found["memory"], {"total": 2048000, "used": 512000})
+
+    def test_devices(self):
+        self.put(monitor.DOS_CLIENTS, json.dumps({"02:00:00:00:00:01": [990, 5, 6], "02:00:00:00:00:02": [10, 0, 0],
+                                                   "bad": [990, 0, 0]}))
+        self.monitor.sample(1000)
+        found = {d["key"]: d for d in self.monitor.describe()["devices"]}
+        self.assertEqual({k: (d["ip"], d["services"], d["kind"]) for k, d in found.items()}, {
+            "aa:bb:cc:00:00:30": ("192.168.1.30", ["samba"], "other"),
+            "192.168.1.55": ("192.168.1.55", ["netatalk"], "mac"),
+            "02:00:00:00:00:01": ("", ["etherdfs"], "dos")})
+        self.monitor.name_device("aa:bb:cc:00:00:30", "MiSTer", "mister")
+        self.put("/proc/net/tcp", "")
+        self.monitor.sample(1010)
+        again = monitor.Monitor(self.system).devices["aa:bb:cc:00:00:30"]
+        self.assertEqual((again["name"], again["kind"]), ("MiSTer", "mister"))
+        self.assertFalse(next(d for d in self.monitor.describe()["devices"] if d["name"])["online"])
+        for bad in (("nope", "x", "mac"), ("192.168.1.55", "a\nb", "mac"), ("192.168.1.55", "x", "toaster")):
+            with self.assertRaises(RetroLinkError):
+                self.monitor.name_device(*bad)
+
+    def test_untrusted_client_file_cannot_block_or_mislead(self):
+        path = self.system.path(monitor.DOS_CLIENTS)
+        path.parent.mkdir(parents=True)
+        os.mkfifo(path)
+        self.assertEqual(self.monitor.dos_clients(0), {})
+        path.unlink()
+        path.symlink_to("/etc/passwd")
+        self.assertEqual(self.monitor.dos_clients(0), {})
+
+    def test_traffic_per_device(self):
+        line = "0 0 192.168.1.5:{} {}:49153 cubic bytes_sent:1 bytes_acked:{} bytes_received:7\n"
+        def go(sent, now):
+            output = line.format(445, "192.168.1.30", sent) + line.format(22, "192.168.1.30", 10 ** 9)
+            with unittest.mock.patch.object(self.system, "run", return_value=(0, output)):
+                self.monitor.sample(now)
+            return next(d for d in self.monitor.describe()["devices"] if d["ip"] == "192.168.1.30")
+        go(1000, 1000)
+        found = go(51000, 1010)
+        self.assertEqual((found["sent"], found["received"], found["rate"]), (51000, 7, 5000))
+
+    def test_space_by_folder(self):
+        for path, amount in (("roms/atari/st/a.st", 9000), ("saves/x", 100), ("nas/syno/big", 90000)):
+            (self.storage / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.storage / path).write_bytes(b"x" * amount)
+        (self.storage / "mister").symlink_to("roms")
+        found = self.monitor.read_usage()
+        self.assertEqual((set(found["folders"]), set(found["platforms"])), ({"roms", "saves"}, {"atari"}))
+
+    def test_file_events(self):
+        event = monitor.Monitor.file_event
+        self.assertEqual(event("smbd_audit", "::ffff:192.168.1.30|mister|openat|ok|w|games/a|b.st", "/s"),
+                         {"action": "written", "file": "games/a|b.st", "share": "mister", "client": "192.168.1.30"})
+        self.assertIsNone(event("smbd_audit", "1.2.3.4|mister|openat|ok|r|.", "/s"))
+        self.assertEqual(event("vsftpd", '[retro] OK DOWNLOAD: Client "1.2.3.4", "/roms/x", 5 bytes', "/s")["file"], "roms/x")
+        self.assertEqual(event("retrolink-dos", "file|aa:bb|r|/s/dos/A.TXT", "/s")["file"], "dos/A.TXT")
+        self.assertIsNone(event("vsftpd", "CONNECT", "/s"))
+
+    def test_add_device(self):
+        self.monitor.add_device("192.168.1.30", "MiSTer", "mister")
+        self.assertIn("aa:bb:cc:00:00:30", self.monitor.devices)
+        for bad in (("x", "a", "mac"), ("192.168.1.30", "again", "mac"), ("192.168.1.9", "a", "toaster")):
+            with self.assertRaises(RetroLinkError):
+                self.monitor.add_device(*bad)
+        self.assertEqual(len(self.monitor.devices), 1)
+
+    def test_shares(self):
+        self.engine.install("samba")
+        self.engine.install("netatalk")
+        smb, afp = self.root / "etc/samba/smb.conf", self.root / "etc/netatalk/afp.conf"
+        self.assertIn("[retrolink]", smb.read_text())
+        self.engine.share_add("Transfer Box", read_only=True)
+        for text in (smb.read_text(), afp.read_text()):
+            self.assertIn("path = /srv/retrolink/shares/transfer-box", text.split("[Transfer Box]")[1])
+            self.assertIn("read only = yes", text.split("[Transfer Box]")[1])
+            self.assertNotIn("read only = yes", text.split("[Transfer Box]")[0])
+        self.engine.share_change("Transfer Box", True, False, False)
+        self.assertNotIn("read only = yes", smb.read_text())
+        self.assertNotIn("Transfer Box", afp.read_text())
+        self.engine.share_change("retrolink", False, True, True)
+        self.assertNotIn("[retrolink]", smb.read_text())
+        self.assertIn("read only = yes", afp.read_text().split("[RetroLink]")[1])
+        self.assertIn("Transfer Box", smb.read_text())
+        for bad in ("transfer box", "global", "mister", "a]\nx", "", "../x", None):
+            with self.assertRaises(RetroLinkError):
+                self.engine.share_add(bad)
+        self.engine.share_remove("Transfer Box")
+        self.assertNotIn("Transfer", smb.read_text() + afp.read_text())
+        self.assertTrue((self.storage / "shares/transfer-box").exists())
+
+    def test_share_an_existing_folder(self):
+        self.engine.install("samba")
+        (self.storage / "roms/atari/st").mkdir(parents=True, exist_ok=True)
+        (self.storage / "sneaky").symlink_to("/etc")
+        self.assertIn("roms/atari/st", self.engine.share_folders())
+        self.assertNotIn("sneaky", self.engine.share_folders())
+        self.engine.share_add("Atari", "roms/atari/st")
+        self.assertIn("path = /srv/retrolink/roms/atari/st\n", (self.root / "etc/samba/smb.conf").read_text())
+        for bad in ("../etc", "/etc", "roms/../..", "sneaky", "nope", "nas/x", "nas/../roms", "roms/%U", "a\nb", "roms ", 5):
+            with self.assertRaises(RetroLinkError, msg=bad):
+                self.engine.share_add("Bad", bad)
+
+    def test_layout_share_access(self):
+        self.engine.install("samba")
+        self.engine.set_layout("mister", True)
+        self.engine.share_change("mister", True, True, True)
+        self.assertIn("read only = yes", (self.root / "etc/samba/smb.conf").read_text().split("[mister]")[1])
+        self.assertEqual([s["afp"] for s in self.engine.overview()["shares"] if s["id"] == "mister"], [False])
+
+    def test_missing_information_is_not_invented(self):
+        for path in ("net/route", "net/dev", "stat", "meminfo", "uptime", "net/tcp", "net/tcp6", "net/arp"):
+            self.system.delete("/proc/" + path)
+        self.monitor.sample(1000)
+        found = self.monitor.describe()
+        self.assertEqual([found[k] for k in ("cpu", "memory", "temperature", "uptime", "network")], [None] * 5)
+
+    def test_activity(self):
+        self.engine.install("ftp")
+        self.engine.control("ftp", "stop")
+        self.assertEqual([a["text"] for a in monitor.activity(self.system)], ["FTP stopped", "FTP installed"])
+        self.assertIn(["systemctl", "disable", "vsftpd.service"], [c for c, _ in self.system.commands])
+        self.assertEqual(self.engine.statuses(), {"ftp": "running"})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -10,6 +10,17 @@ BIN = "/opt/retrolink/bin"
 
 
 @dataclass(frozen=True)
+class Share:
+    id: str             # its name on the network
+    title: str
+    folder: str         # inside the storage folder, "" for all of it
+    smb: bool = True
+    afp: bool = False
+    read_only: bool = False
+    layout: bool = False
+
+
+@dataclass(frozen=True)
 class Setting:
     key: str
     label: str
@@ -59,10 +70,13 @@ class Context:
     hostname: str
     settings: dict
     layouts: tuple = ()
+    shares: tuple = ()       # of Share
 
 
 class Service:
     id = name = summary = group = ""
+    title = protocol = ""    # short forms for tables
+    device = ""              # the kind of device that uses it, if there is only one
     ports = ()               # shown to the user, e.g. "445/tcp"
     packages = ()
     settings = ()

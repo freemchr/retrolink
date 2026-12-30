@@ -13,13 +13,13 @@ import socketserver
 import threading
 import time
 
-from . import auth, config, dosdisk, nas
+from . import auth, config, dosdisk, manage, nas
 from .engine import Engine
 from .layouts import systems
+from .monitor import Monitor, record
 from .system import RetroLinkError, System
 
 SOCKET = "/run/retrolink/api.sock"
-WEB_GROUP = "retrolink-web"
 MAX_REQUEST = 64 * 1024
 
 
@@ -46,6 +46,7 @@ class Api:
         self.engine = engine_for(lambda line: None)
         self.sessions = auth.Sessions()
         self.job, self.lock = None, threading.Lock()
+        self.monitor = Monitor(self.engine.system)
 
     def start(self, title, action):
         with self.lock:
@@ -61,6 +62,8 @@ class Api:
                 job.error, job.status = str(exc), "failed"
             except Exception as exc:    # keep the service alive, but show the cause
                 job.error, job.status = f"Unexpected problem: {exc!r}", "failed"
+            if job.status == "failed":
+                record(self.engine.system, f"{title}: {job.error}", "bad")
         threading.Thread(target=work, daemon=True).start()
         return job.describe()
 
@@ -68,11 +71,13 @@ class Api:
         if not isinstance(params, dict):
             raise RetroLinkError("Bad request")
         if method == "login":
-            stored = config.load_state(self.engine.system)["web_password"]
-            found = self.sessions.login(params.get("password"), stored)
+            state = config.load_state(self.engine.system)
+            remember = params.get("remember") is True
+            found = self.sessions.login(params.get("user"), params.get("password"), state["web_user"],
+                                        state["web_password"], remember)
             if not found:
-                raise RetroLinkError("Wrong password, or too many attempts. Wait a moment and try again.")
-            return {"token": found}
+                raise RetroLinkError("Wrong user name or password, or too many attempts. Wait a moment and try again.")
+            return {"token": found, "remember": remember}
         if not self.sessions.valid(token):
             raise PermissionError
         handler = getattr(self, f"do_{method}", None) if isinstance(method, str) else None
@@ -90,6 +95,82 @@ class Api:
 
     def do_overview(self, token):
         return self.engine.overview()
+
+    def do_live(self, token):
+        return {**self.monitor.describe(), "statuses": self.engine.statuses()}
+
+    def do_device_save(self, token, key, name, kind):
+        self.monitor.name_device(key, name, kind)
+
+    def do_device_add(self, token, address, name, kind):
+        self.monitor.add_device(address, name, kind)
+
+    def do_storage(self, token):
+        return self.monitor.storage()
+
+    def do_measure(self, token):
+        self.monitor.look_again.set()
+
+    def do_check_drives(self, token):
+        def work(engine):
+            with engine.changing():
+                engine.install_packages(("smartmontools",))
+            self.monitor.drives = self.monitor.read_drives()
+        return self.start("Turning on drive health checks", work)
+
+    def do_system(self, token):
+        return manage.information(self.engine.system)
+
+    def do_timezones(self, token):
+        return manage.timezones()
+
+    def do_system_save(self, token, hostname, timezone, port):
+        return self.start("Saving settings", lambda engine: manage.save(engine, hostname, timezone, port))
+
+    def do_restart(self, token):
+        return self.start("Restarting the server", manage.restart)
+
+    def do_updates(self, token):
+        return self.start("Checking for updates", manage.updates)
+
+    def do_updates_install(self, token):
+        return self.start("Installing updates", manage.install_updates)
+
+    def do_backup(self, token):
+        return manage.backup(self.engine, self.monitor.devices)
+
+    def do_restore(self, token, backup):
+        return self.start("Restoring settings", lambda engine: manage.restore(engine, self.monitor, backup))
+
+    def do_network(self, token):
+        return manage.network(self.engine.system)
+
+    def do_diagnose(self, token):
+        return self.start("Running diagnostics", manage.diagnose)
+
+    def do_log_entries(self, token, hours):
+        return manage.log_entries(self.engine, hours)
+
+    def do_sign_out_everyone(self, token):
+        self.sessions.logout()
+
+    def do_files(self, token):
+        return self.monitor.files()
+
+    def do_share_folders(self, token):
+        return self.engine.share_folders()
+
+    def do_share_add(self, token, name, folder, smb, afp, read_only):
+        return self.start("Creating the share", lambda engine: engine.share_add(name, folder, smb, afp, read_only))
+
+    def do_share_change(self, token, name, smb, afp, read_only):
+        return self.start("Changing the share", lambda engine: engine.share_change(name, smb, afp, read_only))
+
+    def do_share_remove(self, token, name):
+        return self.start("Removing the share", lambda engine: engine.share_remove(name))
+
+    def do_device_forget(self, token, key):
+        self.monitor.forget_device(key)
 
     def do_job(self, token):
         return self.job.describe() if self.job else None
@@ -149,10 +230,13 @@ class Api:
     def do_share_password(self, token, password):
         self.engine.set_share_password(password)
 
-    def do_web_password(self, token, current, password):
+    def do_web_login(self, token, current, user, password):
+        """Change how to sign in here. An empty password keeps the one there is."""
         if not auth.verify(current, config.load_state(self.engine.system)["web_password"]):
             raise RetroLinkError("The current password is wrong")
-        self.engine.set_web_password(password)
+        self.engine.set_web_user(user)
+        if password:
+            self.engine.set_web_password(password)
         self.sessions.logout()
 
 
@@ -183,7 +267,7 @@ class Handler(socketserver.StreamRequestHandler):
 class Server(socketserver.ThreadingUnixStreamServer):
     daemon_threads = True
 
-    def __init__(self, path, api, group=WEB_GROUP):
+    def __init__(self, path, api, group=config.WEB_GROUP):
         self.api = api
         if os.path.exists(path):
             os.unlink(path)
@@ -198,4 +282,7 @@ class Server(socketserver.ThreadingUnixStreamServer):
 
 
 def main():
-    Server(SOCKET, Api()).serve_forever()
+    api = Api()
+    for work in (api.monitor.run, api.monitor.run_slowly):
+        threading.Thread(target=work, daemon=True).start()
+    Server(SOCKET, api).serve_forever()

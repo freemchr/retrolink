@@ -30,7 +30,8 @@ def parser():
     add("setup", "first-time setup, or change the web port",
         ("--storage", {"help": "folder for games and saves"}),
         ("--user", {"help": "user who owns the files"}),
-        ("--port", {"type": int, "help": "port for the web app"}))
+        ("--port", {"type": int, "help": "port for the web app"}),
+        ("--web-user", {"help": "user name for the web app (default: admin)"}))
     add("install", "install a service or change its settings", service,
         ("settings", {"nargs": "*", "metavar": "name=value"}))
     add("remove", "remove a service (keeps your games)", service)
@@ -55,7 +56,8 @@ def parser():
         ("--writable", {"action": "store_true", "help": "let devices change files on the NAS"}))
     add("nas-scan", "look for new games folders on a NAS", name)
     add("nas-remove", "disconnect a NAS (changes nothing on it)", name)
-    add("password", "change a password", ("which", {"choices": ("share", "web")}))
+    add("password", "change a password", ("which", {"choices": ("share", "web")}),
+        ("--user", {"help": "also change the web app's user name"}))
     add("daemon", "run the background service (used by systemd)")
     add("web", "run the web app (used by systemd)", ("--port", {"type": int, "default": 8480}))
     return top
@@ -130,6 +132,8 @@ def dispatch(args):
         if args.which == "share":
             engine.set_share_password(setup.ask_password("New share password"))
         else:
+            if args.user:
+                engine.set_web_user(args.user)
             engine.set_web_password(setup.ask_password("New web password"))
             engine.system.systemctl("try-restart", "retrolink.service")
             print("Web password changed")

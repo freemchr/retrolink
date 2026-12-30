@@ -114,7 +114,7 @@ def scan(root, share="", depth=3, seconds=40):
 
     if not os.access(root, os.R_OK | os.X_OK):
         raise OSError(f"{root} can't be read")
-    next(os.scandir(root), None)        # raises a clear error if the NAS doesn't answer
+    os.listdir(root)        # raises a clear error if the NAS does not answer
     visit(root, share, 0)
     return sorted(found, key=lambda f: (not f["system"], f["folder"].lower()))[:200]
 
@@ -167,7 +167,7 @@ def check(name, host, share):
     if not isinstance(name, str) or not NAME.fullmatch(name):
         raise RetroLinkError("The short name needs 1 to 8 lower-case letters and digits, such as synology")
     if not isinstance(host, str) or not HOST.fullmatch(host):
-        raise RetroLinkError("Enter the NAS address, such as 192.168.1.20")
+        raise RetroLinkError("Enter the NAS address, such as 192.168.1.10")
     if not isinstance(share, str) or not SHARE.fullmatch(share) or share != share.strip():
         raise RetroLinkError("Choose a shared folder")
 

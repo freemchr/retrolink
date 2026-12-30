@@ -7,18 +7,32 @@
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
-<header>
-  <h1><img src="/icon.svg" alt="" width="32" height="32">RetroLink</h1>
-  <button id="sign-out" class="quiet" hidden>Sign out</button>
-</header>
-<main id="main" aria-live="off"><p>Loading…</p></main>
+<body class="signed-out">
+<div id="boot" role="status" aria-label="Loading RetroLink"><div aria-hidden="true">
+  <p class="title">**** RETROLINK 64 BASIC V2 ****</p>
+  <p class="title">64K RAM SYSTEM  38911 BASIC BYTES FREE</p>
+  <p>READY.</p>
+  <p class="typed">LOAD "RETROLINK",8,1</p>
+  <p class="late one">SEARCHING FOR RETROLINK</p>
+  <p class="late two">LOADING</p>
+  <p class="late three">READY.</p>
+  <p class="late three">RUN</p>
+</div></div>
+<aside id="side">
+  <div class="brand"><img src="/logo.svg" alt="RetroLink" width="180" height="28"><small>Administration panel <span id="version"></span></small></div>
+  <nav id="nav" aria-label="Pages"></nav>
+</aside>
+<div id="page">
+  <header id="top"></header>
+  <main id="main" tabindex="-1"></main>
+</div>
 <section id="job" aria-label="Progress" hidden>
   <div class="job-head"><strong id="job-title" role="status"></strong><button id="job-close" class="quiet">Close</button></div>
   <p id="job-error" role="alert"></p>
   <pre id="job-log" tabindex="0"></pre>
 </section>
 <noscript>RetroLink's web app needs JavaScript. You can also use the 'retrolink' command.</noscript>
+<script src="/icons.js" defer></script>
 <script src="/app.js" defer></script>
 </body>
 </html>

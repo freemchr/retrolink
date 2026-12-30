@@ -95,6 +95,16 @@ class System:
             return
         self.run("systemctl", *args, check=check)
 
+    def unit_states(self, units):
+        """The state of many units with one command."""
+        if not units:
+            return {}
+        if not self.has_systemd():
+            return dict.fromkeys(units, "unknown")
+        lines = self.run("systemctl", "is-active", *units, check=False, quiet=True)[1].splitlines()
+        return dict(zip(units, lines, strict=True)) if len(lines) == len(units) \
+            else {unit: self.unit_state(unit) for unit in units}
+
     def unit_state(self, unit):
         if not self.has_systemd():
             return "unknown"
