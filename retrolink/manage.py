@@ -280,8 +280,10 @@ def log_entries(engine, hours, limit=1000):
                           "text": message[:1000]})
         except (ValueError, KeyError, TypeError):
             continue
+    cleared = config.load_state(system)["logs_cleared"]
     start = time.time() - hours * 3600
     found += [{"time": a["time"], "level": "error" if a["level"] == "bad" else "info", "source": "Activity",
                "text": a["text"]} for a in activity(system, 500) if a["time"] >= start]
+    found = [entry for entry in found if entry["time"] > cleared]
     found.sort(key=lambda entry: -entry["time"])
     return found[:limit]

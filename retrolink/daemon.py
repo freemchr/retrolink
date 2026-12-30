@@ -143,13 +143,16 @@ class Api:
         return self.start("Restoring settings", lambda engine: manage.restore(engine, self.monitor, backup))
 
     def do_network(self, token):
-        return manage.network(self.engine.system)
+        return {**manage.network(self.engine.system), "stopped": self.engine.why_stopped()}
 
     def do_diagnose(self, token):
         return self.start("Running diagnostics", manage.diagnose)
 
     def do_log_entries(self, token, hours):
         return manage.log_entries(self.engine, hours)
+
+    def do_log_clear(self, token, cleared):
+        self.engine.clear_logs(cleared is True)
 
     def do_sign_out_everyone(self, token):
         self.sessions.logout()
@@ -258,6 +261,9 @@ class Api:
     def do_nas_remove(self, token, name):
         return self.start("Disconnecting the NAS", lambda engine: engine.nas_remove(name))
 
+    def do_nas_change(self, token, name, writable):
+        return self.start("Changing the NAS", lambda engine: engine.nas_change(name, writable is True))
+
     def do_nas_assign(self, token, name, folder, system):
         self.engine.nas_assign(name, folder, system)
 
@@ -277,6 +283,9 @@ class Api:
 
     def do_share_password(self, token, password):
         self.engine.set_share_password(password)
+
+    def do_share_login(self, token, user, password):
+        return self.start("Changing the share sign-in", lambda engine: engine.set_share_login(user, password))
 
     def do_web_login(self, token, current, user, password):
         """Change how to sign in here. An empty password keeps the one there is."""

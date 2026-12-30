@@ -61,7 +61,8 @@ class Samba(Service):
    log file = /var/log/samba/log.%m
    max log size = 1000
    deadtime = 30
-{limits}{fruit}   vfs objects = full_audit{" catia fruit streams_xattr" if mac else ""}
+{limits}   veto files = /@eaDir/#recycle/
+{fruit}   vfs objects = full_audit{" catia fruit streams_xattr" if mac else ""}
    full_audit:prefix = %I|%S
    full_audit:success = openat
    full_audit:failure = none

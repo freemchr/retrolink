@@ -247,3 +247,10 @@ button.plain { min-height: 0; padding: .15rem .4rem; margin-left: -.4rem; backgr
 .dot.live::before { animation: flash 1.6s ease-in-out infinite; } @keyframes flash { 50% { opacity: .2; } } @media (prefers-reduced-motion: reduce) { .dot.live::before { animation: none; } }
 .count { font-size: 1.25rem; flex-wrap: wrap; line-height: 1.7rem; padding-top: .25rem; } .count span { white-space: nowrap; }
 .machine.done { border-color: var(--teal); } .machine:has(.bad) { border-color: var(--red); }
+.below { margin: .9rem 0 0; }
+/* Logs: fixed columns, so that they line up on every page */
+table.logs { table-layout: fixed; } .logs th:nth-child(1) { width: 13.5rem; } .logs th:nth-child(2) { width: 7rem; } .logs th:nth-child(3) { width: 9rem; }
+.logs td { vertical-align: middle; line-height: 1.4; } .logs td .mono { font: inherit; font-variant-numeric: tabular-nums; } .logs td:first-child .mono { white-space: nowrap; }
+.logs button.plain, .logs button.plain:hover { display: block; width: 100%; margin: 0; padding: 0; background: none; border: 0; line-height: inherit; overflow-wrap: anywhere; } .logs tbody tr:hover { background: var(--raised); }
+@media (max-width: 560px) { .logs th:nth-child(1) { width: 6.5rem; } .logs th:nth-child(2) { width: 5.5rem; } .logs td:first-child .mono { white-space: normal; } }
+.toolbar > div.buttons:last-child { flex: 0 1 auto; margin-left: auto; }

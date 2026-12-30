@@ -1,6 +1,7 @@
 import os
 import struct
 import unittest
+from unittest import mock
 
 from retrolink import nas
 from retrolink.system import RetroLinkError
@@ -77,6 +78,56 @@ class NasTests(Case):
         self.assertTrue((local.parent / "synolog2").is_symlink())
         self.engine.nas_remove("synology")
         self.assertEqual(sorted(p.name for p in local.parent.iterdir()), ["synology"])
+
+    def test_links_people_made_are_kept(self):
+        mine = self.storage / "dos/DOSGAMES"
+        mine.parent.mkdir(parents=True)
+        mine.symlink_to(self.nas / "Games/MSDOS")
+        self.add()
+        self.engine.nas_refresh("synology")
+        self.assertTrue((mine / "d.zip").exists())
+        self.engine.nas_remove("synology")
+        self.assertTrue(mine.is_symlink())
+        self.assertFalse(os.path.lexists(self.storage / "dos/synology"))
+
+    def test_access_can_change_later(self):
+        self.add()
+        unit = self.root / "etc/systemd/system/srv-retrolink-nas-synology.mount"
+        for writable, option in ((True, "Options=rw,"), (False, "Options=ro,")):
+            with mock.patch.object(self.system, "unit_state", return_value="inactive"):
+                self.engine.nas_change("synology", writable)
+            self.assertIn(option, unit.read_text())
+            self.assertIs(self.engine.overview()["nas"][0]["writable"], writable)
+        with self.assertRaises(RetroLinkError):
+            self.engine.nas_change("other", True)
+        before = unit.read_text()
+        with self.assertRaisesRegex(RetroLinkError, "using the NAS"):     # still connected
+            self.engine.nas_change("synology", True)
+        self.assertEqual(unit.read_text(), before)
+
+    def test_share_login_can_be_renamed(self):
+        self.engine.install("samba")
+        self.add()
+        self.engine.set_share_login("newname", "secret12")
+        smb = (self.root / "etc/samba/smb.conf").read_text()
+        self.assertIn("valid users = newname", smb)
+        self.assertIn("veto files = /@eaDir/#recycle/", smb)
+        self.assertIn("uid=newname", (self.root / "etc/systemd/system/srv-retrolink-nas-synology.mount").read_text())
+        self.assertEqual(self.engine.overview()["user"], "newname")
+        self.assertNotIn("secret12", str([command for command, _ in self.system.commands]))
+        for bad in ("root", "Has Space", "nobody", None):
+            with self.assertRaises(RetroLinkError):
+                self.engine.set_share_login(bad, "secret12")
+
+    def test_failed_rename_puts_everything_back(self):
+        self.engine.install("samba")
+        before = (self.root / "etc/samba/smb.conf").read_text()
+        user = self.engine.overview()["user"]
+        with mock.patch.object(self.engine, "store_share_password", side_effect=RetroLinkError("no")), \
+                self.assertRaises(RetroLinkError):
+            self.engine.set_share_login("newname", "secret12")
+        self.assertEqual((self.root / "etc/samba/smb.conf").read_text(), before)
+        self.assertEqual(self.engine.overview()["user"], user)
 
     def test_bad_input_is_refused(self):
         for bad in ({"name": "../x"}, {"name": "Toolongname"}, {"host": "a b"}, {"host": "x/y"}, {"host": "-x"},

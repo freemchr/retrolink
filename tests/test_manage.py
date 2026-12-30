@@ -47,6 +47,30 @@ class ManageTests(Case):
         self.assertIn(["timedatectl", "set-timezone", "Australia/Sydney"], commands)
         self.assertIn("127.0.1.1\tNewName\n", (self.root / "etc/hosts").read_text())
 
+    def test_logs_can_be_cleared_and_shown_again(self):
+        self.engine.record("Something happened")
+        self.assertEqual(len(manage.log_entries(self.engine, 24)), 1)
+        self.engine.clear_logs(True)
+        self.assertEqual(manage.log_entries(self.engine, 24), [])
+        self.assertTrue(self.engine.overview()["logs_cleared"])
+        self.engine.clear_logs(False)
+        self.assertEqual(len(manage.log_entries(self.engine, 24)), 1)
+
+    def test_reasons_for_stopped_services(self):
+        self.engine.install("samba")
+        self.assertEqual(self.engine.why_stopped(), {})
+        real = self.system.run
+        for status, enabled, reason in (("inactive", "disabled", "Installed, switched off"),
+                                        ("inactive", "enabled", "Installed, but stopped by itself"),
+                                        ("failed", "enabled", "Stopped working: no room")):
+            def run(*command, status=status, enabled=enabled, **kwargs):
+                if command[:2] == ("systemctl", "is-enabled"):
+                    return 1, enabled
+                return (0, "no room") if command[0] == "journalctl" else real(*command, **kwargs)
+            with mock.patch.object(self.system, "run", run), mock.patch.object(
+                    self.system, "unit_states", lambda units, status=status: dict.fromkeys(units, status)):
+                self.assertEqual(self.engine.why_stopped(), {"samba": reason})
+
     def test_log_entries(self):
         self.engine.install("samba")
         lines = [{"MESSAGE": "bad thing", "PRIORITY": "3", "_SYSTEMD_UNIT": "smbd.service"},

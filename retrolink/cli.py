@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 
-from . import NAME, __version__, setup
+from . import NAME, __version__, config, setup
 from .dosdisk import CARDS, SIZES
 from .engine import Engine
 from .layouts import LAYOUTS
@@ -55,9 +55,11 @@ def parser():
     add("nas-add", "use the games on a NAS", name, host, ("share", {"help": "shared folder"}), user,
         ("--writable", {"action": "store_true", "help": "let devices change files on the NAS"}))
     add("nas-scan", "look for new games folders on a NAS", name)
+    add("nas-access", "choose whether devices can change files on a NAS", name,
+        ("access", {"choices": ("read-only", "writable")}))
     add("nas-remove", "disconnect a NAS (changes nothing on it)", name)
     add("password", "change a password", ("which", {"choices": ("share", "web")}),
-        ("--user", {"help": "also change the web app's user name"}))
+        ("--user", {"help": "also change the user name"}))
     add("daemon", "run the background service (used by systemd)")
     add("web", "run the web app (used by systemd)", ("--port", {"type": int, "default": 8480}))
     return top
@@ -126,11 +128,14 @@ def dispatch(args):
                        args.writable)
     elif args.command == "nas-scan":
         engine.nas_refresh(args.name)
+    elif args.command == "nas-access":
+        engine.nas_change(args.name, args.access == "writable")
     elif args.command == "nas-remove":
         engine.nas_remove(args.name)
     elif args.command == "password":
         if args.which == "share":
-            engine.set_share_password(setup.ask_password("New share password"))
+            engine.set_share_login(args.user or config.load_config(engine.system)["user"],
+                                   setup.ask_password("New share password"))
         else:
             if args.user:
                 engine.set_web_user(args.user)

@@ -184,7 +184,7 @@ function overviewPage() {
 }
 
 const UNCOUNTED = { tnfs: "FujiNet mostly uses UDP, which has no connections to count", udpfs: "This protocol has no connections to count" };
-const clientCount = (service) => UNCOUNTED[service.id] ? el("span", { class: "soft", title: UNCOUNTED[service.id] }, "Not counted") : String(live.clients[service.id] || 0);
+const clientCount = (service) => UNCOUNTED[service.id] ? el("span", { class: "soft", title: UNCOUNTED[service.id] }, "–") : String(live.clients[service.id] || 0);
 const deviceName = (device) => device.name || device.ip || device.key;
 const deviceStatus = (device) => device.online ? el("span", { class: "dot good" }, "Online") : el("span", { class: "dot off" }, device.seen ? `Seen ${when(device.seen)}` : "Never connected");
 
@@ -386,17 +386,20 @@ function nasRow(nas) {
     }));
     return el("div", { class: "row" }, el("label", { for: id }, folder.folder || nas.share, el("span", { class: "soft" }, ` (${folder.items} ${folder.items === 1 ? "item" : "items"})`)), select);
   };
+  const access = () => {
+    if (nas.writable || confirm(`Let devices change and delete files on ${nas.name}?`)) return startJob("nas_change", { name: nas.name, writable: !nas.writable });
+  };
   const remove = () => {
     if (confirm(`Disconnect ${nas.name}? Nothing on it is changed.`)) return startJob("nas_remove", { name: nas.name });
   };
   return el("div", {},
     el("div", { class: "row nas" }, photo("nas"),
-      el("div", {}, el("h3", {}, nas.name), el("p", { class: "soft" }, `${nas.share} on ${nas.host}, ${nas.writable ? "devices can change files" : "read-only"}`)),
+      el("div", {}, el("h3", {}, capital(nas.name)), el("p", { class: "soft" }, `${nas.share} on ${nas.host}, ${nas.writable ? "devices can change files" : "read-only"}`)),
       pill(nas.connected ? "running" : "stopped", nas.connected ? "Connected" : "Connects when used")),
     el("p", {}, used.length ? `Using ${used.length} of ${nas.folders.length} folders. On your devices, open a system's folder and look for '${nas.name}'.` : "No games folders recognised yet. Choose what each folder holds below."),
     el("details", { id: `nas-${nas.name}` }, el("summary", {}, "Choose Folders"), el("div", {},
       nas.folders.map(folderRow),
-      el("div", { class: "buttons" }, button("Look for New Folders", () => startJob("nas_refresh", { name: nas.name }), "quiet"), button("Disconnect", remove, "danger")))));
+      el("div", { class: "buttons" }, button("Look for New Folders", () => startJob("nas_refresh", { name: nas.name }), "quiet"), button(nas.writable ? "Make Read-only" : "Let Devices Change Files", access, "quiet"), button("Disconnect", remove, "danger")))));
 }
 
 function nasConnect() {
@@ -965,6 +968,7 @@ function networkPage() {
   const near = live.devices.filter((device) => device.online).concat(live.devices.filter((device) => !device.online && device.name)).slice(0, 5);
   const fact = (name, value) => el("div", {}, el("dt", {}, name), el("dd", { class: "mono" }, value));
   const main_ = net?.interfaces.find((item) => item.addresses.some((address) => address.startsWith(`${data.ip}/`)));
+  const missing = data.services.filter((service) => !installed().includes(service));
   const diagnose = async () => {
     showJob(await call("diagnose"));
     const job = await finishJob();
@@ -987,8 +991,8 @@ function networkPage() {
       card("network", "Interfaces", net ? net.interfaces.map((item) => el("div", {}, el("p", { class: `interface ${item === main_ ? "chosen" : ""}` }, el("span", { class: `dot plain ${item.up ? "good" : "off"}` }, item.name)),
         el("dl", {}, fact("Type", `${item.wireless ? "Wi-Fi" : "Ethernet"}${item.speed ? ` (${item.speed >= 1000 ? `${item.speed / 1000} Gbit/s` : `${item.speed} Mbit/s`})` : ""}`), fact("IP Address", item.addresses.join("\n") || "None"), item === main_ ? [fact("Gateway", net.gateway || "None"), fact("DNS", net.dns.join(", ") || "None")] : "", fact("Hardware Address", item.mac), el("div", {}, el("dt", {}, "Link"), el("dd", {}, item.up ? pill("running", "Up") : pill("stopped", "Down")))))) : loading())),
     el("div", { class: "split wide-left" },
-      card("services", "Listening Services", table(["Service", "Protocol", "Ports", "Status"], [...installed().map((service) => el("tr", {}, cells(el("a", { href: `#services/${service.id}` }, service.title), service.protocol, el("span", { class: "mono" }, service.ports.join(", ")), pill(statusOf(service))))),
-        el("tr", {}, cells("This Web App", "HTTP", el("span", { class: "mono" }, `${location.port || 80}/tcp`), pill("running")))])),
+      card("services", "Listening Services", table(["Service", "Protocol", "Ports", "Status"], [...installed().sort((a, b) => (statusOf(b) === "running") - (statusOf(a) === "running")).map((service) => el("tr", {}, cells([el("a", { href: `#services/${service.id}` }, service.title), statusOf(service) !== "running" && net?.stopped?.[service.id] ? el("small", { class: "soft" }, net.stopped[service.id]) : ""], service.protocol, el("span", { class: "mono" }, service.ports.join(", ")), pill(statusOf(service))))),
+        el("tr", {}, cells("This Web App", "HTTP", el("span", { class: "mono" }, `${location.port || 80}/tcp`), pill("running")))]), missing.length ? el("p", { class: "soft below" }, "Not installed: ", missing.map((service, at) => [at ? ", " : "", el("a", { href: `#services/${service.id}` }, service.title)])) : ""),
       card("shield", "Legacy Network Security", el("div", { class: "warn" }, icon("warning"), el("div", {}, el("strong", {}, "Trusted Home Network Only"), el("p", {}, "Old protocols such as SMB1, FTP and AFP are easy to attack. Every device on your network can reach these ports. Never forward them to the internet."))), riskSwitches())),
   ];
 }
@@ -1048,7 +1052,14 @@ function logsPage(source) {
     download("retrolink-logs.txt", `${lines.join("\n")}\n`);
   });
   save.prepend(icon("down"));
-  return [heading("logs", "System Logs", "What RetroLink and its services report"), el("div", { class: "toolbar" }, period.node, from.node, level.node, el("div", { class: "search" }, icon("search"), search), save), area];
+  const clear = button("Clear Logs", async () => {
+    if (!confirm("Clear all events, warnings and errors from this list? You can bring them back.")) return;
+    await call("log_clear", { cleared: true });
+    Object.assign(logView, { chosen: null, page: 0, level: "" });
+    await refresh();
+  }, "quiet");
+  const restore = data.logs_cleared ? button("Show Cleared", async () => { await call("log_clear", { cleared: false }); await refresh(); }, "quiet") : "";
+  return [heading("logs", "System Logs", "What RetroLink and its services report"), el("div", { class: "toolbar" }, period.node, from.node, level.node, el("div", { class: "search" }, icon("search"), search), el("div", { class: "buttons" }, restore, clear, save)), area];
 }
 
 const levelPill = (level) => pill({ info: "running", warning: "unknown", error: "failed" }[level], capital(level));
@@ -1139,18 +1150,20 @@ const accessSettings = () => card("clients", "Users & Access", el("p", {}, `Devi
   el("div", { class: "buttons end" }, button("Sign Out", leave, "quiet"), button("Sign Out Everywhere", async () => { await call("sign_out_everyone"); showLogin(); }, "danger")));
 
 function sharePassword() {
+  const user = field("share-user", "User name", { value: data.user, autocomplete: "off", autocapitalize: "none", maxLength: 32, required: true });
   const first = field("share-password", "New share password", { type: "password", autocomplete: "new-password", required: true });
   const second = field("share-again", "Type it again", { type: "password", autocomplete: "new-password", required: true });
-  const submit = el("button", {}, "Save Share Password");
+  const submit = el("button", {}, "Save Share Sign-in");
   return el("form", { onsubmit: (event) => {
     event.preventDefault();
     attempt(submit, async () => {
       if (first.input.value !== second.input.value) throw new Error("The passwords don't match.");
+      if (user.input.value.trim() !== data.user) return startJob("share_login", { user: user.input.value.trim(), password: first.input.value });
       await call("share_password", { password: first.input.value });
       await refresh();
       showJob({ title: "Share password", status: "done", error: "", log: "" });
     });
-  } }, el("h3", {}, "Share Password"), el("p", { class: "soft" }, "For your devices. Use 8 characters or fewer if you have very old Macs."), el("div", { class: "fields" }, first.node, second.node), submit);
+  } }, el("h3", {}, "Share Sign-in"), el("p", { class: "soft" }, "For your devices. Use 8 characters or fewer if you have very old Macs."), el("div", { class: "fields" }, user.node, first.node, second.node), submit);
 }
 
 function webLogin() {
@@ -1194,7 +1207,7 @@ function riskSwitches() {
     if (confirm("Turn off SMB1, old Mac logins and FTP? Older computers can't connect until you turn them on again.")) return startJob("old_protocols_off", {});
   };
   return old.length ? [el("div", { class: "risk" }, old.map(([, name, , , control]) => el("div", { class: "row proto" }, el("div", {}, el("strong", {}, name === "Old Mac Logins" ? "AFP for Old Macs" : name), el("small", { class: "block" }, control[1] ? "On" : "Off")), toggle(control[1], control[0], control[2])))),
-    active.length ? button("Turn All of These Off", all, "danger") : el("p", { class: "dot good" }, "All old protocols are off"), " ", el("a", { href: "#settings/security" }, "More security settings")] : "";
+    active.length ? button("Turn All of These Off", all, "danger") : el("p", { class: "dot good" }, "All old protocols are off"), el("p", { class: "below" }, el("a", { href: "#settings/security" }, "More Security Settings"))] : "";
 }
 
 function securitySettings() {

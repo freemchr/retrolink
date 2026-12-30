@@ -298,6 +298,8 @@ class Engine:
                     if action != "restart":
                         self.system.systemctl("enable" if action == "start" else "disable", unit)
                     self.system.systemctl(action, unit)
+                    if action == "stop":    # some programs report an error when they are told to stop
+                        self.system.systemctl("reset-failed", unit, check=False)
             if action != "stop":
                 self.confirm_running(units)
             self.record(f"{service.title} {dict(start='started', stop='stopped', restart='restarted')[action]}")
@@ -804,8 +806,65 @@ class Engine:
             state["nas"][name] = entry
             config.save_state(self.system, state)
             self.log(f"{name} is connected")
-            self.record(f"NAS {name} connected ({share} on {host})")
+            self.record(f"{name.capitalize()} NAS connected ({share} on {host})")
             return name
+
+    def nas_change(self, name, writable):
+        """Choose whether devices may change the files on a NAS."""
+        with self.changing():
+            state, current = config.load_state(self.system), config.load_config(self.system)
+            entry = self.nas_entry(state, name)
+            files = nas.files(current["storage"], current["user"], name, entry["host"], entry["share"],
+                              writable is True)
+            before = {path: self.system.read(path) for path in files}
+            mount, automount = f"{entry['unit']}.mount", f"{entry['unit']}.automount"
+            self.system.systemctl("stop", automount, check=False)
+            self.system.systemctl("stop", mount, check=False)
+            try:
+                if self.system.unit_state(mount) == "active" and self.system.has_systemd():
+                    raise RetroLinkError("A device is using the NAS right now. Try again when it has finished")
+                for path, content in files.items():
+                    self.system.write(path, content)
+                self.system.systemctl("daemon-reload")
+                self.system.systemctl("start", mount)
+                self.system.systemctl("stop", mount)
+            except BaseException:
+                for path, content in before.items():
+                    self.system.write(path, content)
+                self.system.systemctl("daemon-reload", check=False)
+                raise
+            finally:
+                self.system.systemctl("start", automount, check=False)
+            entry["writable"] = writable is True
+            config.save_state(self.system, state)
+            self.record(f"{name.capitalize()} NAS: {'devices can change files' if writable is True else 'read-only'}")
+
+    def clear_logs(self, cleared):
+        """Hide everything logged so far, or show it again. Nothing is deleted."""
+        with self.changing():
+            state = config.load_state(self.system)
+            state["logs_cleared"] = int(time.time()) if cleared is True else 0
+            config.save_state(self.system, state)
+
+    def why_stopped(self):
+        """For each installed service that isn't running, the reason in plain words."""
+        wanted = self.wanted_units(config.load_config(self.system), config.load_state(self.system))
+        found = {}
+        for service_id, status in self.statuses().items():
+            if status == "running":
+                continue
+            units = [unit for unit in wanted[service_id] if unit != "avahi-daemon.service"]
+            enabled = self.system.run("systemctl", "is-enabled", *units, check=False, quiet=True)[1].split()
+            if status == "failed":
+                lines = self.system.run("journalctl", *(part for unit in units for part in ("-u", unit)), "-p", "warning",
+                                        "-n", "1", "-o", "cat", "--no-pager", check=False, quiet=True)[1].splitlines()
+                found[service_id] = f"Stopped working: {lines[-1][:140]}" if lines else "Stopped working, see its log"
+            elif status == "starting":
+                found[service_id] = "Starting now"
+            else:
+                found[service_id] = "Installed, but stopped by itself" if "enabled" in enabled \
+                    else "Installed, switched off"
+        return found
 
     def nas_problem(self, name, entry, secret):
         """Why a NAS did not connect, in plain words."""
@@ -845,7 +904,7 @@ class Engine:
             self.nas_forget(name, entry)
             del state["nas"][name]
             config.save_state(self.system, state)
-            self.record(f"NAS {name} disconnected")
+            self.record(f"{name.capitalize()} NAS disconnected")
             self.log(f"{name} was disconnected. Nothing on it was changed.")
 
     def nas_refresh(self, name):
@@ -983,15 +1042,73 @@ class Engine:
         with self.changing():
             state = config.load_state(self.system)
             self.check_share_password(state, password)
-            user = config.load_config(self.system)["user"]
-            self.system.run("chpasswd", input=f"{user}:{password}\n", quiet=True)
-            if self.system.has("smbpasswd"):
-                self.system.run("smbpasswd", "-s", "-a", user,
-                                input=f"{password}\n{password}\n", quiet=True)
-            state["share_password_set"] = True
-            config.save_state(self.system, state)
-            self.log("Share password changed")
-            self.record("Share password changed")
+            self.store_share_password(state, config.load_config(self.system)["user"], password)
+
+    def store_share_password(self, state, user, password):
+        self.system.run("chpasswd", input=f"{user}:{password}\n", quiet=True)
+        if self.system.has("smbpasswd"):
+            self.system.run("smbpasswd", "-s", "-a", user, input=f"{password}\n{password}\n", quiet=True)
+        state["share_password_set"] = True
+        config.save_state(self.system, state)
+        self.log("Share password changed")
+        self.record("Share password changed")
+
+    def set_share_login(self, name, password):
+        """Change the name devices sign in with, and its password. Files keep their owner."""
+        current = config.load_config(self.system)
+        old = current["user"]
+        if name == old:
+            return self.set_share_password(password)
+        if not isinstance(name, str):
+            raise RetroLinkError("Enter a user name")
+        config.validate({**current, "user": name})
+        with contextlib.suppress(KeyError):
+            pwd.getpwnam(name)
+            raise RetroLinkError(f"This server already has a user called '{name}'. Choose another name")
+        with self.changing():
+            state = config.load_state(self.system)
+            self.check_share_password(state, password)
+            if state["discs"]:
+                raise RetroLinkError(f"Eject these discs first: {', '.join(state['discs'])}")
+            running = [unit for units in self.wanted_units(current, state).values() for unit in units
+                       if unit != "avahi-daemon.service" and self.system.unit_state(unit) == "active"]
+            connections = [entry["unit"] for entry in state["nas"].values()]
+            undo, renamed = [], []
+            self.log(f"Changing the sign-in name from {old} to {name}")
+            try:
+                # A user can only be renamed while nothing runs under that name
+                for unit in (*running, *(f"{c}.{kind}" for c in connections for kind in ("automount", "mount"))):
+                    self.system.systemctl("stop", unit, check=False)
+                for command in (("usermod", "-l"), ("groupmod", "-n")):
+                    self.system.run(*command, name, old, quiet=True)
+                    renamed.append(command)
+                config.save_config(self.system, {**current, "user": name})
+                for service_id, entry in state["services"].items():
+                    service = self.service(service_id)
+                    ctx = self.context(self.saved_settings(service, entry), state)
+                    undo += self.put_files({path: content for path, content in service.files(ctx).items()
+                                            if path in entry["files"]}, state)
+                for nas_name, entry in state["nas"].items():
+                    for path, content in nas.files(current["storage"], name, nas_name, entry["host"], entry["share"],
+                                                   entry["writable"]).items():
+                        undo.append((path, self.system.read(path), 0o644))
+                        self.system.write(path, content)
+                if self.system.has("smbpasswd"):
+                    self.system.run("pdbedit", "-x", "-u", old, check=False, quiet=True)
+                self.store_share_password(state, name, password)
+                self.record(f"Devices now sign in as {name}")
+            except BaseException:
+                self.log("That did not work, putting the previous name back")
+                self.undo_files(undo)
+                config.save_config(self.system, current)
+                for command in reversed(renamed):
+                    self.system.run(*command, old, name, check=False, quiet=True)
+                raise
+            finally:
+                self.system.systemctl("daemon-reload", check=False)
+                for unit in (*(f"{c}.automount" for c in connections), *running):
+                    self.system.systemctl("start", unit, check=False)
+            self.confirm_running(running)
 
     def set_web_user(self, name):
         if not isinstance(name, str) or not config.WEB_USER_PATTERN.fullmatch(name):
@@ -1057,6 +1174,7 @@ class Engine:
                          "connected": self.system.unit_state(f"{e['unit']}.mount") == "active"}
                         for name, e in sorted(state["nas"].items())],
                 "shares": [vars(share) for share in self.shares(state)],
+                "logs_cleared": state["logs_cleared"],
                 "user": current["user"], "web_user": state["web_user"], "disk": disk,
                 "services": services, "layouts": layouts,
                 "share_password_set": state["share_password_set"] and (

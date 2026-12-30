@@ -120,14 +120,15 @@ def scan(root, share="", depth=3, seconds=40):
 
 
 def unlink(storage, name):
-    """Remove every link to a NAS. Only ever removes links."""
+    """Remove the links that link() made. Links people made themselves have other names, and stay."""
+    ours = re.compile(rf"{re.escape(name)}|{re.escape(name[:7])}[0-9]+")
     storage, base = Path(storage), str(Path(storage) / "nas" / name)
     places = [storage / "roms" / system for system in systems()] + [storage / "dos"]
     for place in places:
         if not place.is_dir():
             continue
         for entry in place.iterdir():
-            if entry.is_symlink():
+            if entry.is_symlink() and ours.fullmatch(entry.name):
                 target = os.path.normpath(place / os.readlink(entry))
                 if target == base or target.startswith(base + "/"):
                     entry.unlink()
