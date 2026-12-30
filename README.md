@@ -12,8 +12,8 @@ RetroLink turns a small Debian computer, virtual machine or Raspberry Pi into a 
 
 ![The RetroLink overview page](docs/overview.png)
 
-> [!WARNING]
-> This is an early version (0.2). It is tested on a virtual machine, but not yet on most of the real old machines it supports. Try it on a spare machine first, and keep a backup of your games.
+> [!NOTE]
+> RetroLink is new and still growing. Every change is tested automatically and tried on a Debian 13 server, but most of the old machines it supports have not been tried with it yet. Keep a backup of your games, and please [say how it goes](https://github.com/freemchr/retrolink/issues) on yours.
 
 ## Install
 
@@ -55,18 +55,20 @@ Leave out `--storage` to use `/srv/retrolink`. On a Debian without `sudo`, run t
 - **Old computers back online.** Open today's websites on a 1990s browser, or see the web as it was in 1999.
 - **Drag and drop.** Add games from any modern browser, unpack archives, and convert discs to CHD.
 - **One copy of each game.** Folder layouts for MiSTer, Batocera, Recalbox, RetroArch, EmuELEC, EmuDeck, RetroDECK, Analogue Pocket, PlayStation 2, PlayStation 3 and Xbox 360 are links to the same files.
+- **Sorts your games.** It recognises cartridge games by their contents, names them properly and puts them in the right folder.
+- **Looks after your saves.** Keep them the same on every device with Syncthing, and back up a MiSTer every day.
 - **See what is going on.** Connected devices, transfers, drives, network and logs on clear pages.
 
 | Service | For | Based on |
 |---|---|---|
-| `samba` | MiSTer, emulators, PCs, PS2 with OPL | Samba |
+| `samba` | MiSTer, emulators, PCs, PS2 with OPL, and the original Xbox, GameCube, Wii and Amiga with homebrew or network software | Samba |
 | `udpfs` | PlayStation 2 with Neutrino or OPL (UDPFS/UDPBD) | [udpfsd](https://github.com/pcm720/udpfsd) |
 | `ps3netsrv` | PlayStation 3 with webMAN MOD | [ps3netsrv](https://github.com/aldostools/webMAN-MOD) |
 | `netatalk` | Vintage Macs, over AppleTalk or TCP/IP | Netatalk 4 |
 | `etherdfs` | DOS PCs | RetroLink's own server for the [EtherDFS](https://etherdfs.sourceforge.net) client |
 | `ethflop` | DOS PCs: a floppy drive that uses disk images on the server | [ethflop](https://ethflop.sourceforge.net) |
 | `ftp` | Consoles and old computers | vsftpd |
-| `tnfs` | FujiNet (Atari 8-bit, C64, Apple II, ADAM) and ZX Spectrum | [tnfsd](https://github.com/FujiNetWIFI/tnfsd) |
+| `tnfs` | FujiNet (Atari 8-bit, C64, Apple II, ADAM, CoCo) and ZX Spectrum | [tnfsd](https://github.com/FujiNetWIFI/tnfsd) |
 | `webfiles` | Anything with an old web browser, and the SidecarTridge for the Atari ST, read-only | RetroLink's own server |
 | `netiso` | Xbox 360 with the NetISO plugin | [netiso-srv](https://github.com/tuxuser/netiso-srv) |
 | `oldweb` | Old web browsers: opens today's sites, or the web as it was in a year from 1996 to 2012 | RetroLink's own proxy and the [Internet Archive](https://web.archive.org) |
@@ -90,6 +92,9 @@ sudo retrolink install samba legacy=yes
 sudo retrolink password share
 sudo retrolink layout on mister
 sudo retrolink logs samba
+sudo retrolink games check       # compare games with the known good lists
+sudo retrolink drives            # drives that can be added
+sudo retrolink mister-backup     # back up every MiSTer now
 sudo retrolink remove samba      # keeps your games
 ```
 
@@ -124,7 +129,9 @@ first time you use them. Or type `sudo retrolink games check`, `rename` or `impo
 ![The Storage page, showing what is connected and how](docs/storage.png)
 
 The Storage page shows every NAS and drive in use and how it is connected. Plug in a USB drive or add a disk and choose
-**Add a Drive**: it becomes a folder that you can share. RetroLink only formats disks that hold nothing at all.
+**Add a Drive**: it becomes a folder that you can share. RetroLink never formats a
+disk that has partitions, a filesystem or any data it can find. It reads the whole disk first, or on disks over 64 GB the
+first 4 GB, the end and samples in between.
 
 ## Save sync
 
@@ -148,6 +155,8 @@ While the NAS is off, opening a folder that uses it can take up to about 20 seco
 
 Install `etherdfs`, then choose **Make a Setup Disk for a DOS PC**. Pick the network card and write the image to a floppy. On the PC, type `A:` and `CONNECT`, and drive F: appears.
 
+For a floppy drive over the network, also install `ethflop` and make a new setup disk. After `CONNECT` and `INSTALL`, type `C:\RETROLNK\FLOPPY GAME` to put the image `game.img` from the `floppies` folder in drive A:.
+
 ## AppleTalk
 
 RetroLink joins an existing AppleTalk network and never acts as a router. On a virtual machine you may need Debian's standard kernel (`linux-image-amd64`), as the cloud kernel has no AppleTalk.
@@ -157,8 +166,9 @@ RetroLink joins an existing AppleTalk network and never acts as a router. On a v
 Old devices need old, weak protocols, so use RetroLink on a home network you trust and never open its ports to the internet.
 
 - SMB1 is off until you turn it on.
-- The console servers have no passwords. They are read-only until you allow writing. The DOS drive has no password either, and can be changed unless you make it read-only.
-- A NAS password is kept in a file only root can read.
+- The console servers have no passwords. They are read-only until you allow writing. The DOS drive has no password either, and can be changed unless you make it read-only. Nor do the network floppies, which can always be changed.
+- Web Downloads, Gopher and TNFS have no password and let anyone on your network read the whole storage folder, including MiSTer backups. Leave them off if you don't need them.
+- NAS and MiSTer passwords are kept in files only root can read.
 - The share password is separate from the web password, because old devices send it unprotected.
 - The web proxy only serves your own network, and refuses to open addresses inside it. Don't sign in to anything that matters through it or WRP.
 - The web app uses plain HTTP. Its web process has no special rights and passes requests to a small root service.
