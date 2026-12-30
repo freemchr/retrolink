@@ -167,8 +167,8 @@ function overviewPage() {
   };
   return [
     el("div", { class: "tiles" },
-      go("storage", "Storage", disk ? el("p", { class: "big" }, size(disk.used), el("small", {}, ` / ${size(disk.total)}`), el("span", { class: "right" }, `${Math.round(disk.used / disk.total * 100)}%`)) : el("p", { class: "bad" }, "Drive not found"), disk ? bar(disk.used / disk.total, disk.free < disk.total * 0.1 ? "amber" : "teal") : ""),
-      go("services", "Services", el("p", { class: "big" }, el("span", { class: "good" }, `${running} Running`), el("small", {}, ` / ${installed().length} Installed`))),
+      go("storage", "Storage", disk ? el("p", { class: "big" }, size(disk.used), ` / ${size(disk.total)}`, el("span", { class: "right" }, `${Math.round(disk.used / disk.total * 100)}%`)) : el("p", { class: "bad" }, "Drive not found"), disk ? bar(disk.used / disk.total, disk.free < disk.total * 0.1 ? "amber" : "teal") : ""),
+      go("services", "Services", el("p", { class: "big count" }, el("span", { class: "good" }, `${running} Running`), el("span", {}, `/ ${installed().length} Installed`))),
       go("clients", "Connected Devices", el("p", { class: "big" }, online.length)),
       card("clock", "System Uptime", el("p", { class: "big" }, live.uptime === null ? "Unknown" : duration(live.uptime)))),
     el("div", { class: "split wide-left" }, trafficCard(), healthCard()),
@@ -1039,7 +1039,7 @@ function download(name, content, type = "text/plain") {
 
 /* -- settings --------------------------------------------------------------- */
 
-const SECTIONS = { general: ["settings", "General"], access: ["clients", "Users & Access"], security: ["shield", "Security"], updates: ["restart", "Updates"], backup: ["storage", "Backup & Restore"], credits: ["info", "Credits"] };
+const SECTIONS = { general: ["settings", "General"], access: ["clients", "Users & Access"], security: ["shield", "Security"], updates: ["restart", "Updates"], backup: ["storage", "Backup & Restore"] };
 let updates = null;         // package names, once checked
 
 function settingsPage(section) {
@@ -1049,7 +1049,7 @@ function settingsPage(section) {
     if (id === chosen) node.setAttribute("aria-current", "page");
     return node;
   }));
-  const content = { general: generalSettings, access: accessSettings, security: securitySettings, updates: updateSettings, backup: backupSettings, credits: creditSettings }[chosen]();
+  const content = { general: generalSettings, access: accessSettings, security: securitySettings, updates: updateSettings, backup: backupSettings }[chosen]();
   return [heading("settings", "Settings", "System, access and administration"), el("div", { class: "settings" }, menu, el("div", {}, content), systemCard())];
 }
 
@@ -1182,30 +1182,6 @@ const updateSettings = () => card("restart", "Updates", el("h3", {}, "Debian and
   updates === null ? el("p", { class: "soft" }, "Not checked yet.") : updates.length ? [el("p", {}, `${plural(updates.length, "update")} ready to install:`), el("p", { class: "mono" }, updates.join(", "))] : el("p", { class: "dot good" }, "Everything is up to date."),
   el("div", { class: "buttons" }, button("Check Now", checkUpdates, updates?.length ? "quiet" : ""), updates?.length ? button("Install Updates", async () => { await startJob("updates_install", {}); updates = null; }) : ""),
   el("h3", {}, "RetroLink"), el("p", {}, `You have version ${data.version}. RetroLink never updates itself. To update, run this over SSH:`), copyable("wget -qO- https://github.com/freemchr/retrolink/releases/latest/download/get.sh | sudo sh"));
-
-const CREDITS = [
-  ["Amiga 500", "Bill Bertram", "CC BY-SA 2.5", "https://creativecommons.org/licenses/by-sa/2.5", "https://commons.wikimedia.org/wiki/File:Amiga500_system.jpg"],
-  ["Atari 1040STf", "Bill Bertram", "CC BY-SA 2.5", "https://creativecommons.org/licenses/by-sa/2.5", "https://commons.wikimedia.org/wiki/File:Atari_1040STf.jpg"],
-  ["Commodore 64", "Evan-Amos", "Public domain", "", "https://commons.wikimedia.org/wiki/File:Commodore-64-Computer-FL.png"],
-  ["Macintosh", "Grm wnr", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/", "https://commons.wikimedia.org/wiki/File:Macintosh_128k_transparency.png"],
-  ["IBM PC 5150", "Rama & Musée Bolo", "CC BY-SA 2.0 fr", "https://creativecommons.org/licenses/by-sa/2.0/fr/deed.en", "https://commons.wikimedia.org/wiki/File:IBM_PC-IMG_7271_(transparent).png"],
-  ["PlayStation 2", "Evan-Amos", "Public domain", "", "https://commons.wikimedia.org/wiki/File:Sony-PlayStation-2-30001-Console-FL.jpg"],
-  ["Xbox 360", "Evan-Amos", "Public domain", "", "https://commons.wikimedia.org/wiki/File:Microsoft-Xbox-360-Pro-Console-FL.jpg"],
-  ["ZX Spectrum", "Bill Bertram", "CC BY-SA 2.5", "https://creativecommons.org/licenses/by-sa/2.5", "https://commons.wikimedia.org/wiki/File:ZXSpectrum48k.jpg"],
-  ["Steam Deck", "Liam Dawe/GamingOnLinux, PNG version by VulcanSphere", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Steam_Deck_(front).png"],
-  ["ThinkPad X220", "Robert Kloosterhuis", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:ThinkPad_X220.jpg"],
-  ["Hard disk", "Evan-Amos", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Laptop-hard-drive-exposed.jpg"],
-  ["SSD", "Jacek Halicki", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:2023_Nap%C4%99d_SSD_GoodRam_CX100_120GB.jpg"],
-  ["Synology NAS", "DYVER", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Synology_Disk_Station_DS223J_-_NAS-Server.jpg"],
-];
-
-function creditSettings() {
-  const out = (text, href) => el("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
-  return card("info", "Credits", el("p", {}, "The photos come from Wikimedia Commons, except MiSTer FPGA, which was supplied for RetroLink with permission. Their backgrounds were removed, and they were made smaller. Changed photos keep their original licence."),
-    table(["Photo", "By", "Licence"], CREDITS.map(([name, by, licence, terms, page]) => el("tr", {}, cells(out(name, page), by, terms ? out(licence, terms) : licence)))),
-    el("p", {}, "Fonts: Figtree and JetBrains Mono, under the SIL Open Font License."),
-    el("p", {}, "The folder names for each system come from RetroNAS. Product names and logos belong to their owners, who have no part in RetroLink."));
-}
 
 async function saveBackup() {
   const content = await call("backup");
