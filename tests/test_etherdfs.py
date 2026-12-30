@@ -102,6 +102,12 @@ class DosTests(unittest.TestCase):
         self.assertEqual(self.names(), [])
         self.assertEqual((self.outside / "KEY.TXT").read_text(), "private")
 
+    def test_links_may_lead_elsewhere_in_the_storage(self):
+        (self.root / "NAS").symlink_to(self.outside)
+        self.server = Server(MAC, [self.root], self.log.append, self.root.parent)
+        self.assertEqual(self.open(b"\\NAS\\KEY.TXT")[0], 0)
+        self.assertEqual(self.ask(3, b"\\..\\OUT")[0], 3)
+
     def test_rename_and_read_only(self):
         (self.root / "A.TXT").write_text("a")
         (self.root / "B.TXT").write_text("b")

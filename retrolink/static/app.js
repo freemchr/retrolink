@@ -85,6 +85,7 @@ function showLogin() {
 
 async function refresh() {
   const data = await call("overview");
+  const systems = data.nas.length ? await call("systems") : {};
   signOut.hidden = false;
   const open = new Set([...main.querySelectorAll("details[open]")].map((node) => node.id));
   const groups = [...new Set(data.services.map((service) => service.group))];
@@ -95,6 +96,9 @@ async function refresh() {
       el("h2", {}, group),
       el("div", { class: "panel" }, data.services.filter((service) => service.group === group).map(serviceRow)),
     ]),
+    el("h2", {}, "Games on another NAS"),
+    el("p", { class: "soft" }, "Use the games you already keep on a Synology or other NAS, without copying them."),
+    el("div", { class: "panel" }, data.nas.map((nas) => nasRow(nas, systems)), nasConnect(data)),
     el("h2", {}, "Folder layouts"),
     el("p", { class: "soft" }, `Keep one copy of each game in ${data.storage}/roms. A layout shows it under the folder names a device expects.`),
     el("div", { class: "panel" }, data.layouts.map(layoutRow)),
@@ -120,6 +124,7 @@ function serviceRow(service) {
     if (!confirm(`Remove ${service.name}? Your games and saves are kept.`)) return;
     return startJob("remove", { service: service.id });
   };
+  const disk = service.id === "etherdfs" && service.installed ? dosDisk() : "";
   const log = el("pre", { hidden: true, tabIndex: 0 });
   const showLog = async () => {
     log.textContent = (await call("logs", { service: service.id })) || "The log is empty.";
@@ -130,6 +135,7 @@ function serviceRow(service) {
       el("div", {}, el("h3", {}, service.name), el("p", { class: "soft" }, service.summary)),
       el("span", { class: `status ${service.status.replace(" ", "-")}` }, service.status[0].toUpperCase() + service.status.slice(1))),
     service.installed && service.help ? el("p", {}, service.help) : "",
+    disk,
     el("details", { id: `service-${service.id}` },
       el("summary", {}, service.installed ? "Manage" : "Set up"),
       el("div", {},
@@ -177,6 +183,116 @@ function layoutRow(layout) {
     el("div", {}, el("h3", {}, layout.name), el("p", { class: "soft" }, layout.summary),
       layout.enabled && layout.note ? el("p", { class: "warn" }, layout.note) : ""),
     layout.enabled && layout.used_by.length ? el("span", { class: "soft" }, `On for ${layout.used_by.join(", ")}`) : control);
+}
+
+/* A labelled text box or list. Choices are [value, text] pairs. */
+function field(id, label, options = {}, choices = null) {
+  const input = choices
+    ? el("select", { id }, choices.map(([value, text]) => el("option", { value }, text)))
+    : el("input", { type: "text", id, required: true, ...options });
+  return { input, node: el("div", {}, el("label", { for: id }, label), input) };
+}
+
+/* -- DOS setup disk --------------------------------------------------------- */
+
+function dosDisk() {
+  const box = el("div", {});
+  const fill = async () => {
+    const cards = await call("dos_cards");
+    const card = field("dos-card", "Network card in the DOS PC", {}, cards.map(({ id, name }) => [id, name]));
+    const drive = field("dos-drive", "Drive letter to use", {}, [..."FGHIJKLMNOPQRSTUVWXYZDE"].map((letter) => [letter, `${letter}:`]));
+    const size = field("dos-size", "Floppy disk", {}, [["1440", "3.5 inch, 1.44 MB"], ["720", "3.5 inch, 720 KB"], ["1200", "5.25 inch, 1.2 MB"], ["360", "5.25 inch, 360 KB"]]);
+    const irq = field("dos-irq", "Card IRQ", { value: "10" });
+    const io = field("dos-io", "Card I/O address", { value: "0x300" });
+    const isa = el("div", {}, irq.node, io.node, el("p", { class: "soft" }, "These are set with jumpers or the card's own setup program."));
+    const update = () => { isa.hidden = !cards.find(({ id }) => id === card.input.value).asks; };
+    card.input.addEventListener("change", update);
+    update();
+    const save = async () => {
+      const data = await call("dos_disk", { card: card.input.value, drive: drive.input.value, size: size.input.value, irq: irq.input.value.trim(), io: io.input.value.trim() });
+      const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))]));
+      el("a", { href: url, download: "retrolink.img" }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    };
+    box.replaceChildren(el("form", { onsubmit: (event) => event.preventDefault() }, card.node, isa, drive.node, size.node, button("Download disk image", save),
+      el("p", { class: "soft" }, "Write it to a floppy, or use it in a floppy emulator such as a Gotek. On the DOS PC, type A: and then CONNECT. Type INSTALL to keep it on the hard disk.")));
+  };
+  return el("details", { id: "dos-disk", ontoggle: (event) => { if (event.target.open && !box.firstChild) attempt(event.target, fill); } },
+    el("summary", {}, "Make a setup disk for a DOS PC"), box);
+}
+
+/* -- another NAS ------------------------------------------------------------ */
+
+function nasRow(nas, systems) {
+  const used = nas.folders.filter((folder) => folder.system);
+  const choices = Object.entries(systems).sort((a, b) => a[1].localeCompare(b[1]));
+  const folderRow = (folder, index) => {
+    const id = `nas-${nas.name}-${index}`;
+    const select = el("select", { id }, el("option", { value: "" }, "Not used"), choices.map(([value, text]) => el("option", { value, selected: value === folder.system }, text)));
+    select.addEventListener("change", () => attempt(select, async () => {
+      await call("nas_assign", { name: nas.name, folder: folder.folder, system: select.value });
+      await refresh();
+    }));
+    return el("div", { class: "row" }, el("label", { for: id }, folder.folder || nas.share, el("span", { class: "soft" }, ` (${folder.items} ${folder.items === 1 ? "item" : "items"})`)), select);
+  };
+  const remove = () => {
+    if (confirm(`Disconnect ${nas.name}? Nothing on it is changed.`)) return startJob("nas_remove", { name: nas.name });
+  };
+  return el("div", {},
+    el("div", { class: "row" },
+      el("div", {}, el("h3", {}, nas.name), el("p", { class: "soft" }, `${nas.share} on ${nas.host}, ${nas.writable ? "devices can change files" : "read-only"}`)),
+      el("span", { class: `status ${nas.connected ? "running" : "stopped"}` }, nas.connected ? "Connected" : "Connects when used")),
+    el("p", {}, used.length ? `Using ${used.length} of ${nas.folders.length} folders. On your devices, open a system's folder and look for '${nas.name}'.` : "No games folders recognised yet. Choose what each folder holds below."),
+    el("details", { id: `nas-${nas.name}` }, el("summary", {}, "Choose folders"), el("div", {},
+      nas.folders.map(folderRow),
+      el("div", { class: "buttons" }, button("Look for new folders", () => startJob("nas_refresh", { name: nas.name }), "quiet"), button("Disconnect", remove, "danger")))));
+}
+
+function nasConnect(data) {
+  const host = field("nas-host", "NAS address", { placeholder: "192.168.1.20" });
+  const user = field("nas-user", "User name on the NAS", { autocomplete: "off" });
+  const password = field("nas-password", "Password on the NAS", { type: "password", autocomplete: "off" });
+  const found = el("div", { class: "buttons" });
+  const second = el("div", {});
+  const taken = new Set(data.nas.map((nas) => nas.name));
+  let name = "synology";
+  const search = async () => {
+    found.replaceChildren(el("p", { class: "soft" }, "Looking…"));
+    const list = await call("nas_find");
+    found.replaceChildren(...(list.length ? list.map((nas) => button(`${nas.name} (${nas.host})`, async () => {
+      host.input.value = nas.host;
+      name = nas.name.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^[0-9]+/, "").slice(0, 8) || name;
+      user.input.focus();
+    }, "quiet")) : [el("p", { class: "soft" }, "None found. Type its address instead.")]));
+  };
+  const login = () => ({ host: host.input.value.trim(), user: user.input.value.trim(), password: password.input.value });
+  const next = el("button", {}, "Show shared folders");
+  const chooseShare = (shares) => {
+    let free = name;
+    for (let number = 2; taken.has(free); number++) free = name.slice(0, 7) + number;
+    const share = field("nas-share", "Shared folder with your games", {}, shares.map((item) => [item, item]));
+    const likely = shares.find((item) => /game|rom|retro|emu/i.test(item));
+    if (likely) share.input.value = likely;
+    const short = field("nas-name", "Short name to show on your devices", { value: free, maxLength: 8 });
+    const writable = el("input", { type: "checkbox", id: "nas-writable" });
+    second.replaceChildren(el("form", { onsubmit: (event) => event.preventDefault() }, share.node, short.node,
+      el("div", {}, el("label", { class: "check", for: "nas-writable" }, writable, "Let devices change files on the NAS"),
+        el("p", { class: "soft" }, "Leave this off to protect your collection. Saves are kept on RetroLink either way.")),
+      button("Connect", () => startJob("nas_add", { ...login(), name: short.input.value.trim(), share: share.input.value, writable: writable.checked }))));
+    share.input.focus();
+  };
+  const form = el("form", {
+    onsubmit: (event) => {
+      event.preventDefault();
+      attempt(next, async () => {
+        showJob(await call("nas_shares", login()));
+        const job = await finishJob();
+        if (job.status === "done") { jobBox.hidden = true; document.body.classList.remove("busy"); chooseShare(job.result); }
+      });
+    },
+  }, el("div", {}, button("Find it for me", search, "quiet"), found), host.node, user.node, password.node,
+  el("p", { class: "soft" }, "Tip: make a user on the NAS just for RetroLink, with read-only access to your games."), next);
+  return el("details", { id: "nas-connect", class: "wide" }, el("summary", {}, "Connect a NAS"), el("div", {}, form, second));
 }
 
 /* -- passwords -------------------------------------------------------------- */
@@ -243,6 +359,23 @@ function showJob(job) {
   if (log.textContent !== job.log) {
     log.textContent = job.log;
     log.scrollTop = log.scrollHeight;
+  }
+}
+
+/* Follows a job to its end without redrawing the page, so a half-filled form survives. */
+async function finishJob() {
+  polling = true;
+  try {
+    let job = await call("job");
+    while (job.status === "running") {
+      showJob(job);
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      job = await call("job");
+    }
+    showJob(job);
+    return job;
+  } finally {
+    polling = false;
   }
 }
 

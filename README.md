@@ -11,8 +11,8 @@ Turns a small Debian computer into a file server for retro consoles, computers a
 | `samba` | MiSTer, emulators, PCs, PS2 with OPL | Samba |
 | `udpfs` | PlayStation 2 with Neutrino or OPL (UDPFS/UDPBD) | [udpfsd](https://github.com/pcm720/udpfsd) |
 | `ps3netsrv` | PlayStation 3 with webMAN MOD | [ps3netsrv](https://github.com/aldostools/webMAN-MOD) |
-| `netatalk` | Vintage Macs over TCP/IP | Netatalk 4 |
-| `etherdfs` | DOS PCs | [EtherDFS](https://etherdfs.sourceforge.net) |
+| `netatalk` | Vintage Macs, over AppleTalk or TCP/IP | Netatalk 4 |
+| `etherdfs` | DOS PCs | RetroLink's own server for the [EtherDFS](https://etherdfs.sourceforge.net) client |
 | `ftp` | Consoles and old computers | vsftpd |
 | `netiso` | Xbox 360 with the NetISO plugin | [netiso-srv](https://github.com/tuxuser/netiso-srv) |
 
@@ -50,12 +50,27 @@ sudo retrolink remove samba      # keeps your games
 
 Put files in `roms/<maker>/<system>` inside the storage folder, for example `roms/nintendo/superfamicom`. The layouts are links to those folders. RetroLink never replaces or deletes your files.
 
+## Games on another NAS
+
+Already have a collection on a Synology or other NAS? Under **Games on another NAS**, RetroLink finds the NAS, lists its shared folders and works out which folder belongs to which system. Nothing is copied, and the NAS is read-only unless you choose otherwise. Your devices see the games in a folder named after the NAS, such as `SNES/synology`.
+
+While the NAS is off, opening a folder that uses it can take up to about 20 seconds and then fail.
+
+## DOS PCs
+
+Install `etherdfs`, then choose **Make a setup disk for a DOS PC**. Pick the network card and write the image to a floppy. On the PC, type `A:` and `CONNECT`, and drive F: appears.
+
+## AppleTalk
+
+RetroLink joins an existing AppleTalk network and never acts as a router. On a virtual machine you may need Debian's standard kernel (`linux-image-amd64`), as the cloud kernel has no AppleTalk.
+
 ## Security
 
 Old devices need old, weak protocols, so use RetroLink on a home network you trust and never open its ports to the internet.
 
 - SMB1 is off until you turn it on.
-- The console servers have no passwords. They are read-only until you allow writing.
+- The console servers have no passwords. They are read-only until you allow writing. The DOS drive has no password either, and can be changed.
+- A NAS password is kept in a file only root can read.
 - The share password is separate from the web password, because old devices send it unprotected.
 - The web app uses plain HTTP. Its web process has no special rights and passes requests to a small root service.
 - Programs that Debian doesn't package are pinned to an exact version and checksum.
@@ -72,7 +87,7 @@ A service is one small class in `retrolink/services/`: its packages, settings, c
 
 ### Planned
 
-- AppleTalk for older Macs, ADTPro for Apple II, and mTCP NetDrive for DOS
+- ADTPro for Apple II, and mTCP NetDrive for DOS
 - Tests on real hardware
 - Tagged releases
 

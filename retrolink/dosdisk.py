@@ -104,7 +104,7 @@ def build(system, card="ne2000", drive="F", size="1440", irq="10", io="0x300"):
     load = f"echo Starting the network card...\n{command}\n" if driver else ""
     connect = (f"@echo off\n{load}echo Connecting drive {drive}: to RetroLink...\n"
                f"ETHERDFS :: C-{drive}\n")
-    install = f"""\
+    install = """\
 @echo off
 echo Copying RetroLink to C:\\RETROLNK
 if not exist C:\\RETROLNK\\NUL md C:\\RETROLNK

@@ -984,6 +984,10 @@
   },
   "name": "Commodore Plus 4"
  },
+ "commodore/mega65": {
+  "folders": {},
+  "name": "MEGA65"
+ },
  "commodore/pet": {
   "folders": {
    "batocera": [

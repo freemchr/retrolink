@@ -63,9 +63,14 @@ file perm = 0664
 directory perm = 2775
 """}
         if appletalk:
+            # Debian starts both at once, and then the Chooser misses this server after a restart
+            files["/etc/systemd/system/netatalk.service.d/retrolink.conf"] = (
+                "# Written by RetroLink. Changes will be lost.\n"
+                "[Unit]\nWants=atalkd.service\nAfter=atalkd.service\n")
             files["/etc/modules-load.d/retrolink-appletalk.conf"] = "appletalk\n"
-            files["/etc/netatalk/atalkd.conf"] = (
-                f'{ctx.settings["interface"]} -router -phase 2 -net 1 -zone "RetroLink"\n')
+            # Never act as a router ("-router" or "-seed"): there may be one already, and two that
+            # disagree break AppleTalk for every Mac. Without a router the Chooser works as well.
+            files["/etc/netatalk/atalkd.conf"] = f'{ctx.settings["interface"]} -phase 2\n'
         return files
 
     def units(self, ctx):
@@ -90,7 +95,8 @@ class EtherDfs(Service):
     def files(self, ctx):
         return {"/etc/systemd/system/retrolink-etherdfs.service": unit(
             "RetroLink DOS network drive",
-            f"/usr/bin/python3 -P -B -m retrolink.etherdfs {ctx.settings['interface']} {ctx.storage}/dos", ctx.user,
+            f"/usr/bin/python3 -P -B -m retrolink.etherdfs {ctx.settings['interface']} "
+            f"{ctx.storage} {ctx.storage}/dos", ctx.user,
             writable=(f"{ctx.storage}/dos",), capabilities="CAP_NET_RAW",
             extra="Environment=PYTHONPATH=/usr/lib/retrolink\n")}
 

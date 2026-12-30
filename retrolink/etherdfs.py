@@ -123,8 +123,9 @@ class Folder:
 
 
 class Drive:
-    def __init__(self, root):
+    def __init__(self, root, limit=None):
         self.root = os.path.realpath(root)
+        self.limit = os.path.realpath(limit or root)
         self.folders = OrderedDict()
 
     def folder(self, path):
@@ -140,7 +141,7 @@ class Drive:
 
     def inside(self, path):
         real = os.path.realpath(path)
-        return real == self.root or real.startswith(self.root.rstrip("/") + "/")
+        return real == self.limit or real.startswith(self.limit.rstrip("/") + "/")
 
     def find(self, raw):
         """(real folder, DOS name, real name or None) for a path sent by DOS."""
@@ -195,9 +196,9 @@ def describe(path, short):
 class Server:
     """Turns request frames into answer frames. Knows nothing about sockets."""
 
-    def __init__(self, mac, roots, log=print):
+    def __init__(self, mac, roots, log=print, limit=None):
         self.mac = mac
-        self.drives = {number: Drive(root) for number, root in enumerate(roots, 2)}     # C: is 2
+        self.drives = {number: Drive(root, limit) for number, root in enumerate(roots, 2)}     # C: is 2
         self.log = log
         self.answers = OrderedDict()    # client: (time, request, answer)
         self.files = OrderedDict()      # file number: path
@@ -448,9 +449,10 @@ class Server:
 
 
 def main(arguments):
-    if len(arguments) < 2:
-        sys.exit("Usage: python3 -m retrolink.etherdfs INTERFACE FOLDER [FOLDER...]")
-    interface, *roots = arguments
+    if len(arguments) < 3:
+        sys.exit("Usage: python3 -m retrolink.etherdfs INTERFACE STORAGE [FOLDER...]")
+    # Links may lead anywhere inside the storage folder, such as to a NAS, but not out of it
+    interface, storage, *roots = arguments
     for root in roots:
         if not Path(root).is_dir():
             sys.exit(f"There is no folder {root}")
@@ -458,7 +460,7 @@ def main(arguments):
     with socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(ETHERTYPE)) as link:
         link.bind((interface, ETHERTYPE))
         mac = link.getsockname()[4]
-        server = Server(mac, roots, lambda text: print(text, flush=True))
+        server = Server(mac, roots, lambda text: print(text, flush=True), storage)
         print(f"Serving DOS PCs on {interface} ({mac.hex(':')})", flush=True)
         while True:
             try:

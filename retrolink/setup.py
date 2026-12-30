@@ -113,3 +113,10 @@ def ask_password(prompt):
 def require_root():
     if os.geteuid():
         raise RetroLinkError("This needs root, try again with sudo")
+
+
+def ask_once(prompt):
+    """A password that already exists, from the keyboard or from a pipe."""
+    if sys.stdin.isatty():
+        return getpass.getpass(f"{prompt}: ")
+    return sys.stdin.readline().rstrip("\n")

@@ -55,3 +55,9 @@ body.busy main { padding-bottom: 46vh; }
 form + .buttons { margin-top: 1rem; }
 main > .warn { margin: 1rem 0; }
 main > .soft { margin-bottom: .6rem; }
+.panel > details { margin: 0; }
+.row > label { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.row > select { flex: 0 1 16rem; }
+#dos-disk > div, .wide > div > * + * { margin-top: .9rem; }
+.row + .row { margin-top: .5rem; }
+.row + .buttons { margin-top: .9rem; }

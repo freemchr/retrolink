@@ -56,7 +56,7 @@ def save_config(system, config):
 
 
 def load_state(system):
-    return _load(system, STATE, {"services": {}, "layouts": [], "backups": [],
+    return _load(system, STATE, {"services": {}, "layouts": [], "backups": [], "nas": {},
                                  "web_password": "", "share_password_set": False})
 
 

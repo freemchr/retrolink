@@ -5,6 +5,7 @@ the fixed list of methods below. Everything but 'login' needs a session token,
 so a break-in to the web process alone does not give control of the machine.
 """
 
+import base64
 import json
 import os
 import shutil
@@ -12,8 +13,9 @@ import socketserver
 import threading
 import time
 
-from . import auth, config
+from . import auth, config, dosdisk, nas
 from .engine import Engine
+from .layouts import systems
 from .system import RetroLinkError, System
 
 SOCKET = "/run/retrolink/api.sock"
@@ -26,6 +28,7 @@ class Job:
 
     def __init__(self, title):
         self.title, self.lines, self.status, self.error = title, [], "running", ""
+        self.result = None
         self.id = time.time_ns()
 
     def log(self, line):
@@ -34,7 +37,7 @@ class Job:
 
     def describe(self):
         return {"id": str(self.id), "title": self.title, "status": self.status,
-                "error": self.error, "log": "\n".join(self.lines)}
+                "error": self.error, "result": self.result, "log": "\n".join(self.lines)}
 
 
 class Api:
@@ -52,7 +55,7 @@ class Api:
 
         def work():
             try:
-                action(self.engine_for(job.log))
+                job.result = action(self.engine_for(job.log))
                 job.status = "done"
             except RetroLinkError as exc:
                 job.error, job.status = str(exc), "failed"
@@ -109,6 +112,36 @@ class Api:
         name = self.engine.layout(layout).name
         return self.start(f"Updating folders for {name}",
                           lambda engine: engine.set_layout(layout, enabled is True))
+
+    def do_nas_find(self, token):
+        return nas.find()
+
+    def do_nas_shares(self, token, host, user, password):
+        return self.start("Looking at the NAS", lambda engine: engine.nas_shares(host, user, password))
+
+    def do_nas_add(self, token, name, host, share, user, password, writable):
+        return self.start("Connecting the NAS",
+                          lambda engine: engine.nas_add(name, host, share, user, password, writable is True))
+
+    def do_nas_refresh(self, token, name):
+        return self.start("Looking for games", lambda engine: engine.nas_refresh(name))
+
+    def do_nas_remove(self, token, name):
+        return self.start("Disconnecting the NAS", lambda engine: engine.nas_remove(name))
+
+    def do_nas_assign(self, token, name, folder, system):
+        self.engine.nas_assign(name, folder, system)
+
+    def do_systems(self, token):
+        return {key: info["name"] for key, info in systems().items()}
+
+    def do_dos_cards(self, token):
+        return [{"id": key, "name": name, "asks": "{irq}" in arguments}
+                for key, (name, _, arguments) in dosdisk.CARDS.items()]
+
+    def do_dos_disk(self, token, card, drive, size, irq, io):
+        image = self.engine.dos_disk(card=card, drive=drive, size=size, irq=irq, io=io)
+        return base64.b64encode(image).decode()
 
     def do_logs(self, token, service):
         return self.engine.logs(service)

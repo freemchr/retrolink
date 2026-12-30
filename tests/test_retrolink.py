@@ -31,7 +31,7 @@ class FakeSystem(System):
 
     def run(self, *command, input=None, check=True, quiet=False, **kwargs):
         command = [str(part) for part in command]
-        if "retrolink.layouts" in command:
+        if "retrolink.layouts" in command or "retrolink.nas" in command:
             return super().run(*command, input=input, check=check, quiet=quiet, **kwargs)
         self.commands.append((command, input))
         if self.fail and self.fail in command:
@@ -123,6 +123,15 @@ class EngineTests(Case):
             self.engine.install("samba", {"legacy": True})
         self.assertEqual(smb.read_text(), before)
         self.assertFalse(config.load_state(self.system)["services"]["samba"]["settings"]["legacy"])
+
+    def test_failed_change_stops_what_it_added(self):
+        self.engine.install("netatalk")
+        self.system.unit_state = lambda unit: "failed" if unit == "atalkd.service" else "active"
+        with self.assertRaises(RetroLinkError):
+            self.engine.install("netatalk", {"appletalk": True})
+        last = [c[1:] for c, _ in self.system.commands if c[0] == "systemctl" and "atalkd.service" in c][-2:]
+        self.assertEqual(last, [["disable", "--now", "atalkd.service"], ["reset-failed", "atalkd.service"]])
+        self.assertFalse((self.root / "etc/netatalk/atalkd.conf").exists())
 
     def test_failed_first_install_leaves_nothing(self):
         self.system.fail = "restart"

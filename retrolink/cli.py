@@ -5,8 +5,10 @@ import json
 import sys
 
 from . import NAME, __version__, setup
+from .dosdisk import CARDS, SIZES
 from .engine import Engine
 from .layouts import LAYOUTS
+from .nas import find
 from .services import SERVICES
 from .system import RetroLinkError
 
@@ -37,6 +39,22 @@ def parser():
     add("logs", "show a service's recent log", service)
     add("layout", "switch a folder layout on or off",
         ("action", {"choices": ("on", "off")}), ("layout", {"choices": sorted(LAYOUTS), "metavar": "layout"}))
+    add("dosdisk", "make a floppy image that connects a DOS PC",
+        ("file", {"help": "where to save the image"}),
+        ("--card", {"choices": sorted(CARDS), "default": "ne2000", "help": "network card (default: ne2000)"}),
+        ("--drive", {"default": "F", "help": "drive letter on the DOS PC (default: F)"}),
+        ("--size", {"choices": sorted(SIZES), "default": "1440", "help": "disk size in KB (default: 1440)"}),
+        ("--irq", {"default": "10", "help": "IRQ of an ISA card (default: 10)"}),
+        ("--io", {"default": "0x300", "help": "I/O address of an ISA card (default: 0x300)"}))
+    add("nas-find", "find NAS devices on the network")
+    host = ("host", {"help": "address of the NAS"})
+    user = ("user", {"help": "user name on the NAS"})
+    name = ("name", {"help": "short name, such as synology"})
+    add("nas-shares", "list the shared folders of a NAS", host, user)
+    add("nas-add", "use the games on a NAS", name, host, ("share", {"help": "shared folder"}), user,
+        ("--writable", {"action": "store_true", "help": "let devices change files on the NAS"}))
+    add("nas-scan", "look for new games folders on a NAS", name)
+    add("nas-remove", "disconnect a NAS (changes nothing on it)", name)
     add("password", "change a password", ("which", {"choices": ("share", "web")}))
     add("daemon", "run the background service (used by systemd)")
     add("web", "run the web app (used by systemd)", ("--port", {"type": int, "default": 8480}))
@@ -57,6 +75,10 @@ def show(overview):
             value = setting["value"]
             text = {True: "yes", False: "no"}.get(value, value)
             print(f"             {setting['key']}={text}")
+    for nas in overview["nas"]:
+        print(f"\nNAS '{nas['name']}': {nas['share']} on {nas['host']}")
+        for folder in nas["folders"]:
+            print(f"  {folder['folder'] or '(top folder)':<30} {folder['system'] or 'not used'}")
     print("\nLayouts")
     for layout in overview["layouts"]:
         print(f"  {layout['id']:<10} {'on' if layout['enabled'] else 'off':<14} {layout['name']}")
@@ -88,6 +110,22 @@ def dispatch(args):
         print(engine.logs(args.service))
     elif args.command == "layout":
         engine.set_layout(args.layout, args.action == "on")
+    elif args.command == "dosdisk":
+        image = engine.dos_disk(card=args.card, drive=args.drive, size=args.size, irq=args.irq, io=args.io)
+        with open(args.file, "xb") as file:
+            file.write(image)
+        print(f"Saved {args.file}. Write it to a floppy, then type A:CONNECT on the DOS PC")
+    elif args.command == "nas-find":
+        print("\n".join(f"{nas['host']:<16} {nas['name']}" for nas in find()) or "None found")
+    elif args.command == "nas-shares":
+        print("\n".join(engine.nas_shares(args.host, args.user, setup.ask_once("NAS password"))))
+    elif args.command == "nas-add":
+        engine.nas_add(args.name, args.host, args.share, args.user, setup.ask_once("NAS password"),
+                       args.writable)
+    elif args.command == "nas-scan":
+        engine.nas_refresh(args.name)
+    elif args.command == "nas-remove":
+        engine.nas_remove(args.name)
     elif args.command == "password":
         if args.which == "share":
             engine.set_share_password(setup.ask_password("New share password"))
@@ -101,7 +139,7 @@ def main(argv=None):
     args = parser().parse_args(argv)
     try:
         dispatch(args)
-    except RetroLinkError as exc:
+    except (RetroLinkError, FileExistsError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

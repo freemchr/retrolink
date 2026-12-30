@@ -2,6 +2,7 @@
 
 import contextlib
 import fcntl
+import json
 import os
 import pwd
 import shutil
@@ -11,8 +12,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import auth, config
-from .layouts import LAYOUTS
+from . import auth, config, dosdisk, nas
+from .layouts import LAYOUTS, systems
 from .services import SERVICES
 from .services.base import Context, interfaces
 from .system import RetroLinkError, System
@@ -202,10 +203,12 @@ class Engine:
                 self.log("That did not work, putting the previous configuration back")
                 self.undo_files(undo)
                 self.system.systemctl("daemon-reload", check=False)
-                for unit, wanted in service.units(ctx).items():
-                    if saved and wanted:
+                before = service.units(self.context(self.clean(service, {}, saved["settings"]), layouts)) \
+                    if saved else {}
+                for unit in service.units(ctx):
+                    if before.get(unit):
                         self.system.systemctl("restart", unit, check=False)
-                    elif not saved:
+                    else:
                         self.system.systemctl("disable", "--now", unit, check=False)
                         self.system.systemctl("reset-failed", unit, check=False)
                 raise
@@ -297,6 +300,135 @@ class Engine:
             if not enabled:
                 self.build_layouts("remove", [layout_id])
 
+    # -- another NAS ---------------------------------------------------------
+
+    def nas_shares(self, host, user, password):
+        nas.check("x", host, "x")
+        nas.credentials(user, password)
+        with self.changing():
+            self.install_packages(("smbclient", "cifs-utils"))
+        self.log(f"Asking {host} for its shared folders")
+        found = nas.shares(self.system, host, user, password)
+        if not found:
+            raise RetroLinkError("That user can't see any shared folders on the NAS")
+        return found
+
+    def nas_module(self, *arguments):
+        return self.as_user(sys.executable, "-m", "retrolink.nas", *arguments, quiet=True,
+                            cwd=Path(__file__).resolve().parents[1])[1]
+
+    def nas_folder(self, name):
+        return self.system.path(f"{config.load_config(self.system)['storage']}/nas/{name}")
+
+    def nas_links(self, name, entry):
+        links = {f["folder"]: f["system"] for f in entry["folders"] if f["system"]}
+        self.nas_module("link", self.system.path(config.load_config(self.system)["storage"]), name,
+                        json.dumps(links))
+
+    def nas_scan(self, name, entry):
+        """Look through a NAS again, keeping what the user chose for each folder."""
+        self.log("Looking for games")
+        chosen = {f["folder"]: f["system"] for f in entry["folders"] if f.get("chosen")}
+        found = json.loads(self.nas_module("scan", self.nas_folder(name), entry["share"]).splitlines()[-1])
+        for folder in found:
+            if folder["folder"] in chosen:
+                folder.update(system=chosen[folder["folder"]], chosen=True)
+        entry["folders"] = found
+        self.nas_links(name, entry)
+        for folder in found:
+            if folder["system"]:
+                self.log(f"  {folder['folder'] or entry['share']}: {systems()[folder['system']]['name']}")
+
+    def nas_add(self, name, host, share, user, password, writable=False):
+        """Connect a shared folder of a NAS and link the games on it."""
+        nas.check(name, host, share)
+        secret = nas.credentials(user, password)
+        with self.changing():
+            state, current = config.load_state(self.system), config.load_config(self.system)
+            if name in state["nas"]:
+                raise RetroLinkError(f"'{name}' is already in use, choose another short name")
+            self.install_packages(("smbclient", "cifs-utils"))
+            files = {**nas.files(current["storage"], current["user"], name, host, share, writable is True)}
+            automount = next(Path(path).name for path in files if path.endswith(".automount"))
+            entry = {"host": host, "share": share, "user": user, "writable": writable is True,
+                     "folders": [], "files": sorted(files), "unit": automount.removesuffix(".automount")}
+            self.log(f"Connecting to {share} on {host}")
+            self.as_user("mkdir", "-p", self.nas_folder(name), quiet=True)
+            self.system.write(f"/etc/retrolink/nas-{name}", secret, 0o600)
+            for path, content in files.items():
+                self.system.write(path, content)
+            try:
+                self.system.systemctl("daemon-reload")
+                self.system.systemctl("start", f"{entry['unit']}.mount", check=False)
+                if self.system.unit_state(f"{entry['unit']}.mount") != "active":
+                    raise RetroLinkError(self.nas_problem(name, entry, secret))
+                self.system.systemctl("stop", f"{entry['unit']}.mount")
+                self.system.systemctl("enable", "--now", automount)
+                self.nas_scan(name, entry)
+            except BaseException:
+                self.nas_forget(name, entry)
+                raise
+            state["nas"][name] = entry
+            config.save_state(self.system, state)
+            self.log(f"{name} is connected")
+            return name
+
+    def nas_problem(self, name, entry, secret):
+        """Why a NAS did not connect, in plain words."""
+        code, output = self.system.run(
+            "timeout", "25", "smbclient", f"//{entry['host']}/{entry['share']}", "-A",
+            self.system.path(f"/etc/retrolink/nas-{name}"), "-m", "SMB3", "-c", "dir", check=False, quiet=True)
+        return nas.explain(output) if code else "The NAS answered, but its folder could not be connected"
+
+    def nas_forget(self, name, entry):
+        with contextlib.suppress(RetroLinkError):
+            self.nas_links(name, {"folders": []})
+        for kind in ("automount", "mount"):
+            self.system.systemctl("disable", "--now", f"{entry['unit']}.{kind}", check=False)
+        for path in (*entry["files"], f"/etc/retrolink/nas-{name}"):
+            self.system.delete(path)
+        self.system.systemctl("daemon-reload", check=False)
+        self.system.systemctl("reset-failed", f"{entry['unit']}.mount", check=False)
+        # Only an empty folder can be removed this way, so a NAS that is still connected is safe
+        self.as_user("rmdir", self.nas_folder(name), check=False, quiet=True)
+
+    def nas_entry(self, state, name):
+        if not isinstance(name, str) or name not in state["nas"]:
+            raise RetroLinkError("There is no NAS with that name")
+        return state["nas"][name]
+
+    def nas_remove(self, name):
+        """Disconnect a NAS. Nothing on it is changed."""
+        with self.changing():
+            state = config.load_state(self.system)
+            self.nas_forget(name, self.nas_entry(state, name))
+            del state["nas"][name]
+            config.save_state(self.system, state)
+            self.log(f"{name} was disconnected. Nothing on it was changed.")
+
+    def nas_refresh(self, name):
+        with self.changing():
+            state = config.load_state(self.system)
+            self.nas_scan(name, self.nas_entry(state, name))
+            config.save_state(self.system, state)
+
+    def nas_assign(self, name, folder, system_id):
+        """Choose the system for a folder, or '' to leave it out."""
+        with self.changing():
+            state = config.load_state(self.system)
+            entry = self.nas_entry(state, name)
+            match = next((f for f in entry["folders"] if f["folder"] == folder), None)
+            if match is None or system_id != "" and system_id not in systems():
+                raise RetroLinkError("Unknown folder or system")
+            match.update(system=system_id, chosen=True)
+            self.nas_links(name, entry)
+            config.save_state(self.system, state)
+
+    # -- DOS setup disk ------------------------------------------------------
+
+    def dos_disk(self, **options):
+        return dosdisk.build(self.system, **options)
+
     # -- passwords -----------------------------------------------------------
 
     def samba_has_password(self):
@@ -359,7 +491,8 @@ class Engine:
                           "failed" if "failed" in states else "stopped",
                 "layouts": list(service.layouts),
                 "settings": [{"key": s.key, "label": s.label, "type": s.type, "help": s.help,
-                              "choices": list(interfaces() if s.type == "interface" else s.choices), "value": settings[s.key]}
+                              "choices": list(interfaces() if s.type == "interface" else s.choices),
+                              "value": settings[s.key]}
                              for s in service.settings],
             })
         legacy = state["services"].get("samba", {}).get("settings", {}).get("legacy", False)
@@ -375,6 +508,9 @@ class Engine:
             usage = shutil.disk_usage(storage)
             disk = {"total": usage.total, "used": usage.total - usage.free, "free": usage.free}
         return {"hostname": hostname, "ip": address, "storage": current["storage"],
+                "nas": [{"name": name, **{k: e[k] for k in ("host", "share", "user", "writable", "folders")},
+                         "connected": self.system.unit_state(f"{e['unit']}.mount") == "active"}
+                        for name, e in sorted(state["nas"].items())],
                 "user": current["user"], "disk": disk, "services": services, "layouts": layouts,
                 "share_password_set": state["share_password_set"] and (
                     "samba" not in state["services"] or self.samba_has_password())}
