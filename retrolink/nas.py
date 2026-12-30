@@ -1,4 +1,4 @@
-"""Using games that live on another NAS, such as a Synology.
+"""Using games that live on another NAS.
 
 The NAS is mounted at <storage>/nas/<name>. Folders on it that belong to a known system are
 linked into <storage>/roms, so every layout and device sees them next to the local games.
@@ -166,7 +166,7 @@ def credentials(user, password):
 
 def check(name, host, share):
     if not isinstance(name, str) or not NAME.fullmatch(name):
-        raise RetroLinkError("The short name needs 1 to 8 lower-case letters and digits, such as synology")
+        raise RetroLinkError("The short name needs 1 to 8 lower-case letters and digits, such as nas")
     if not isinstance(host, str) or not HOST.fullmatch(host):
         raise RetroLinkError("Enter the NAS address, such as 192.168.1.10")
     if not isinstance(share, str) or not SHARE.fullmatch(share) or share != share.strip():

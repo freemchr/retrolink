@@ -3,6 +3,7 @@ import json
 import os
 import struct
 import subprocess
+import time
 import unittest
 import unittest.mock
 from unittest import mock
@@ -116,6 +117,42 @@ class MonitorTests(Case):
         path.unlink()
         path.symlink_to("/etc/passwd")
         self.assertEqual(self.monitor.dos_clients(0), {})
+
+    def test_daily_totals(self):
+        """Every byte counts once, also when a connection closes, a new one opens or RetroLink restarts."""
+        line = "0 0 192.168.1.5:445 192.168.1.30:{} cubic bytes_acked:{} bytes_received:0\n"
+        noon = time.mktime((2026, 6, 10, 12, 0, 0, 0, 0, -1))
+
+        def go(now, *connections, on=None):
+            self.system.run = lambda *a, **k: (0, "".join(line.format(*c) for c in connections) if a[0] == "ss" else "")
+            (on or self.monitor).sample(now)
+        go(noon, (1000, 500))                               # open before RetroLink started
+        go(noon + 10, (1000, 700))
+        go(noon + 20, (1000, 800), (1001, 50))              # +100, and a new one with 50
+        go(noon + 30, (1001, 60))                           # the first one closed
+        key = "aa:bb:cc:00:00:30"
+        self.assertEqual(self.monitor.days, {"2026-06-10": {key: 360}})
+        go(noon + 86400, (1001, 100))
+        found = self.monitor.daily(noon + 86400)
+        self.assertEqual([day[:2] for day in found["days"]], [["2026-06-10", 360], ["2026-06-11", 40]])
+        self.assertEqual((found["today"], found["top"][7]), ("2026-06-11", [[key, 400]]))
+        self.assertEqual(self.monitor.daily(noon + 20 * 86400)["top"][7], [])
+        again = monitor.Monitor(self.system)
+        self.assertEqual(again.days, self.monitor.days)
+        go(noon + 86410, (1001, 100), on=again)
+        go(noon + 86420, (1001, 105), on=again)
+        self.assertEqual(again.days["2026-06-11"], {key: 45})
+        again.forget_device(key)
+        self.assertEqual((again.daily(noon + 86420)["days"][0][1:], again.daily(noon + 86420)["top"][7]), ([360, [], 0], []))
+        self.system.write(monitor.USAGE, "[1]")
+        self.assertEqual(monitor.Monitor(self.system).days, {})
+
+    def test_daily_totals_of_dos_pcs(self):
+        """EtherDFS totals go on for ever, and a PC that was away must not count twice."""
+        mac = "aa:bb:cc:00:00:99"
+        for now, dos in ((0, 900), (10, 1000), (20, None), (30, 1005), (40, 7)):
+            self.monitor.count_day({}, {} if dos is None else {mac: (dos, 0)}, {}, 1781000000 + now)
+        self.assertEqual([sum(d.values()) for d in self.monitor.days.values()], [100 + 5 + 7])
 
     def test_traffic_per_device(self):
         line = "0 0 192.168.1.5:{} {}:49153 cubic bytes_sent:1 bytes_acked:{} bytes_received:7\n"

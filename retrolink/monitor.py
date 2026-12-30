@@ -4,6 +4,7 @@ Everything is read from the kernel. Nothing is made up: what can't be measured i
 """
 
 import collections
+import datetime
 import ipaddress
 import json
 import os
@@ -20,8 +21,10 @@ from .updates import Updates
 
 ACTIVITY = "/var/lib/retrolink/activity.log"
 DEVICES = "/var/lib/retrolink/devices.json"
+USAGE = "/var/lib/retrolink/usage.json"
 DOS_CLIENTS = "/run/retrolink-etherdfs/clients.json"
 EVERY, KEEP = 10, 360           # one hour of measurements
+DAYS = 371                      # how long the daily totals are kept: 53 weeks
 KINDS = ("other", "mac", "atari", "amiga", "commodore", "spectrum", "dos", "windows", "mister", "playstation", "xbox",
          "handheld", "modern")
 
@@ -79,6 +82,13 @@ class Monitor:
         self.saved = 0
         self.traffic = {}       # device: [bytes sent, received, bytes per second, time]
         self.usage, self.drives = None, None
+        self.counted = None     # connection or DOS PC: bytes already added to the daily totals
+        self.kept, self.unsaved = 0, False
+        try:
+            stored = json.loads(system.read(USAGE) or b"{}")
+            self.days = {day: {key: int(n) for key, n in used.items()} for day, used in stored.items()}
+        except (ValueError, TypeError, AttributeError):
+            self.days = {}
         self.look_again = threading.Event()
         self.updates = Updates(system)
         self.systems, self.names, self.tries = {}, {}, collections.Counter()      # by address
@@ -179,7 +189,7 @@ class Monitor:
                 return {}
 
     def tcp_traffic(self):
-        """Bytes sent to and received from each address, over the connections open now."""
+        """Bytes sent and received over each connection that is open now: {(address, its port, our port): [sent, received]}"""
         ports, found = listening_ports(), {}
         output = self.system.run("ss", "-tinHO", "state", "established", check=False, quiet=True)[1]
         for line in output.splitlines():
@@ -189,11 +199,56 @@ class Monitor:
             if int(fields[2].rpartition(":")[2]) not in ports:
                 continue
             ip = fields[3].rpartition(":")[0].strip("[]").removeprefix("::ffff:")
-            count = found.setdefault(ip, [0, 0])
+            count = found.setdefault((ip, fields[3].rpartition(":")[2], fields[2].rpartition(":")[2]), [0, 0])
             for index, word in enumerate(("bytes_acked", "bytes_received")):
                 match = re.search(rf"\b{word}:(\d+)", line)
                 count[index] += int(match[1]) if match else 0
         return found
+
+    def count_day(self, connections, dos, keys, now):
+        """Adds what moved since the last look to today's total for each device."""
+        time.tzset()            # the time zone can be changed in Settings
+        today = time.strftime("%Y-%m-%d", time.localtime(now))
+        before, first = self.counted or {}, self.counted is None
+        moved = collections.Counter()
+        for name, count in connections.items():
+            total, last = sum(count), before.get(name, 0)
+            if not first:       # after a restart, open connections were counted already
+                moved[keys.get(name[0], name[0])] += total - last if total >= last else total
+        for mac, count in dos.items():      # these totals never stop, so the first look only sets the start
+            total, last = sum(count), before.get(mac)
+            if last is not None:
+                moved[mac] += total - last if total >= last else total
+        self.counted = {name: total for name, total in before.items() if isinstance(name, str)}
+        self.counted |= {name: sum(count) for name, count in [*connections.items(), *dos.items()]}
+        for key, count in moved.items():
+            if count > 0:
+                used = self.days.setdefault(today, {})
+                used[key] = used.get(key, 0) + count
+                self.unsaved = True
+        if self.unsaved and now - self.kept >= 60:
+            for day in sorted(self.days)[:-DAYS]:
+                del self.days[day]
+            self.system.write(USAGE, json.dumps(self.days), 0o600)
+            self.kept, self.unsaved = now, False
+
+    def daily(self, now=None):
+        """The daily totals, and the devices that moved the most in the last 7, 30 and 365 days."""
+        now = time.time() if now is None else now
+        today = datetime.date(*time.localtime(now)[:3])
+        with self.lock:
+            days, tops = [], {}
+            for day, used in sorted(self.days.items()):
+                names = [self.label(key, self.devices[key]) for key in sorted(used, key=used.get, reverse=True) if key in self.devices]
+                days.append([day, sum(used.values()), names[:4], len(names)])
+            for length in (7, 30, 365):
+                since = (today - datetime.timedelta(days=length - 1)).isoformat()
+                total = collections.Counter()
+                for day, used in self.days.items():
+                    if day >= since:
+                        total.update({key: n for key, n in used.items() if key in self.devices})
+                tops[length] = [[key, n] for key, n in total.most_common(5)]
+        return {"today": today.isoformat(), "days": days, "top": tops}
 
     def measure_traffic(self, totals, now):
         for key, (sent, received) in totals.items():
@@ -247,7 +302,10 @@ class Monitor:
             key = macs.get(ip, ip)
             online.setdefault(key, set()).add(service)
             where[key] = ip
-        by_ip, dos = self.tcp_traffic(), self.dos_clients(now)
+        connections, dos = self.tcp_traffic(), self.dos_clients(now)
+        by_ip = {}
+        for (ip, *_), count in connections.items():
+            by_ip[ip] = [a + b for a, b in zip(by_ip.get(ip, (0, 0)), count, strict=True)]
         totals = {key: by_ip.get(ip, (0, 0)) for key, ip in where.items()}
         for mac, count in dos.items():
             totals[mac] = [a + b for a, b in zip(totals.get(mac, (0, 0)), count, strict=True)]
@@ -280,6 +338,7 @@ class Monitor:
                 device.update(seen=int(now), ip=where[key], services=sorted(services))
             self.online = online
             self.measure_traffic(totals, now)
+            self.count_day(connections, dos, macs, now)
             if changed or now - self.saved > 600 and online:
                 self.save(now)
 
@@ -330,6 +389,10 @@ class Monitor:
 
     def forget_device(self, key):
         with self.lock:
+            for used in self.days.values():         # keep the day's total, but not whose it was
+                if key in used:
+                    used[""] = used.get("", 0) + used.pop(key)
+                    self.unsaved, self.kept = True, 0
             if self.devices.pop(key, None) is not None:
                 self.save(time.time())
 

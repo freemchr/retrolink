@@ -49,7 +49,7 @@ Leave out `--storage` to use `/srv/retrolink`. On a Debian without `sudo`, run t
 ## What it does
 
 - **Set up in minutes.** Tick your machines and it does the rest. Untick one to uninstall what only it used. Every service, share and old protocol has an on/off switch.
-- **Uses the NAS you have.** It finds a Synology or other NAS, works out which folder belongs to which system, and shows the games to your old machines. Nothing is copied.
+- **Uses the NAS you have.** It finds your NAS, works out which folder belongs to which system, and shows the games to your old machines. Nothing is copied.
 - **Discs and floppies over the network.** Mount an ISO or a floppy image in the browser and open it on DOS or Windows 98.
 - **DOS made easy.** It makes a setup floppy with the driver for your network card. Type `CONNECT`, and drive F: appears.
 - **Old computers back online.** Open today's websites on a 1990s browser, or see the web as it was in 1999.
@@ -57,7 +57,8 @@ Leave out `--storage` to use `/srv/retrolink`. On a Debian without `sudo`, run t
 - **One copy of each game.** Folder layouts for MiSTer, Batocera, Recalbox, RetroArch, EmuELEC, EmuDeck, RetroDECK, Analogue Pocket, PlayStation 2, PlayStation 3 and Xbox 360 are links to the same files.
 - **Sorts your games.** It recognises cartridge games by their contents, names them properly and puts them in the right folder.
 - **Looks after your saves.** Keep them the same on every device with Syncthing, and back up a MiSTer every day.
-- **See what is going on.** Connected devices, transfers, drives, network and logs on clear pages.
+- **See what is going on.** Connected devices, transfers, drives, network and logs on clear pages, with graphs of your top machines, daily usage and storage.
+- **Looks the part.** Pixel art for every machine, a start-up screen like an old PC's, and a CRT mode with scanlines.
 
 ## What it supports
 
@@ -82,7 +83,7 @@ Leave out `--storage` to use `/srv/retrolink`. On a Debian without `sudo`, run t
 |---|---|
 | **The server's own disk** | Used from the start |
 | **USB drives and extra disks** | ext4, ext3, ext2, XFS, Btrfs, F2FS, exFAT, FAT and NTFS. Empty disks can be prepared for you |
-| **Synology and other NAS** | SMB, read-only unless you choose otherwise |
+| **Your NAS** | SMB, any make, read-only unless you choose otherwise |
 
 CD music and copy protection don't work over the network. RetroLink works with disc and disk images, so it doesn't read real discs or floppies.
 
@@ -140,6 +141,14 @@ In the **Setup Guide**, click **Change** in a machine's box to choose what it op
 ![The Shares page, showing which machine uses which share](docs/shares.png)
 
 It is there to make things easy to find. A machine that signs in with your share password can still open the other shares.
+
+## Overview graphs
+
+- **Top Machines** ranks your machines by how much data they moved in the last 7 days, 30 days or year.
+- **Daily Usage** has a square for each day, brighter the more data moved. Point at a square, or tap it, to see the amount and which machines were on.
+- **Storage Gauge** shows how full the server, your NAS and extra drives are.
+
+RetroLink counts file sharing over TCP, and DOS PCs on EtherDFS. It can't count Macs on AppleTalk or consoles on UDPFS, and it can miss the last seconds of a transfer, so the totals are close estimates. They stay on your server for about a year.
 
 ## Looks
 
@@ -213,7 +222,7 @@ MiSTer, and leaves out scripts and Wi-Fi settings because those can hold passwor
 
 ## Games on another NAS
 
-Already have a collection on a Synology or other NAS? Under **Storage**, RetroLink finds the NAS, lists its shared folders and works out which folder belongs to which system. Nothing is copied, and the NAS is read-only unless you choose otherwise. Your devices see the games in a folder named after the NAS, such as `SNES/synology`.
+Already have a collection on a NAS? Under **Storage**, RetroLink finds the NAS, lists its shared folders and works out which folder belongs to which system. Nothing is copied, and the NAS is read-only unless you choose otherwise. Your devices see the games in a folder named after the NAS, such as `SNES/nas`.
 
 While the NAS is off, opening a folder that uses it can take up to about 20 seconds and then fail.
 

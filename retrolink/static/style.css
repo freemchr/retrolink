@@ -323,3 +323,17 @@ dl.store-facts { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 1.2rem 
 #startup .lines > div { display: flex; white-space: pre-wrap; } #startup .lines span { flex: none; width: min(24rem, 52vw); overflow: hidden; } #startup b { font-weight: 400; color: #fff; overflow-wrap: anywhere; } #startup b.good { color: var(--green); } #startup b.bad { color: var(--red); }
 #startup .skip { position: fixed; right: clamp(1.2rem, 4vw, 3rem); bottom: 1rem; margin: 0; padding: 0 .4rem; background: #05080b; color: var(--soft); }
 .looks { margin: 1rem 0; } .looks + .buttons { margin-bottom: 1rem; }
+
+/* Graphs on the overview */
+@media (min-width: 1250px) { .split.thirds { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.thirds .small { font-size: .82rem; }
+.scores { list-style: none; margin: .9rem 0 .6rem; padding: 0; display: grid; gap: .7rem; } .scores li { display: grid; grid-template-columns: 2.4rem 3rem minmax(0, 1fr); gap: .7rem; align-items: center; } .scores .pixels, .scores .picture { width: 3rem; height: 2.25rem; }
+.scores .who { display: flex; justify-content: space-between; gap: .6rem; } .scores .who > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .scores .who .mono { white-space: nowrap; } .scores .meter { height: .55rem; }
+.scores .rank { font: 700 .95rem "JetBrains Mono", ui-monospace, Consolas, monospace; color: var(--soft); } .scores .rank.r1 { color: var(--amber); } .scores .rank.r2 { color: #dfe6ec; } .scores .rank.r3 { color: #e0905a; }
+.calendar { display: block; width: 100%; height: auto; margin: .4rem 0 .8rem; } .calendar text { fill: var(--soft); font-size: 8.5px; } .calendar .day { cursor: pointer; } .calendar .day:hover, .calendar .day.today { stroke: var(--ink); stroke-width: 1; }
+.thirds .l0 { fill: #1a2632; background: #1a2632; } .thirds .l1 { fill: #0b5a55; background: #0b5a55; } .thirds .l2 { fill: #109289; background: #109289; } .thirds .l3 { fill: #19d3c5; background: #19d3c5; } .thirds .l4 { fill: #b5fff8; background: #b5fff8; }
+.thirds .told { margin: 0 0 .6rem; min-height: 2.6em; } .shades { display: flex; align-items: center; gap: .25rem; margin: 0; } .shades i { width: .7rem; height: .7rem; } .shades i:first-of-type { margin-left: .3rem; } .shades i:last-of-type { margin-right: .3rem; }
+.dials { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1rem; margin-top: .6rem; } .dials > div { display: grid; justify-items: center; text-align: center; gap: .15rem; } .dial { width: 100%; max-width: 11rem; } .dial text { fill: var(--ink); font: 700 22px "JetBrains Mono", ui-monospace, Consolas, monospace; }
+.dial .on { fill: var(--teal); } .dial .amber { fill: var(--amber); } .dial .red { fill: var(--red); } .dial .off { opacity: .16; } .dials .amber.small { color: var(--amber); }
+.thirds .tabs { width: fit-content; margin-bottom: .9rem; }
+.chips.beside { margin-left: .8rem; vertical-align: middle; }

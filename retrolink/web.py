@@ -15,6 +15,7 @@ PAGES = {"/": ("index.html", "text/html; charset=utf-8"),
          "/logo.svg": ("logo.svg", "image/svg+xml"),
          "/icons.js": ("icons.js", "text/javascript; charset=utf-8"),
          "/pixels.js": ("pixels.js", "text/javascript; charset=utf-8"),
+         "/graphs.js": ("graphs.js", "text/javascript; charset=utf-8"),
          "/startup.js": ("startup.js", "text/javascript; charset=utf-8"),
          "/style.css": ("style.css", "text/css; charset=utf-8"),
          "/icon.svg": ("icon.svg", "image/svg+xml")}

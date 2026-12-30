@@ -100,6 +100,9 @@ class Api:
     def do_live(self, token):
         return {**self.monitor.describe(), "statuses": self.engine.statuses()}
 
+    def do_usage(self, token):
+        return self.monitor.daily()
+
     def do_device_save(self, token, key, name, kind):
         self.monitor.name_device(key, name, kind)
 

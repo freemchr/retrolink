@@ -59,7 +59,7 @@ function startUp(asked = false) {
     for (const drive of found?.drives || []) await line(`  ${drive.model || drive.name}`, size(drive.size));
     for (const nas of data.nas) {
       const space = found?.connections.find((one) => one.kind === "nas" && one.name === nas.name)?.space;
-      await line(`  ${nas.name.toUpperCase()} (NAS)`, nas.connected ? space ? size(space.total) : "OK" : "NOT FOUND", nas.connected ? "" : "bad", 140);
+      await line(`  ${nasName(nas.name).toUpperCase()}`, nas.connected ? space ? size(space.total) : "OK" : "NOT FOUND", nas.connected ? "" : "bad", 140);
     }
     await line("\u00a0", "", "", 60);
     await line("Checking services...", "", "", 160);

@@ -111,6 +111,8 @@ function showLogin() {
 const size = (bytes) => bytes >= 1e12 ? `${(bytes / 1e12).toFixed(1)} TB` : bytes >= 1e9 ? `${(bytes / 1e9).toFixed(bytes < 1e10 ? 1 : 0)} GB` : bytes >= 1e6 || !bytes ? `${Math.round(bytes / 1e6)} MB` : `${Math.ceil(bytes / 1e3)} KB`;
 const speed = (rate) => rate >= 1e6 ? `${(rate / 1e6).toFixed(1)} MB/s` : `${Math.round(rate / 1e3)} KB/s`;
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+/* The short name only matters when there is more than one */
+const nasName = (name) => data.nas.length > 1 ? `NAS ${name}` : "NAS";
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 const clock = (time) => new Date(time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -196,6 +198,7 @@ function overviewPage() {
       go("clients", "Connected Devices", el("p", { class: "big" }, online.length)),
       card("clock", "System Uptime", el("p", { class: "big" }, live.uptime === null ? "Unknown" : duration(live.uptime)))),
     el("div", { class: "split wide-left" }, trafficCard(), healthCard()),
+    el("div", { class: "split thirds" }, topMachines(), dailyUsage(), storageGauge()),
     el("div", { class: "split" },
       overviewServices(),
       card("devices", online.length ? "Connected Retro Devices" : "Retro Devices", devices.length ? table(["Device", "Address", "Status"], devices.slice(0, 6).map((device) => el("tr", {}, cells(
@@ -215,9 +218,9 @@ const deviceIs = (device) => device.system || (device.kind === "other" ? "" : KI
 const deviceStatus = (device) => device.online ? el("span", { class: "dot good" }, "Online") : el("span", { class: "dot off" }, device.seen ? `Seen ${when(device.seen)}` : "Never connected");
 
 /* A level meter made of blocks, like the graph next to it. The last blocks turn amber and red */
-function meter(part) {
+function meter(part, calm = false) {
   const blocks = 24, lit = part > 0 ? Math.max(1, Math.min(blocks, Math.round(part * blocks))) : 0;
-  return el("div", { class: "meter", "aria-hidden": "true" }, Array.from({ length: blocks }, (_, at) => el("i", { class: at >= lit ? "" : at >= blocks * 0.9 ? "red" : at >= blocks * 0.75 ? "amber" : "on" })));
+  return el("div", { class: "meter", "aria-hidden": "true" }, Array.from({ length: blocks }, (_, at) => el("i", { class: at >= lit ? "" : calm ? "on" : at >= blocks * 0.9 ? "red" : at >= blocks * 0.75 ? "amber" : "on" })));
 }
 
 function healthCard() {
@@ -468,14 +471,14 @@ function nasRow(nas) {
     return el("div", { class: "row" }, el("label", { for: id }, folder.folder || nas.share, el("span", { class: "soft" }, ` (${folder.items} ${folder.items === 1 ? "item" : "items"})`)), select);
   };
   const access = () => {
-    if (nas.writable || confirm(`Let devices change and delete files on ${nas.name}?`)) return startJob("nas_change", { name: nas.name, writable: !nas.writable });
+    if (nas.writable || confirm(`Let devices change and delete files on ${nasName(nas.name)}?`)) return startJob("nas_change", { name: nas.name, writable: !nas.writable });
   };
   const remove = () => {
-    if (confirm(`Disconnect ${nas.name}? Nothing on it is changed.`)) return startJob("nas_remove", { name: nas.name });
+    if (confirm(`Disconnect ${nasName(nas.name)}? Nothing on it is changed.`)) return startJob("nas_remove", { name: nas.name });
   };
   return el("div", {},
     el("div", { class: "row nas" }, photo("nas"),
-      el("div", {}, el("h3", {}, capital(nas.name)), el("p", { class: "soft" }, `${nas.share} on ${nas.host}, ${nas.writable ? "devices can change files" : "read-only"}`)),
+      el("div", {}, el("h3", {}, nasName(nas.name)), el("p", { class: "soft" }, `${nas.share} on ${nas.host}, ${nas.writable ? "devices can change files" : "read-only"}`)),
       pill(nas.connected ? "running" : "stopped", nas.connected ? "Connected" : "Connects when used")),
     el("p", {}, used.length ? `Using ${used.length} of ${nas.folders.length} folders. On your devices, open a system's folder and look for '${nas.name}'.` : "No games folders recognised yet. Choose what each folder holds below."),
     el("details", { id: `nas-${nas.name}` }, el("summary", {}, "Choose Folders"), el("div", {},
@@ -490,7 +493,7 @@ function nasConnect() {
   const found = el("div", { class: "buttons" });
   const second = el("div", {});
   const taken = new Set(data.nas.map((nas) => nas.name));
-  let name = "synology";
+  let name = "nas";
   const search = async () => {
     found.replaceChildren(el("p", { class: "soft" }, "Looking…"));
     const list = await call("nas_find");
@@ -691,7 +694,7 @@ function setupPage() {
     } }, el("h2", {}, el("b", {}, "1"), "What Do You Want to Connect?"), choices.some((node) => node.matches(".machine-box")) ? [el("div", { class: "machines set-up" }, choices.filter((node) => node.matches(".machine-box"))), el("h3", {}, "Add Another")] : "", el("div", { class: "machines" }, choices.filter((node) => !node.matches(".machine-box"))), done.size ? el("p", { class: "soft" }, "Tick a machine to add it, or untick it to remove it. Nothing happens until you press Save Changes. To just switch something off, go to ", el("a", { href: "#services" }, "Services"), ".") : "",
       el("h2", {}, el("b", {}, "2"), "Choose a Password for Your Machines"), el("label", { for: "setup-password" }, "Share password"), password, hint, pending),
     el("section", { class: "card" }, el("h2", {}, el("b", {}, "3"), "Add Your Games"),
-      el("p", {}, "Already have them on a Synology or another NAS? RetroLink can use them from there without copying anything."),
+      el("p", {}, "Already have them on a NAS? RetroLink can use them from there without copying anything."),
       link("Connect a NAS", "#storage/nas", "storage"),
       el("p", { class: "soft" }, "Or copy them into the 'roms' folder from a modern computer.")));
 }
@@ -813,7 +816,7 @@ function sharesPage(chosen) {
   const panel = chosen === "new" ? newShare() : share ? sharePanel(share) : "";
   return el("div", { class: panel ? "with-panel" : "whole" }, el("div", {},
     heading("shares", "Network Shares", "Shared folders and who can open them", link("Create Share", "#shares/new")),
-    el("div", { class: "tiles" }, tile("shares", "Shares", shares.length), tile("storage", "Storage in Use", used === null ? "Measuring…" : size(used)), tile("traffic", "Protocols", kinds.length, el("span", { class: "chips" }, kinds.map(([name]) => chip(name))))),
+    el("div", { class: "tiles" }, tile("shares", "Shares", shares.length), tile("storage", "Storage in Use", used === null ? "Measuring…" : size(used)), tile("traffic", "Protocols", kinds.length, " ", el("span", { class: "chips beside" }, kinds.map(([name]) => chip(name))))),
     kinds.length ? "" : el("p", { class: "warn" }, icon("warning"), el("span", {}, "Nothing can open these yet. ", el("a", { href: "#services" }, "Install a service"), " first.")),
     el("section", { class: "card flush" }, el("h2", {}, icon("logs"), "Shared Folders"), table(["Share", "Folder Path", "Protocols", "Used By", "Access", "Usage", ""], shares.map((item) => el("tr", { class: item === share ? "chosen" : "", onclick: (event) => { if (!event.target.closest("a, button")) location.hash = `#shares/${item.id}`; } }, cells(
       el("span", { class: "device" }, icon("shares"), el("a", { href: `#shares/${item.id}` }, item.name)), path(`${data.storage}${item.folder && "/"}${item.folder}`), el("span", { class: "chips" }, switches(item), chips(item).filter((node) => !item.on || !["SMB", "AFP"].includes(node.textContent))), usersOf(item).length ? el("a", { class: "users", href: "#setup", title: "Change this in the Setup Guide" }, usersOf(item).join(", ")) : el("span", { class: "soft" }, "–"), access(item), item.used === null ? item.layout ? el("span", { class: "soft", title: "A layout shows the same games under other names" }, "No extra space") : "–" : size(item.used), item.isDos ? "" : removeShare(item, "small")))), "services shares")),
@@ -1165,7 +1168,7 @@ function connectionsCard() {
   const fact = (name, ...value) => el("div", {}, el("dt", {}, name), el("dd", {}, ...value));
   return card("network", "Connected Storage", !list ? loading() : !list.length ? el("p", { class: "soft" }, "Nothing yet. Connect a NAS or add a drive to use more space.") : el("div", { class: "links" }, list.map((item) => el("div", { class: "item" },
     el("div", { class: "store" }, photo(item.kind === "nas" ? "nas" : "ssd"),
-      el("div", {}, el("div", { class: "store-head" }, el("h3", {}, capital(item.name)), item.connected ? pill("running", "Connected") : pill("stopped", item.kind === "nas" ? "Connects when used" : "Unplugged")), el("p", { class: "soft mono" }, item.from),
+      el("div", {}, el("div", { class: "store-head" }, el("h3", {}, item.kind === "nas" ? nasName(item.name) : capital(item.name)), item.connected ? pill("running", "Connected") : pill("stopped", item.kind === "nas" ? "Connects when used" : "Unplugged")), el("p", { class: "soft mono" }, item.from),
         item.space ? [bar((item.space.total - item.space.free) / item.space.total, item.space.free / item.space.total < 0.1 ? "amber" : "teal"), el("p", { class: "soft" }, `${size(item.space.total - item.space.free)} used of ${size(item.space.total)}, ${size(item.space.free)} free`)] : "")),
     el("dl", { class: "store-facts" }, fact("Connection", item.kind === "nas" ? `${item.how} over the network` : `Drive in this server, ${item.how}`), item.kind === "nas" ? [fact("Signed In As", item.user), item.connected ? fact("Encrypted", item.encrypted ? "Yes" : "No") : ""] : "",
       fact("Devices Can", item.writable ? el("span", { class: "amber" }, "Read and change files") : "Only read files"), fact("Mount Point", el("span", { class: "mono" }, item.path))),
@@ -1218,7 +1221,7 @@ function storagePage() {
     driveAdder(),
     card("shares", "Volumes & Mount Points", table(["Mount Point", "Used", "Total", "Filesystem", "Status"], [...volumes.map((volume) => el("tr", {}, cells(el("strong", { class: "mono" }, volume.target), `${size(volume.used)} (${Math.round(volume.used / volume.size * 100)}%)`, size(volume.size), el("span", { class: "mono" }, volume.fstype), pill("running", "Mounted")))),
       ...data.nas.map((nas) => el("tr", {}, cells(el("strong", { class: "mono" }, `${data.storage}/nas/${nas.name}`), "On the NAS", "–", el("span", { class: "mono" }, "SMB"), nas.connected ? pill("running", "Mounted") : pill("stopped", "Mounts when used"))))], "drives")),
-    el("section", { class: "card", id: "nas-card" }, el("h2", {}, icon("network"), "Games on Another NAS"), el("p", { class: "soft" }, "Use the games you already keep on a Synology or other NAS, without copying them."), data.nas.map((nas) => el("div", { class: "item" }, nasRow(nas))), el("div", { class: "item" }, nasConnect())),
+    el("section", { class: "card", id: "nas-card" }, el("h2", {}, icon("network"), "Games on Another NAS"), el("p", { class: "soft" }, "Use the games you already keep on your NAS, without copying them."), data.nas.map((nas) => el("div", { class: "item" }, nasRow(nas))), el("div", { class: "item" }, nasConnect())),
   ];
 }
 
@@ -1268,7 +1271,12 @@ function networkPage() {
         el("dl", {}, fact("Type", `${item.wireless ? "Wi-Fi" : "Ethernet"}${item.speed ? ` (${item.speed >= 1000 ? `${item.speed / 1000} Gbit/s` : `${item.speed} Mbit/s`})` : ""}`), fact("IP Address", item.addresses.join("\n") || "None"), item === main_ ? [fact("Gateway", net.gateway || "None"), fact("DNS", net.dns.join(", ") || "None")] : "", fact("Hardware Address", item.mac), el("div", {}, el("dt", {}, "Link"), el("dd", {}, item.up ? pill("running", "Up") : pill("stopped", "Down")))))) : loading())),
     el("div", { class: "split wide-left" },
       card("services", "Listening Services", table(["Service", "Protocol", "Ports", "Status"], [...installed().sort((a, b) => (statusOf(b) === "running") - (statusOf(a) === "running")).map((service) => el("tr", {}, cells([el("a", { href: `#services/${service.id}` }, service.title), statusOf(service) !== "running" && net?.stopped?.[service.id] ? el("small", { class: "soft" }, net.stopped[service.id]) : ""], service.protocol, el("span", { class: "mono" }, service.ports.join(", ")), pill(statusOf(service))))),
-        el("tr", {}, cells("This Web App", "HTTP", el("span", { class: "mono" }, `${location.port || 80}/tcp`), pill("running")))]), missing.length ? el("p", { class: "soft below" }, "Not installed: ", missing.map((service, at) => [at ? ", " : "", el("a", { href: `#services/${service.id}` }, service.title)])) : ""),
+        el("tr", {}, cells("This Web App", "HTTP", el("span", { class: "mono" }, `${location.port || 80}/tcp`), pill("running"))),
+        ...(missing.length ? [el("tr", { class: "group" }, el("th", { colSpan: 4, scope: "colgroup" }, `Not Installed (${missing.length})`)), ...missing.map((service) => {
+          const install = button("Install", () => startJob("install", { service: service.id, settings: {} }), "quiet");
+          install.setAttribute("aria-label", `Install ${service.title}`);
+          return el("tr", {}, cells(el("a", { href: `#services/${service.id}` }, service.title), service.protocol, el("span", { class: "mono" }, service.ports.join(", ")), install));
+        })] : [])], "ports")),
       card("shield", "Legacy Network Security", el("div", { class: "warn" }, icon("warning"), el("div", {}, el("strong", {}, "Trusted Home Network Only"), el("p", {}, "Old protocols such as SMB1, FTP and AFP are easy to attack. Every device on your network can reach these ports. Never forward them to the internet."))), riskSwitches())),
   ];
 }
@@ -1520,7 +1528,7 @@ function risks() {
     ...[["webfiles", "Web Downloads"], ["gopher", "Gopher"]].map(([id, name]) => has(id) && [!running(id), name, running(id) ? "On. Any device can read your files, but not change them." : "Off", `services/${id}`, [name, running(id), () => startJob("control", { service: id, action: running(id) ? "stop" : "start" })]]),
     has("etherdfs") && [on("etherdfs", "read_only"), "DOS PCs can change files", on("etherdfs", "read_only") ? "No, the DOS drive is read-only." : "Yes. The DOS drive has no password, so any device on your network could too.", "services/etherdfs", ["DOS PCs can change files", !on("etherdfs", "read_only"), set("etherdfs", { read_only: !on("etherdfs", "read_only") })]],
     ...[["udpfs", "PS2"], ["ps3netsrv", "PS3"], ["tnfs", "8-bit computers"], ["nfs", "NFS devices"]].map(([id, name]) => has(id) && [!on(id, "writable"), `${name} can change files`, on(id, "writable") ? "Yes. There is no password, so any device could too." : "No, read-only.", `services/${id}`, [`${name} can change files`, on(id, "writable"), set(id, { writable: !on(id, "writable") })]]),
-    ...data.nas.map((nas) => [!nas.writable, `NAS ${nas.name}`, nas.writable ? "Devices can change files on it." : "Read-only", "storage/nas"]),
+    ...data.nas.map((nas) => [!nas.writable, nasName(nas.name), nas.writable ? "Devices can change files on it." : "Read-only", "storage/nas"]),
     [false, "This Web App", "Uses plain HTTP, so others on your network could see what you do here.", "settings/access"],
   ].filter(Boolean);
 }
@@ -1705,6 +1713,7 @@ async function refresh(gentle = false) {
   if (data.nas.length && !Object.keys(systems).length) systems = await call("systems");
   reachable = true;
   if (!gentle || !typing()) draw();
+  if (page === "overview") loadGraphs();
   document.getElementById("version").textContent = data.version;
 }
 
@@ -1721,6 +1730,7 @@ async function tick() {
   if (!signedIn || polling) return;
   const [page] = where();
   if (LIVE.includes(page) || page === "devices" && !where()[1]) draw();
+  if (page === "overview") loadGraphs();
   else if (page === "logs" && reachable) {
     more.logs = await call("log_entries", { hours: logView.hours }).catch(() => more.logs);
     if (where()[0] === "logs" && !window.getSelection().toString()) logsPage.fill?.();

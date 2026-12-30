@@ -52,7 +52,7 @@ def parser():
     add("nas-find", "find NAS devices on the network")
     host = ("host", {"help": "address of the NAS"})
     user = ("user", {"help": "user name on the NAS"})
-    name = ("name", {"help": "short name, such as synology"})
+    name = ("name", {"help": "short name, such as nas"})
     add("nas-shares", "list the shared folders of a NAS", host, user)
     add("nas-add", "use the games on a NAS", name, host, ("share", {"help": "shared folder"}), user,
         ("--writable", {"action": "store_true", "help": "let devices change files on the NAS"}))
